@@ -19,6 +19,65 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
+// Cache bucket availability check so we never fire repeated 400 NoSuchBucket requests
+let cachedHasProductBucket = null;
+async function checkProductBucketAvailable() {
+  if (cachedHasProductBucket !== null) return cachedHasProductBucket;
+  try {
+    const { data, error } = await supabase.storage.listBuckets();
+    if (!error && Array.isArray(data)) {
+      cachedHasProductBucket = data.some((b) => b.name === 'product-images');
+      return cachedHasProductBucket;
+    }
+  } catch (_) {}
+  cachedHasProductBucket = false;
+  return false;
+}
+
+// High-Performance Client Canvas Compressor (Downscales to max 1200px & 82% quality, ~80KB per photo)
+function compressImageFile(file, maxWidth = 1200, maxHeight = 1200, quality = 0.82) {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !file || !file.type.startsWith('image/')) {
+      return resolve(null);
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new window.Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+        if (width > maxWidth || height > maxHeight) {
+          if (width > height) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          } else {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let dataUrl = '';
+        try {
+          dataUrl = canvas.toDataURL('image/webp', quality);
+        } catch (_) {}
+        if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => resolve(e.target.result);
+      img.src = e.target.result;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function LuxuryImageUploader({
   images = [],
   onChange,
@@ -95,40 +154,46 @@ export default function LuxuryImageUploader({
       try {
         setUploadProgress(Math.round(((i + 1) / filesToUpload.length) * 80));
 
-        // Attempt Supabase Storage upload if bucket exists, fallback to optimized DataURL
+        // First compress image to prevent 413 Payload Too Large & optimize speed
+        const compressedDataUrl = await compressImageFile(file);
+
+        // Attempt Supabase Storage upload only if the bucket exists, otherwise use optimized WebP/JPEG DataURL cleanly
         let publicUrl = null;
         try {
-          const fileExt = file.name.split('.').pop();
-          const fileName = `crystal_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
-          const filePath = `products/${fileName}`;
+          const bucketReady = await checkProductBucketAvailable();
+          if (bucketReady) {
+            const fileExt = file.name.split('.').pop();
+            const fileName = `crystal_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
+            const filePath = `products/${fileName}`;
 
-          const { data: uploadData, error: uploadError } = await supabase.storage
-            .from('product-images')
-            .upload(filePath, file, {
-              cacheControl: '3600',
-              upsert: true,
-            });
-
-          if (!uploadError && uploadData) {
-            const { data: publicData } = supabase.storage
+            const { data: uploadData, error: uploadError } = await supabase.storage
               .from('product-images')
-              .getPublicUrl(filePath);
-            if (publicData?.publicUrl) {
-              publicUrl = publicData.publicUrl;
+              .upload(filePath, file, {
+                cacheControl: '3600',
+                upsert: true,
+              });
+
+            if (!uploadError && uploadData) {
+              const { data: publicData } = supabase.storage
+                .from('product-images')
+                .getPublicUrl(filePath);
+              if (publicData?.publicUrl) {
+                publicUrl = publicData.publicUrl;
+              }
             }
           }
         } catch (storageErr) {
-          // Silent fallback to DataURL
+          // Silent fallback to compressed DataURL
         }
 
-        // If storage didn't yield a URL, convert to Base64 Data URL for instant, permanent client display
+        // If storage didn't yield a URL, use compressed Data URL
         if (!publicUrl) {
-          publicUrl = await new Promise((resolve, reject) => {
+          publicUrl = compressedDataUrl || (await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = (event) => resolve(event.target.result);
             reader.onerror = (err) => reject(err);
             reader.readAsDataURL(file);
-          });
+          }));
         }
 
         newImageUrls.push(publicUrl);

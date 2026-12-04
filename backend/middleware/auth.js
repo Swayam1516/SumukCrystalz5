@@ -21,8 +21,8 @@ async function authenticate(req, res, next) {
     try {
       const decoded = jwt.verify(token, secret);
       req.user = {
-        id: decoded.sub || decoded.id || 'usr_patron',
-        name: decoded.name || 'Valued Patron',
+        id: decoded.sub || decoded.id || 'usr_customer',
+        name: decoded.name || 'Valued Customer',
         email: decoded.email,
         role: decoded.role || ROLES.USER,
       };
@@ -74,8 +74,8 @@ async function optionalAuth(req, res, next) {
     try {
       const decoded = jwt.verify(token, secret);
       req.user = {
-        id: decoded.sub || decoded.id || 'usr_patron',
-        name: decoded.name || 'Valued Patron',
+        id: decoded.sub || decoded.id || 'usr_customer',
+        name: decoded.name || 'Valued Customer',
         email: decoded.email,
         role: decoded.role || ROLES.USER,
       };

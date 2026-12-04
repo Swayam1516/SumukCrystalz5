@@ -21,4 +21,16 @@ router.delete('/products/:id', adminController.deleteProduct);
 // Customers / Patrons
 router.get('/customers', adminController.getCustomers);
 
+// Modalities & Services
+router.get('/services', adminController.getServices);
+router.patch('/services/:id', adminController.updateServiceStatus);
+
+// Announcements
+router.get('/announcements', adminController.getAnnouncement);
+router.post('/announcements', adminController.saveAnnouncement);
+
+// Delivery & Logistics
+router.get('/delivery-settings', adminController.getDeliverySettings);
+router.post('/delivery-settings', adminController.saveDeliverySettings);
+
 module.exports = router;

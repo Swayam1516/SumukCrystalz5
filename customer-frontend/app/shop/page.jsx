@@ -1,1214 +1,971 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import React, { useEffect, useState, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useCartStore } from '../../store/useCart';
-import {
-  getSupabaseProducts,
-} from '../../lib/supabase';
+import DualTierFilterTicker, { DEFAULT_INTENTIONS, DEFAULT_MODALITIES } from '../../components/DualTierFilterTicker';
+import { getSupabaseProducts, getSupabaseStoreFilters, DEFAULT_STORE_FILTERS } from '../../lib/supabase';
 import {
   DISCOVERY_PILLARS,
-  getFilterLabel,
-  getPillarForFilter,
   formatProductMultiTags,
-  productMatchesDiscoveryFilters,
-  productMatchesPillar,
+  getFilterLabel,
+  TOP_NAV_SHOP_MENU,
+  productMatchesFilters,
 } from '../../lib/discoveryTaxonomy';
-import DualTierFilterTicker from '../../components/DualTierFilterTicker';
 import {
-  Search,
-  ShoppingCart,
-  Menu,
-  X,
-  Mic,
-  ScanLine,
-  Star,
-  ArrowRight,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-  SlidersHorizontal,
   Filter,
-  Check,
+  Search,
+  SlidersHorizontal,
   Sparkles,
-  LayoutGrid,
-  Home,
-  Tag,
-  Gift,
-  Compass,
-  User,
   ShoppingBag,
-  Heart,
-  Bell,
-  CircleDot,
-  Trees,
-  Crown,
-  Layers,
+  Star,
+  Check,
+  X,
+  ChevronDown,
+  ChevronUp,
+  LayoutGrid,
+  Grid,
+  ShieldCheck,
+  RotateCw,
+  Truck,
+  ArrowRight,
   Zap,
+  Tag,
+  Layers,
+  Crown,
 } from 'lucide-react';
 
-// Golden Blooming Lotus Logo SVG matching Image 1 & Image 2
-function GoldenLotusLogo({ className = 'w-9 h-9' }) {
-  return (
-    <svg
-      viewBox="0 0 48 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={`${className} filter drop-shadow-[0_2px_8px_rgba(212,175,55,0.4)] select-none flex-shrink-0`}
-    >
-      <defs>
-        <linearGradient id="lotusGoldGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFF4BE" />
-          <stop offset="45%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#875E11" />
-        </linearGradient>
-        <linearGradient id="lotusGoldGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FDE892" />
-          <stop offset="55%" stopColor="#C5992A" />
-          <stop offset="100%" stopColor="#5E410B" />
-        </linearGradient>
-      </defs>
-      <path d="M24 3 C21 13 20 23 24 34 C28 23 27 13 24 3 Z" fill="url(#lotusGoldGrad1)" />
-      <path d="M24 12 C18 16 13 24 17 33 C20 31 22 26 24 22 Z" fill="url(#lotusGoldGrad2)" opacity="0.95" />
-      <path d="M24 12 C30 16 35 24 31 33 C28 31 26 26 24 22 Z" fill="url(#lotusGoldGrad1)" opacity="0.95" />
-      <path d="M20 18 C10 20 5 28 11 34 C15 33 18 28 20 24 Z" fill="url(#lotusGoldGrad2)" opacity="0.85" />
-      <path d="M28 18 C38 20 43 28 37 34 C33 33 30 28 28 24 Z" fill="url(#lotusGoldGrad1)" opacity="0.85" />
-      <path d="M11 36 Q24 39 37 36 Q24 37 11 36 Z" fill="#D4AF37" />
-    </svg>
-  );
-}
-
-// Golden "PREMIUM QUALITY" Shield Crest Badge (matching Image 2 mobile cards)
-function PremiumQualityShield({ id = 'crest' }) {
-  return (
-    <svg className="w-5 h-6 drop-shadow-md select-none" viewBox="0 0 32 36" fill="none">
-      <defs>
-        <linearGradient id={`goldShieldGrad-${id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FDE68A" />
-          <stop offset="45%" stopColor="#D97706" />
-          <stop offset="100%" stopColor="#78350F" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M16 2L3 6.5V17C3 24.5 8.5 31.5 16 34C23.5 31.5 29 24.5 29 17V6.5L16 2Z"
-        fill={`url(#goldShieldGrad-${id})`}
-        stroke="#FDE68A"
-        strokeWidth="1.2"
-      />
-      <path
-        d="M16 5L5.5 8.5V16.5C5.5 22.8 10 28.5 16 30.8C22 28.5 26.5 22.8 26.5 16.5V8.5L16 5Z"
-        fill="#78350F"
-        fillOpacity="0.32"
-      />
-      <text x="16" y="15" textAnchor="middle" fill="#FFFFFF" fontSize="5" fontWeight="bold" fontFamily="sans-serif">
-        PREMIUM
-      </text>
-      <text x="16" y="21.5" textAnchor="middle" fill="#FDE68A" fontSize="4.2" fontWeight="bold" fontFamily="sans-serif">
-        QUALITY
-      </text>
-    </svg>
-  );
-}
-
-// Desktop Category Story Avatars with authentic category photography
-const DESKTOP_CATEGORY_AVATARS = [
-  { id: 'for_you', label: 'All Products', image: '/images/categories/category-stones.jpg', filterId: null },
-  { id: 'bracelets', label: 'Bracelets', image: '/images/categories/category-bracelets.jpg', filterId: 'jewellery:bracelets' },
-  { id: 'malas', label: 'Malas', image: '/images/categories/category-malas.jpg', filterId: 'jewellery:malas' },
-  { id: 'raw_crystals', label: 'Raw Crystals', image: '/images/categories/category-stones.jpg', filterId: 'specimen:raw-stones' },
-  { id: 'home_decor', label: 'Gemstone Trees', image: '/images/categories/category-trees.jpg', filterId: 'home:crystal-trees' },
-  { id: 'energy_bands', label: '7 Chakras', image: '/images/products/amethyst.jpg', filterId: 'energy:root-chakra' },
-  { id: 'combos', label: 'Towers & Points', image: '/images/products/clear-quartz.jpg', filterId: 'specimen:towers-points' },
-  { id: 'more', label: 'All Filters', isMoreButton: true },
-];
-
-// Mobile Category Icons (matching Image 2 crimson icon pills)
-const MOBILE_CATEGORY_ICONS = [
-  { id: 'for_you', label: 'For You', icon: Home, filterId: null },
-  { id: 'bracelets', label: 'Bracelets', icon: CircleDot, filterId: 'jewellery:bracelets' },
-  { id: 'malas', label: 'Malas', icon: Heart, filterId: 'jewellery:malas' },
-  { id: 'crystals', label: 'Crystals', icon: Sparkles, filterId: 'specimen:raw-stones' },
-  { id: 'home_decor', label: 'Home Decor', icon: Trees, filterId: 'home:crystal-trees' },
-  { id: 'chakras', label: 'Chakras', icon: Zap, filterId: 'energy:root-chakra' },
-  { id: 'more', label: 'All Filters', icon: LayoutGrid, isMoreButton: true },
-];
-
-function StorefrontContent() {
-  const router = useRouter();
+function MasterworksShopContent() {
   const searchParams = useSearchParams();
+  const initialPurpose = searchParams.get('purpose') || 'all';
+  const initialFilter = searchParams.get('filter') || '';
+  const initialPillar = searchParams.get('pillar') || '';
+  const initialSort = searchParams.get('sort') || 'bestselling';
 
-  const { addItem, openDrawer, getTotalCount } = useCartStore();
-
-  // Strict Admin-Only Catalog (Zero Mock Products)
-  const [catalog, setCatalog] = useState([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
-
-  // Filter States
-  const [selectedDiscoveryFilters, setSelectedDiscoveryFilters] = useState([]);
-  const [activePillar, setActivePillar] = useState(null);
-  const [activeCategory, setActiveCategory] = useState('for_you');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPurpose, setSelectedPurpose] = useState(initialPurpose);
+  const [selectedModality, setSelectedModality] = useState('');
+  const [selectedDiscoveryFilters, setSelectedDiscoveryFilters] = useState(
+    initialFilter ? [initialFilter] : []
+  );
   const [minPrice, setMinPrice] = useState(0);
   const [maxPrice, setMaxPrice] = useState(50000);
-  const [sortBy, setSortBy] = useState('bestselling');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState(initialSort === 'new_arrival' ? 'newest' : 'bestselling');
+  const [gridCols, setGridCols] = useState(4); // 4 or 2
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [quickAddedId, setQuickAddedId] = useState(null);
-  const [mounted, setMounted] = useState(false);
+  const [storeFilters, setStoreFilters] = useState(DEFAULT_STORE_FILTERS);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Drawers & Modals
-  const [filtersDrawerOpen, setFiltersDrawerOpen] = useState(false);
-  const [expandedPillars, setExpandedPillars] = useState({
+  // Accordion toggle states in sidebar for the 6 pillars + price
+  const [openSections, setOpenSections] = useState({
     purpose: true,
     energy_system: true,
     crystal_specimen: true,
     jewellery: true,
     bead_size: true,
-    home_space: false,
+    home_space: true,
+    price: true,
   });
 
-  const searchInputRef = useRef(null);
-  const desktopCarouselRef = useRef(null);
+  const toggleSection = (key) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
-  // 1. Fetch live products from Supabase (Strictly admin-uploaded items)
+  const toggleDiscoveryFilter = (filterId) => {
+    setSelectedDiscoveryFilters((prev) =>
+      prev.includes(filterId)
+        ? prev.filter((id) => id !== filterId)
+        : [...prev, filterId]
+    );
+  };
+
+  const clearAllFilters = () => {
+    setSelectedPurpose('all');
+    setSelectedModality('');
+    setSelectedDiscoveryFilters([]);
+    setMinPrice(0);
+    setMaxPrice(50000);
+    setSearchQuery('');
+  };
+
+  // Dynamic filter lists loaded from admin/database
+  const dynamicIntentions = useMemo(() => {
+    const group = storeFilters.find((f) => f.id === 'purpose' || f.id === 'intentions' || f.type === 'ticker_row1');
+    const opts = group?.options?.filter((o) => o.isActive !== false);
+    return opts && opts.length > 0 ? opts : DEFAULT_INTENTIONS;
+  }, [storeFilters]);
+
+  const dynamicModalities = useMemo(() => {
+    const group = storeFilters.find((f) => f.id === 'energy_system' || f.id === 'modalities' || f.type === 'ticker_row2');
+    const opts = group?.options?.filter((o) => o.isActive !== false);
+    return opts && opts.length > 0 ? opts : DEFAULT_MODALITIES;
+  }, [storeFilters]);
+
   useEffect(() => {
     let isMounted = true;
-    setLoadingCatalog(true);
-
-    getSupabaseProducts(true)
-      .then((items) => {
-        if (!isMounted) return;
-        setCatalog(items || []);
-        setLoadingCatalog(false);
+    getSupabaseStoreFilters()
+      .then((data) => {
+        if (isMounted && data && Array.isArray(data)) setStoreFilters(data);
       })
-      .catch((err) => {
-        console.warn('Could not sync live products:', err.message);
-        if (isMounted) {
-          setCatalog([]);
-          setLoadingCatalog(false);
-        }
-      });
+      .catch((err) => console.warn('Store filters load note:', err.message));
+
+    const handleFilterUpdate = (e) => {
+      if (e.detail && Array.isArray(e.detail)) setStoreFilters(e.detail);
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('sumuk_filters_updated', handleFilterUpdate);
+    }
 
     return () => {
       isMounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('sumuk_filters_updated', handleFilterUpdate);
+      }
     };
   }, []);
 
-  // 2. Parse URL parameters into discovery filters
+  // Reactive synchronization with URL search parameters (handles clicking navigation, megamenu, and category pills)
   useEffect(() => {
-    const filtersFromUrl = [];
+    const purpose = searchParams.get('purpose') || 'all';
+    const filter = searchParams.get('filter') || '';
+    const pillar = searchParams.get('pillar') || '';
+    const sort = searchParams.get('sort') || 'bestselling';
+    const chakra = searchParams.get('chakra') || '';
+    const search = searchParams.get('search') || searchParams.get('q') || '';
 
-    // Direct filter tag parameter: ?filter=purpose:money-abundance
-    const filterParam = searchParams.get('filter');
-    if (filterParam) {
-      filterParam.split(',').forEach((f) => {
-        if (f.trim() && !filtersFromUrl.includes(f.trim())) {
-          filtersFromUrl.push(f.trim());
-        }
-      });
+    setSelectedPurpose(purpose);
+    setSortBy(sort === 'new_arrival' ? 'newest' : sort);
+
+    if (search) {
+      setSearchQuery(search);
     }
 
-    // Specific dimension parameters: ?purpose=money-abundance
-    const purposeParam = searchParams.get('purpose');
-    if (purposeParam) {
-      const tag = purposeParam.startsWith('purpose:') ? purposeParam : `purpose:${purposeParam}`;
-      if (!filtersFromUrl.includes(tag)) filtersFromUrl.push(tag);
-    }
-
-    const energyParam = searchParams.get('energy') || searchParams.get('energy_system');
-    if (energyParam) {
-      const tag = energyParam.startsWith('energy:') ? energyParam : `energy:${energyParam}`;
-      if (!filtersFromUrl.includes(tag)) filtersFromUrl.push(tag);
-    }
-
-    const crystalParam = searchParams.get('crystal') || searchParams.get('crystal_specimen');
-    if (crystalParam) {
-      const tag = crystalParam.startsWith('crystal:') || crystalParam.startsWith('specimen:')
-        ? crystalParam
-        : `crystal:${crystalParam}`;
-      if (!filtersFromUrl.includes(tag)) filtersFromUrl.push(tag);
-    }
-
-    const jewelleryParam = searchParams.get('jewellery');
-    if (jewelleryParam) {
-      const tag = jewelleryParam.startsWith('jewellery:') ? jewelleryParam : `jewellery:${jewelleryParam}`;
-      if (!filtersFromUrl.includes(tag)) filtersFromUrl.push(tag);
-    }
-
-    const beadParam = searchParams.get('bead') || searchParams.get('bead_size');
-    if (beadParam) {
-      const tag = beadParam.startsWith('bead:') ? beadParam : `bead:${beadParam}`;
-      if (!filtersFromUrl.includes(tag)) filtersFromUrl.push(tag);
-    }
-
-    const homeParam = searchParams.get('home') || searchParams.get('home_space');
-    if (homeParam) {
-      const tag = homeParam.startsWith('home:') ? homeParam : `home:${homeParam}`;
-      if (!filtersFromUrl.includes(tag)) filtersFromUrl.push(tag);
-    }
-
-    // Search query
-    const q = searchParams.get('q') || searchParams.get('search');
-    if (q) setSearchQuery(q);
-
-    // Pillar navigation: ?pillar=jewellery (Filter products directly on page)
-    const pillarParam = searchParams.get('pillar') || searchParams.get('dimension');
-    if (pillarParam) {
-      setActivePillar(pillarParam);
-      setExpandedPillars((prev) => ({ ...prev, [pillarParam]: true }));
-    } else {
-      setActivePillar(null);
-    }
-
-    // Category avatar
-    const cat = searchParams.get('category');
-    if (cat) setActiveCategory(cat);
-
-    if (filtersFromUrl.length > 0) {
-      setSelectedDiscoveryFilters(filtersFromUrl);
-    } else {
+    if (filter) {
+      setSelectedDiscoveryFilters([filter]);
+    } else if (chakra) {
+      const formattedChakra = `energy:${chakra.toLowerCase().replace(/\s+chakra/i, '').trim().replace(/\s+/g, '-')}`;
+      setSelectedDiscoveryFilters([formattedChakra]);
+    } else if (purpose === 'all' && !pillar && !search) {
       setSelectedDiscoveryFilters([]);
+      setMinPrice(0);
+      setMaxPrice(50000);
+    }
+
+    if (pillar && openSections[pillar] !== undefined) {
+      setOpenSections((prev) => ({ ...prev, [pillar]: true }));
     }
   }, [searchParams]);
 
-  // Toggle filter in active filters set
-  const toggleFilter = (filterId) => {
-    setSelectedDiscoveryFilters((prev) => {
-      const exists = prev.includes(filterId);
-      const next = exists ? prev.filter((id) => id !== filterId) : [...prev, filterId];
+  const { addItem, openDrawer } = useCartStore();
+  const API_BASE = process.env.NEXT_PUBLIC_API_BASE || '';
+  const [catalog, setCatalog] = useState([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
 
-      // Update URL query string
-      const params = new URLSearchParams(window.location.search);
-      if (next.length > 0) {
-        params.set('filter', next.join(','));
-      } else {
-        params.delete('filter');
-        params.delete('purpose');
-        params.delete('energy');
-        params.delete('crystal');
-        params.delete('jewellery');
-        params.delete('bead');
-        params.delete('home');
+  useEffect(() => {
+    let isMounted = true;
+    const fetchCatalog = async () => {
+      setLoadingCatalog(true);
+      try {
+        const supaItems = await getSupabaseProducts(true);
+
+        if (supaItems && supaItems.length > 0) {
+          if (isMounted) setCatalog(supaItems);
+          return;
+        }
+
+        if (API_BASE) {
+          try {
+            const res = await fetch(`${API_BASE}/api/products`);
+            if (res.ok) {
+              const data = await res.json();
+              const backendItems = Array.isArray(data) ? data : (data.products || []);
+              if (backendItems.length > 0 && isMounted) {
+                setCatalog(backendItems);
+                return;
+              }
+            }
+          } catch (apiErr) {
+            console.warn('Backend products endpoint unreachable:', apiErr.message);
+          }
+        }
+
+        if (isMounted) setCatalog(supaItems || []);
+      } catch (err) {
+        console.error('Storefront live catalog fetch error:', err);
+        if (isMounted) setCatalog([]);
+      } finally {
+        if (isMounted) setLoadingCatalog(false);
       }
-      const newUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-      window.history.replaceState(null, '', newUrl);
+    };
 
-      return next;
+    fetchCatalog();
+    return () => { isMounted = false; };
+  }, [API_BASE]);
+
+  // Dynamic Product Filter Logic (Supports all 6 Pillars simultaneously)
+  const filteredProducts = useMemo(() => {
+    let list = [...catalog];
+
+    // 1. Discovery Multi-Tag Filters across 6 Pillars
+    if (selectedDiscoveryFilters.length > 0) {
+      list = list.filter((p) => {
+        return selectedDiscoveryFilters.some((fId) => {
+          const assigned = Array.isArray(p.assignedFilters)
+            ? p.assignedFilters
+            : (Array.isArray(p.assigned_filters) ? p.assigned_filters : (Array.isArray(p.tags) ? p.tags : []));
+
+          if (assigned.includes(fId)) return true;
+
+          // Soft matching for fallback attributes
+          const tagLabel = getFilterLabel(fId).toLowerCase();
+          const cleanFId = fId.includes(':') ? fId.split(':')[1].toLowerCase() : fId.toLowerCase();
+          const pText = [
+            p.name || '',
+            p.subtitle || '',
+            p.category || '',
+            p.collection || '',
+            p.crystalType || p.crystal_type || '',
+            p.zodiac || '',
+            Array.isArray(p.chakra) ? p.chakra.join(' ') : (p.chakra || ''),
+            p.beadSize || p.bead_size || '',
+            p.purpose || '',
+          ].join(' ').toLowerCase();
+
+          if (cleanFId.includes('tree') && pText.includes('tree')) return true;
+          if (cleanFId.includes('pyramid') && pText.includes('pyramid')) return true;
+          if (cleanFId.includes('tower') && (pText.includes('tower') || pText.includes('point') || pText.includes('obelisk'))) return true;
+          if (cleanFId.includes('chip') && (pText.includes('chip') || pText.includes('gravel') || pText.includes('vial'))) return true;
+          if ((cleanFId.includes('jewel') || cleanFId.includes('bracelet')) && (pText.includes('bracelet') || pText.includes('mala') || pText.includes('pendant') || pText.includes('ring') || pText.includes('necklace') || pText.includes('jewel') || pText.includes('band'))) return true;
+          if (cleanFId.includes('numerology') && (pText.includes('numerology') || pText.includes('number') || pText.includes('life path'))) return true;
+          if ((cleanFId.includes('zodiac') || cleanFId.includes('astrology')) && (p.zodiac || pText.includes('zodiac') || pText.includes('astro'))) return true;
+
+          if (pText.includes(tagLabel)) return true;
+          const singularLabel = tagLabel.replace(/s$/, '');
+          if (singularLabel && pText.includes(singularLabel)) return true;
+          return false;
+        });
+      });
+    }
+
+    // 2. Purpose Ticker Filter
+    if (selectedPurpose && selectedPurpose !== 'all') {
+      const pLow = selectedPurpose.toLowerCase();
+      list = list.filter((p) => {
+        const assigned = Array.isArray(p.assignedFilters)
+          ? p.assignedFilters
+          : (Array.isArray(p.assigned_filters) ? p.assigned_filters : (Array.isArray(p.tags) ? p.tags : []));
+        if (assigned.some((f) => f.toLowerCase().includes(pLow))) return true;
+
+        return (
+          (p.purpose && p.purpose.toLowerCase().includes(pLow)) ||
+          (p.category && p.category.toLowerCase().includes(pLow)) ||
+          (p.collection && p.collection.toLowerCase().includes(pLow)) ||
+          (p.chakra && (Array.isArray(p.chakra) ? p.chakra.some((c) => c.toLowerCase().includes(pLow)) : String(p.chakra).toLowerCase().includes(pLow)))
+        );
+      });
+    }
+
+    // 3. Modality / Energy Ticker Filter
+    if (selectedModality) {
+      const mLow = selectedModality.toLowerCase();
+      list = list.filter((p) => {
+        const assigned = Array.isArray(p.assignedFilters)
+          ? p.assignedFilters
+          : (Array.isArray(p.assigned_filters) ? p.assigned_filters : (Array.isArray(p.tags) ? p.tags : []));
+        if (assigned.some((f) => f.toLowerCase().includes(mLow))) return true;
+
+        return (
+          (p.category && p.category.toLowerCase().includes(mLow)) ||
+          (p.collection && p.collection.toLowerCase().includes(mLow)) ||
+          (p.crystalType && p.crystalType.toLowerCase().includes(mLow)) ||
+          (p.crystal_type && p.crystal_type.toLowerCase().includes(mLow))
+        );
+      });
+    }
+
+    // 4. Price range
+    list = list.filter((p) => {
+      const price = Number(p.price || p.sellingPrice || p.selling_price || p.basePrice || 0);
+      return price >= minPrice && price <= maxPrice;
     });
-  };
 
-  // Remove specific filter chip
-  const removeFilter = (filterId) => {
-    toggleFilter(filterId);
-  };
+    // 5. Search query
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.name?.toLowerCase().includes(q) ||
+          p.subtitle?.toLowerCase().includes(q) ||
+          p.shortDescription?.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q) ||
+          p.beadType?.toLowerCase().includes(q) ||
+          p.crystalType?.toLowerCase().includes(q) ||
+          p.crystal_type?.toLowerCase().includes(q) ||
+          p.purposeLabel?.toLowerCase().includes(q) ||
+          (Array.isArray(p.chakra) ? p.chakra.some((c) => c.toLowerCase().includes(q)) : String(p.chakra || '').toLowerCase().includes(q)) ||
+          p.zodiac?.toLowerCase().includes(q)
+      );
+    }
 
-  // Clear all filters
-  const clearAllFilters = () => {
-    setSelectedDiscoveryFilters([]);
-    setActivePillar(null);
-    setActiveCategory('for_you');
-    setSearchQuery('');
-    setMinPrice(0);
-    setMaxPrice(50000);
-    const newUrl = window.location.pathname;
-    window.history.replaceState(null, '', newUrl);
-  };
+    // 6. Sort
+    if (sortBy === 'bestselling') {
+      list.sort((a, b) => (b.reviewsCount || 0) - (a.reviewsCount || 0));
+    } else if (sortBy === 'newest') {
+      list.sort((a, b) => (b.isNewArrival || b.new_arrival ? 1 : 0) - (a.isNewArrival || a.new_arrival ? 1 : 0));
+    } else if (sortBy === 'price-low') {
+      list.sort((a, b) => (a.price || a.sellingPrice || 0) - (b.price || b.sellingPrice || 0));
+    } else if (sortBy === 'price-high') {
+      list.sort((a, b) => (b.price || b.sellingPrice || 0) - (a.price || a.sellingPrice || 0));
+    } else if (sortBy === 'rating') {
+      list.sort((a, b) => (b.rating || 5) - (a.rating || 5));
+    }
 
-  // Toggle accordion expand
-  const togglePillarExpand = (pillarId) => {
-    setExpandedPillars((prev) => ({ ...prev, [pillarId]: !prev[pillarId] }));
-  };
+    return list;
+  }, [catalog, selectedDiscoveryFilters, selectedPurpose, selectedModality, minPrice, maxPrice, searchQuery, sortBy]);
 
-  // Handle Quick Add to Cart
+  // Compute live product counts for every option in the 6 Discovery Pillars
+  const discoveryCounts = useMemo(() => {
+    const map = {};
+    DISCOVERY_PILLARS.forEach((pillar) => {
+      pillar.options.forEach((opt) => {
+        const optIdLow = opt.id.toLowerCase();
+        const optValLow = opt.value.toLowerCase();
+        const optLblLow = opt.label.toLowerCase();
+
+        const count = catalog.filter((p) => {
+          const assigned = Array.isArray(p.assignedFilters)
+            ? p.assignedFilters
+            : (Array.isArray(p.assigned_filters) ? p.assigned_filters : (Array.isArray(p.tags) ? p.tags : []));
+
+          if (assigned.some((f) => f.toLowerCase() === optIdLow || f.toLowerCase() === optValLow)) return true;
+
+          const pText = [
+            p.name || '',
+            p.subtitle || '',
+            p.category || '',
+            p.collection || '',
+            p.crystalType || p.crystal_type || '',
+            p.zodiac || '',
+            Array.isArray(p.chakra) ? p.chakra.join(' ') : (p.chakra || ''),
+            p.beadSize || p.bead_size || '',
+            p.purpose || '',
+          ].join(' ').toLowerCase();
+
+          return pText.includes(optLblLow) || pText.includes(optValLow);
+        }).length;
+
+        map[opt.id] = count;
+      });
+    });
+    return map;
+  }, [catalog]);
+
   const handleQuickAdd = (product, e) => {
     e?.preventDefault();
     e?.stopPropagation();
-
     addItem({
       productId: product.id,
       id: product.id,
       slug: product.slug,
       name: product.name,
       image: product.images?.[0] || product.heroImage || product.image,
-      variantLabel: product.variants?.[0]?.name || product.beadSize || 'Standard Sanctum Calibrated',
+      variantLabel: product.beadSize || '8mm Regular Standard',
       price: product.price || product.selling_price || 699,
       unitPrice: product.price || product.selling_price || 699,
       quantity: 1,
     });
-
     setQuickAddedId(product.id);
-    setTimeout(() => setQuickAddedId(null), 1500);
+    setTimeout(() => setQuickAddedId(null), 1800);
     openDrawer();
   };
 
-  // Scroll desktop carousel horizontally
-  const handleScrollCarousel = (direction) => {
-    if (desktopCarouselRef.current) {
-      const scrollAmount = direction === 'left' ? -340 : 340;
-      desktopCarouselRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    }
-  };
-
-  // Filter products across all 6 dimensions with strict OR within dimension and AND across dimensions
-  const filteredProducts = useMemo(() => {
-    let list = [...catalog];
-
-    // 1. Multi-Dimensional Discovery Filters (The 6 Pillars)
-    if (selectedDiscoveryFilters.length > 0) {
-      list = list.filter((p) => productMatchesDiscoveryFilters(p, selectedDiscoveryFilters));
-    }
-
-    // 1b. Pillar-level filtering (when arrived with ?pillar=jewellery or similar)
-    if (activePillar && activePillar !== 'all') {
-      list = list.filter((p) => productMatchesPillar(p, activePillar));
-    }
-
-    // 1c. Category avatar or ?category= parameter filtering
-    if (activeCategory && activeCategory !== 'for_you' && activeCategory !== 'all') {
-      const catKey = activeCategory.toLowerCase();
-      list = list.filter((p) => {
-        const name = (p.name || '').toLowerCase();
-        const cat = (p.category || '').toLowerCase();
-        const desc = (p.description || '').toLowerCase();
-
-        if (catKey === 'bracelets') {
-          return name.includes('bracelet') || name.includes('bracelete') || cat.includes('bracelet') || cat.includes('band');
-        }
-        if (catKey === 'malas') {
-          return name.includes('mala') || cat.includes('mala');
-        }
-        if (catKey === 'raw_crystals' || catKey === 'stones' || catKey === 'crystals') {
-          return name.includes('raw') || name.includes('stone') || name.includes('geode') || name.includes('cluster') || cat.includes('stone') || cat.includes('raw') || cat.includes('geode') || cat.includes('cluster');
-        }
-        if (catKey === 'home_decor' || catKey === 'trees') {
-          return name.includes('tree') || cat.includes('tree') || name.includes('decor') || cat.includes('decor') || name.includes('plate') || cat.includes('plate');
-        }
-        if (catKey === 'energy_bands' || catKey === 'chakras') {
-          return Boolean(p.chakra) || name.includes('chakra') || desc.includes('chakra');
-        }
-        if (catKey === 'combos' || catKey === 'towers') {
-          return name.includes('tower') || name.includes('point') || cat.includes('tower') || name.includes('combo') || cat.includes('combo');
-        }
-        return cat.includes(catKey) || name.includes(catKey);
-      });
-    }
-
-    // 2. Search query filter
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      list = list.filter((p) => {
-        const name = (p.name || '').toLowerCase();
-        const cat = (p.category || '').toLowerCase();
-        const crystal = (p.crystal_type || p.crystal || '').toLowerCase();
-        const pid = (p.product_id || p.productId || '').toLowerCase();
-        const desc = (p.description || '').toLowerCase();
-        return name.includes(q) || cat.includes(q) || crystal.includes(q) || pid.includes(q) || desc.includes(q);
-      });
-    }
-
-    // 3. Price filter
-    list = list.filter((p) => {
-      const price = Number(p.price || p.selling_price || 0);
-      return price >= minPrice && price <= maxPrice;
-    });
-
-    // 4. Sorting
-    if (sortBy === 'price-low') {
-      list.sort((a, b) => (a.price || 0) - (b.price || 0));
-    } else if (sortBy === 'price-high') {
-      list.sort((a, b) => (b.price || 0) - (a.price || 0));
-    } else if (sortBy === 'rating') {
-      list.sort((a, b) => (b.rating || 5) - (a.rating || 5));
-    }
-
-    return list;
-  }, [catalog, selectedDiscoveryFilters, activePillar, activeCategory, searchQuery, minPrice, maxPrice, sortBy]);
-
-  const activeCategoryTitle = useMemo(() => {
-    if (selectedDiscoveryFilters.length > 0) {
-      const labels = selectedDiscoveryFilters.map(getFilterLabel).filter(Boolean);
-      if (labels.length === 1) {
-        return `${labels[0]} (${filteredProducts.length} ${filteredProducts.length === 1 ? 'specimen' : 'specimens'})`;
-      }
-      return `Filtered Specimens (${filteredProducts.length})`;
-    }
-    if (activePillar) {
-      const found = DISCOVERY_PILLARS.find((p) => p.id === activePillar);
-      const pillarName = found ? found.name : activePillar;
-      return `${pillarName} (${filteredProducts.length} ${filteredProducts.length === 1 ? 'specimen' : 'specimens'})`;
-    }
-    if (activeCategory === 'for_you' || !activeCategory) return 'All Sanctuary Specimens';
-    const found = DESKTOP_CATEGORY_AVATARS.find((c) => c.id === activeCategory);
-    return found ? found.label : 'All Sanctuary Specimens';
-  }, [selectedDiscoveryFilters, activePillar, filteredProducts.length, activeCategory]);
-
-  const cartTotalItems = mounted ? getTotalCount() : 0;
-  const displayCartCount = cartTotalItems > 0 ? cartTotalItems : 0;
+  const activeFiltersCount =
+    (selectedPurpose !== 'all' ? 1 : 0) +
+    (selectedModality ? 1 : 0) +
+    selectedDiscoveryFilters.length;
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] text-stone-900 font-sans pb-24 md:pb-16 selection:bg-[#EAE2F2] selection:text-[#79539B]">
-      
-      {/* ══════════════════════════════════════════════════════════
-          1A. DESKTOP BRAND HEADER BAR
-         ══════════════════════════════════════════════════════════ */}
-      <header className="hidden md:block sticky top-0 z-40 bg-[#FAF7F2] border-b border-stone-200/80 px-6 lg:px-12 py-3 shadow-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-6">
-          {/* Logo & Brand text */}
-          <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 select-none">
-            <GoldenLotusLogo className="w-9 h-9" />
-            <div>
-              <div className="flex items-center gap-1.5 font-serif text-lg lg:text-xl font-bold tracking-[0.14em] text-[#79539B] uppercase leading-tight">
-                <span>SUMUK CRYSTALZ 5</span>
-                <span className="text-[#C59B27] font-bold text-sm">✦</span>
-              </div>
-              <p className="text-[9.5px] font-sans tracking-[0.18em] uppercase text-stone-500 font-semibold">
-                CRYSTALS FOR A BRIGHTER YOU
-              </p>
-            </div>
-          </Link>
-
-          {/* Integrated Desktop Pill Search Bar */}
-          <div className="flex-1 max-w-2xl mx-4">
-            <div className="w-full rounded-full bg-white border border-stone-300/80 hover:border-[#79539B] py-2 px-4 flex items-center gap-3 shadow-xs focus-within:ring-2 focus-within:ring-[#79539B]/20 focus-within:border-[#79539B] transition-all">
-              <Search className="w-4 h-4 text-stone-400 flex-shrink-0" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search crystals, bracelets, malas, home decor, intentions..."
-                className="w-full bg-transparent text-xs sm:text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
-              />
-              {searchQuery && (
-                <button type="button" onClick={() => setSearchQuery('')} className="p-0.5 text-stone-400 hover:text-stone-600">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+    <div className="min-h-screen bg-[#FDFBF7] text-[#1F1A15] pb-24 font-sans-ui">
+      {/* 1. HERO HEADER SECTION */}
+      <section className="relative pt-8 pb-6 px-4 sm:px-6 lg:px-8 border-b border-[#EAE3D5] bg-gradient-to-b from-[#F7F3EB] to-[#FDFBF7]">
+        <div className="max-w-7xl mx-auto text-center space-y-3">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF4E0] border border-[#D4AF37]/50 shadow-sm text-xs font-mono tracking-widest uppercase text-[#8C6208]">
+            <Sparkles className="w-3.5 h-3.5 text-[#B8860B] animate-pulse" />
+            <span>Masterworks Discovery Sanctuary</span>
           </div>
 
-          {/* Right Action Icons: Filter Button, Wishlist, Account, Cart */}
-          <div className="flex items-center gap-5 text-stone-700">
-            <button
-              type="button"
-              onClick={() => setFiltersDrawerOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#79539B]/30 bg-[#EAE2F2]/60 hover:bg-[#EAE2F2] text-[#79539B] text-xs font-bold transition shadow-xs cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filters ({selectedDiscoveryFilters.length})</span>
-            </button>
+          <h1 className="font-editorial text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#1F1A15]">
+            Vedic Consecrated Crystal Vault
+          </h1>
 
-            <Link href="/account?tab=wishlist" className="flex flex-col items-center gap-1 hover:text-[#79539B] transition">
-              <Heart className="w-5 h-5 stroke-[1.8]" />
-              <span className="text-[10px] font-medium font-sans">Wishlist</span>
-            </Link>
-
-            <Link href="/account" className="flex flex-col items-center gap-1 hover:text-[#79539B] transition">
-              <User className="w-5 h-5 stroke-[1.8]" />
-              <span className="text-[10px] font-medium font-sans">Account</span>
-            </Link>
-
-            <button type="button" onClick={openDrawer} className="flex flex-col items-center gap-1 relative hover:text-[#79539B] transition cursor-pointer">
-              <div className="relative">
-                <ShoppingCart className="w-5 h-5 stroke-[1.8]" />
-                {displayCartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 w-4 h-4 rounded-full bg-[#79539B] text-white font-extrabold text-[10px] flex items-center justify-center shadow-xs">
-                    {displayCartCount}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] font-medium font-sans">Cart</span>
-            </button>
-          </div>
+          <p className="text-xs sm:text-sm text-[#6B6357] max-w-2xl mx-auto leading-relaxed font-sans-ui font-normal">
+            100% lab-certified natural crystals, metaphysical energy bands, and Vedic consecrated malas hand-strung by master artisans for maximum pranic vitality.
+          </p>
         </div>
-      </header>
 
-      {/* ══════════════════════════════════════════════════════════
-          1B. MOBILE BRAND HEADER BAR
-         ══════════════════════════════════════════════════════════ */}
-      <header className="block md:hidden sticky top-0 z-40 bg-gradient-to-r from-[#2A153A] via-[#4A2066] to-[#1E0F2B] text-white px-4 py-3 shadow-md">
-        <div className="flex items-center justify-between pb-2.5">
-          <Link href="/" className="flex items-center gap-2 select-none">
-            <GoldenLotusLogo className="w-8 h-8" />
-            <div>
-              <span className="font-serif text-sm font-bold tracking-wider text-amber-100 uppercase block leading-tight">
-                SUMUK CRYSTALZ 5
-              </span>
-              <span className="text-[8.5px] font-sans tracking-[0.16em] uppercase text-amber-200/90 font-medium">
-                SACRED SANCTUARY STORE
-              </span>
-            </div>
-          </Link>
+        {/* Dual-Tier Horizontal Ticker Register (Purpose & Energy System) */}
+        <div className="mt-8 -mx-4 sm:-mx-6 lg:-mx-8">
+          <DualTierFilterTicker
+            intentions={dynamicIntentions}
+            modalities={dynamicModalities}
+            selectedIntention={selectedPurpose}
+            onSelectIntention={(id) => setSelectedPurpose(id)}
+            selectedModality={selectedModality}
+            onSelectModality={(id) => setSelectedModality((prev) => (prev === id ? '' : id))}
+            isMarquee={false}
+          />
+        </div>
+      </section>
 
-          <div className="flex items-center gap-2.5">
+      {/* 2. FILTER & SORT CONTROL BAR */}
+      <section className="sticky top-20 z-30 bg-[#FFFFFF]/95 backdrop-blur-xl border-b border-[#EAE3D5] py-3.5 px-4 sm:px-6 lg:px-8 shadow-sm">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          {/* Left: Filter Toggle Button */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setFiltersDrawerOpen(true)}
-              className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-white text-[11px] font-semibold flex items-center gap-1"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-xl option-3d-light text-xs font-mono text-[#1F1A15]"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{selectedDiscoveryFilters.length > 0 ? selectedDiscoveryFilters.length : 'Filter'}</span>
-            </button>
-
-            <button type="button" onClick={openDrawer} className="relative p-1 text-white cursor-pointer" aria-label="Open Cart">
-              <ShoppingCart className="w-5 h-5 stroke-[2]" />
-              {displayCartCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#D4AF37] text-stone-950 text-[10px] font-bold flex items-center justify-center border border-white">
-                  {displayCartCount}
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8860B]" />
+              <span className="font-bold">{sidebarOpen ? 'Hide Filters' : 'Show 6-Pillar Filters'}</span>
+              {activeFiltersCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-[#BA3C2A] text-white text-[10px] font-bold flex items-center justify-center shadow">
+                  {activeFiltersCount}
                 </span>
               )}
             </button>
-          </div>
-        </div>
 
-        {/* Mobile Pill Search Bar */}
-        <div className="w-full rounded-full bg-white text-stone-800 py-2 px-3.5 flex items-center gap-2.5 shadow-sm">
-          <Search className="w-4 h-4 text-stone-400 flex-shrink-0" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search crystals, bracelets, malas..."
-            className="w-full bg-transparent text-xs text-stone-800 placeholder:text-stone-400 focus:outline-none"
-          />
-          {searchQuery && (
-            <button type="button" onClick={() => setSearchQuery('')} className="p-0.5 text-stone-400">
-              <X className="w-3.5 h-3.5" />
+            {/* Mobile Filter Trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileFilterOpen(true)}
+              className="lg:hidden flex items-center gap-2 px-4 py-2 rounded-xl option-3d-light text-xs font-mono text-[#1F1A15]"
+            >
+              <Filter className="w-3.5 h-3.5 text-[#B8860B]" />
+              <span className="font-bold">Filters ({activeFiltersCount})</span>
             </button>
-          )}
-        </div>
-      </header>
 
-      {/* ══════════════════════════════════════════════════════════
-          2. MAIN CONTENT STAGE
-         ══════════════════════════════════════════════════════════ */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-6">
-
-        {/* ── DESKTOP CATEGORY STORY AVATARS ── */}
-        <section className="hidden md:block">
-          <div className="flex items-center justify-center gap-6 lg:gap-8 py-2">
-            {DESKTOP_CATEGORY_AVATARS.map((cat) => {
-              const isSelected = cat.filterId
-                ? selectedDiscoveryFilters.includes(cat.filterId)
-                : selectedDiscoveryFilters.length === 0 && activeCategory === cat.id;
-
-              if (cat.isMoreButton) {
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setFiltersDrawerOpen(true)}
-                    className="flex flex-col items-center gap-1.5 group cursor-pointer focus:outline-none"
-                  >
-                    <div className="w-14 h-14 rounded-full bg-[#EAE2F2]/60 border border-[#79539B]/30 shadow-xs flex items-center justify-center text-[#79539B] group-hover:scale-105 group-hover:border-[#79539B] transition-all">
-                      <SlidersHorizontal className="w-5 h-5 stroke-[1.8]" />
-                    </div>
-                    <span className="text-xs font-medium text-stone-600 group-hover:text-stone-900 transition-colors">
-                      {cat.label}
-                    </span>
+            {/* Active applied filter tags */}
+            <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
+              {selectedPurpose !== 'all' && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FFF4E0] border border-[#D4AF37]/50 text-[#8C6208] text-[11px] font-mono font-bold shadow-sm">
+                  <span>{getFilterLabel(selectedPurpose) || selectedPurpose}</span>
+                  <button onClick={() => setSelectedPurpose('all')} className="hover:text-black">
+                    <X className="w-3 h-3" />
                   </button>
-                );
-              }
+                </span>
+              )}
 
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    if (cat.filterId) {
-                      toggleFilter(cat.filterId);
-                    } else {
-                      clearAllFilters();
-                    }
-                    setActiveCategory(cat.id);
-                  }}
-                  className="flex flex-col items-center group cursor-pointer focus:outline-none"
+              {selectedModality && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EAE8F5] border border-[#9333EA]/30 text-[#6B21A8] text-[11px] font-mono font-bold shadow-sm">
+                  <span>{getFilterLabel(selectedModality) || selectedModality}</span>
+                  <button onClick={() => setSelectedModality('')} className="hover:text-black">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+
+              {selectedDiscoveryFilters.map((fId) => (
+                <span
+                  key={fId}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F3EEE3] border border-[#DDD4C5] text-[#1F1A15] text-[11px] font-mono font-bold shadow-sm"
                 >
-                  <div
-                    className={`w-14 h-14 lg:w-16 lg:h-16 rounded-full p-0.5 transition-all duration-200 ${
-                      isSelected
-                        ? 'ring-2 ring-[#79539B] shadow-md scale-105'
-                        : 'ring-1 ring-stone-200 hover:ring-[#79539B]/50 group-hover:scale-102'
-                    }`}
-                  >
-                    <div className="relative w-full h-full rounded-full overflow-hidden bg-stone-900">
-                      <Image src={cat.image} alt={cat.label} fill sizes="64px" className="object-cover" />
-                    </div>
-                  </div>
-                  <span
-                    className={`mt-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      isSelected ? 'text-[#79539B]' : 'text-stone-600 group-hover:text-stone-900'
-                    }`}
-                  >
-                    {cat.label}
-                  </span>
-                  {isSelected && <div className="w-8 h-[2.5px] bg-[#79539B] rounded-full mt-1" />}
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                  <span>{getFilterLabel(fId)}</span>
+                  <button onClick={() => toggleDiscoveryFilter(fId)} className="hover:text-[#BA3C2A]">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
 
-        {/* ── MOBILE CATEGORY ICONS ── */}
-        <section className="block md:hidden overflow-x-auto hide-scrollbar -mx-4 px-4">
-          <div className="flex items-center gap-3 min-w-max py-1">
-            {MOBILE_CATEGORY_ICONS.map((cat) => {
-              const isSelected = cat.filterId
-                ? selectedDiscoveryFilters.includes(cat.filterId)
-                : selectedDiscoveryFilters.length === 0 && activeCategory === cat.id;
-              const Icon = cat.icon;
-
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    if (cat.isMoreButton) {
-                      setFiltersDrawerOpen(true);
-                    } else if (cat.filterId) {
-                      toggleFilter(cat.filterId);
-                      setActiveCategory(cat.id);
-                    } else {
-                      clearAllFilters();
-                    }
-                  }}
-                  className="flex flex-col items-center gap-1 group cursor-pointer"
-                >
-                  <div
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'bg-[#79539B] text-white shadow-md ring-2 ring-amber-400 scale-105'
-                        : 'bg-stone-200 text-stone-700 hover:bg-[#EAE2F2]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 stroke-[2]" />
-                  </div>
-                  <span className={`text-[10px] font-semibold whitespace-nowrap ${isSelected ? 'text-[#79539B]' : 'text-stone-700'}`}>
-                    {cat.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ── DUAL TIER INTENTION & ENERGY REGISTER BAR (IMAGE 2) ── */}
-        <section className="rounded-2xl overflow-hidden shadow-md border border-stone-800 my-1 bg-[#050505]">
-          <DualTierFilterTicker
-            selectedIntention={selectedDiscoveryFilters.find((f) => f.startsWith('purpose:')) || (selectedDiscoveryFilters.length === 0 ? 'all' : '')}
-            onSelectIntention={(intentionId) => {
-              if (intentionId === 'all') {
-                const next = selectedDiscoveryFilters.filter((f) => !f.startsWith('purpose:'));
-                setSelectedDiscoveryFilters(next);
-                const params = new URLSearchParams(window.location.search);
-                if (next.length > 0) params.set('filter', next.join(','));
-                else params.delete('filter');
-                params.delete('purpose');
-                window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-              } else {
-                toggleFilter(intentionId);
-              }
-            }}
-            selectedModality={selectedDiscoveryFilters.find((f) => f.startsWith('energy:')) || ''}
-            onSelectModality={(modalityId) => {
-              toggleFilter(modalityId);
-            }}
-          />
-        </section>
-
-        {/* ══════════════════════════════════════════════════════════
-            3. ACTIVE FILTER CHIPS SUMMARY BAR
-           ══════════════════════════════════════════════════════════ */}
-        {(selectedDiscoveryFilters.length > 0 || activePillar) && (
-          <section className="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-xs animate-fade-in flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-stone-500 font-bold uppercase tracking-wider flex items-center gap-1.5 mr-1">
-                <Sparkles className="w-3.5 h-3.5 text-[#C8A65E]" />
-                Active Discovery Filters:
-              </span>
-              {activePillar && (
+              {activeFiltersCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setActivePillar(null);
-                    const params = new URLSearchParams(window.location.search);
-                    params.delete('pillar');
-                    params.delete('dimension');
-                    const newUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-                    window.history.replaceState(null, '', newUrl);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-[#F59E0B]/40 transition-all cursor-pointer group"
-                  title="Click to remove pillar filter"
+                  onClick={clearAllFilters}
+                  className="text-[11px] font-mono text-[#BA3C2A] hover:underline ml-1 font-bold"
                 >
-                  <span>{DISCOVERY_PILLARS.find((p) => p.id === activePillar)?.name || activePillar}</span>
-                  <X className="w-3.5 h-3.5 text-[#92400E] group-hover:scale-115 transition-transform" />
+                  Clear All
                 </button>
               )}
-              {selectedDiscoveryFilters.map((fid) => (
-                <button
-                  key={fid}
-                  type="button"
-                  onClick={() => removeFilter(fid)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#EAE2F2] hover:bg-[#D8CBE4] text-[#79539B] border border-[#79539B]/30 transition-all cursor-pointer group"
-                  title="Click to remove filter"
-                >
-                  <span>{getFilterLabel(fid)}</span>
-                  <X className="w-3.5 h-3.5 text-[#79539B] group-hover:scale-115 transition-transform" />
-                </button>
-              ))}
+            </div>
+          </div>
+
+          {/* Right: Search + Sort Dropdown & Grid View Switcher */}
+          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="w-3.5 h-3.5 text-[#8C6208] absolute left-3 top-3" />
+              <input
+                type="text"
+                placeholder="Search stone (Pyrite, Citrine)..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E0D7C7] text-xs text-[#1F1A15] placeholder:text-[#9E9589] focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20 font-sans-ui shadow-inner"
+              />
             </div>
 
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="text-xs font-bold text-rose-600 hover:text-rose-800 transition underline cursor-pointer"
-            >
-              Clear All ({selectedDiscoveryFilters.length + (activePillar ? 1 : 0)})
-            </button>
-          </section>
-        )}
-
-        {/* ══════════════════════════════════════════════════════════
-            4. SECTION HEADER & RESULTS COUNT
-           ══════════════════════════════════════════════════════════ */}
-        <section className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[#C8A65E] font-bold text-lg">✦</span>
-            <h2 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-stone-900 font-serif">
-              {activeCategoryTitle}
-            </h2>
-            <span className="text-xs font-mono text-stone-500 bg-stone-100 px-2.5 py-0.5 rounded-full border border-stone-200">
-              {filteredProducts.length} {filteredProducts.length === 1 ? 'specimen' : 'specimens'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Sort Dropdown */}
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="text-xs font-sans font-semibold rounded-lg border border-stone-200 bg-white py-1.5 px-2.5 text-stone-700 focus:outline-none focus:border-[#79539B] cursor-pointer"
-            >
-              <option value="bestselling">Sort: Bestselling</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="rating">Customer Rating</option>
-            </select>
-
-            {/* Filter Toggle Button */}
-            <button
-              type="button"
-              onClick={() => setFiltersDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-[#79539B] text-white hover:bg-[#684587] transition shadow-xs cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Discovery Filters</span>
-              <span className="sm:hidden">Filters</span>
-            </button>
-          </div>
-        </section>
-
-        {/* ══════════════════════════════════════════════════════════
-            5. PRODUCT GRID (LIVE ADMIN UPLOADED SPECIMENS)
-           ══════════════════════════════════════════════════════════ */}
-        {loadingCatalog ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <div className="w-10 h-10 border-2 border-[#79539B] border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs text-stone-500 font-mono">Connecting to Sacred Sanctuary Collection...</p>
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          /* ── ELEGANT SANCTUARY EMPTY STATE ── */
-          <div className="py-16 px-6 text-center max-w-lg mx-auto space-y-4 bg-white rounded-3xl border border-[#E8DFC8] shadow-[0_8px_30px_rgba(42,29,54,0.06)] animate-fade-in my-8">
-            <div className="w-16 h-16 mx-auto rounded-full bg-[#FAF5FF] border border-[#79539B]/30 flex items-center justify-center text-[#79539B] shadow-inner">
-              <Sparkles className="w-8 h-8 text-[#79539B]" />
+            <div className="flex items-center gap-1.5 text-xs font-mono">
+              <span className="hidden xl:inline text-[#6B6357] font-semibold">Sort by:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="bg-[#FFFFFF] border border-[#E0D7C7] text-[#1F1A15] rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#D4AF37] font-option shadow-sm cursor-pointer"
+              >
+                <option value="bestselling">🔥 Best Selling</option>
+                <option value="newest">✨ New Arrivals</option>
+                <option value="price-low">₹ Price: Low to High</option>
+                <option value="price-high">₹ Price: High to Low</option>
+                <option value="rating">⭐ Highest Rated</option>
+              </select>
             </div>
-            <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-              No products available still now
-            </h3>
-            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-sans max-w-md mx-auto">
-              There are currently no products uploaded under this selection in our sacred collection. Founder Soumyaa Naveen is continuously consecrating new specimens.
-            </p>
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+
+            <div className="hidden lg:flex items-center gap-1 p-1 bg-[#F4EFE6] border border-[#E0D7C7] rounded-xl shadow-inner">
               <button
                 type="button"
-                onClick={clearAllFilters}
-                className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#601A8A] to-[#4F1373] hover:brightness-110 text-white text-xs font-bold uppercase tracking-wider shadow-md transition-all cursor-pointer active:scale-95"
+                onClick={() => setGridCols(4)}
+                className={`p-1.5 rounded-lg transition ${
+                  gridCols === 4 ? 'bg-[#FFFFFF] text-[#8C6208] shadow-sm font-bold' : 'text-[#8C8377] hover:text-[#1F1A15]'
+                }`}
+                title="4 Columns View"
               >
-                Browse All Products
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setGridCols(2)}
+                className={`p-1.5 rounded-lg transition ${
+                  gridCols === 2 ? 'bg-[#FFFFFF] text-[#8C6208] shadow-sm font-bold' : 'text-[#8C8377] hover:text-[#1F1A15]'
+                }`}
+                title="2 Columns View"
+              >
+                <Grid className="w-4 h-4" />
               </button>
             </div>
           </div>
-        ) : (
-          /* ── PRODUCT GRID ── */
-          <section className="pb-8">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-              {filteredProducts.map((prod) => {
-                const prodId = prod.id || prod.slug;
-                const prodSlug = prod.slug || prodId;
-                const prodImg = prod.images?.[0] || prod.heroImage || '/images/products/amethyst.jpg';
-                const prodPrice = Number(prod.price || prod.selling_price || 999);
-                const originalPrice = Number(prod.original_price || prod.originalPrice || prodPrice * 1.3);
-                const multiTags = formatProductMultiTags(prod, 2);
+        </div>
+      </section>
 
-                return (
-                  <article
-                    key={prodId}
-                    className="bg-white rounded-2xl border border-stone-200/90 shadow-xs hover:shadow-lg transition-all duration-300 overflow-hidden flex flex-col justify-between p-2.5 sm:p-3 group relative"
-                  >
-                    {/* Media Container */}
-                    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-stone-100">
-                      <Link href={`/product/${prodSlug}`} className="block relative w-full h-full">
-                        <Image
-                          src={prodImg}
-                          alt={prod.name}
-                          fill
-                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 220px"
-                          className="object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                      </Link>
-
-                      {/* Top-Right Heart Wishlist */}
-                      <button
-                        type="button"
-                        className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-white/85 hover:bg-white flex items-center justify-center text-stone-600 hover:text-red-500 transition shadow-xs cursor-pointer"
-                        title="Save to Wishlist"
-                      >
-                        <Heart className="w-3.5 h-3.5 stroke-[2]" />
-                      </button>
-
-                      {/* Bottom-Left Rating Pill */}
-                      <div className="absolute bottom-2 left-2 z-10 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-full text-[10px] font-bold text-stone-900 shadow-xs flex items-center gap-1 border border-stone-100">
-                        <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
-                        <span>{prod.rating || 5.0}</span>
-                      </div>
-
-                      {/* Bottom-Right Golden Shield Badge */}
-                      <div className="absolute bottom-1 right-1 z-10">
-                        <PremiumQualityShield id={prodId} />
-                      </div>
-                    </div>
-
-                    {/* Product Body */}
-                    <div className="pt-2 flex flex-col justify-between flex-1">
-                      <div>
-                        {/* Multi-Discovery Filter Tags Preview */}
-                        <div className="flex flex-wrap gap-1 mb-1">
-                          {multiTags.map((t) => (
-                            <span
-                              key={t.id}
-                              className={`text-[8.5px] font-mono px-1.5 py-0.2 rounded border font-semibold truncate max-w-[120px] ${t.colorClass}`}
-                            >
-                              {t.label}
-                            </span>
-                          ))}
-                        </div>
-
-                        <Link href={`/product/${prodSlug}`}>
-                          <h3 className="font-semibold text-stone-900 text-xs sm:text-[13px] line-clamp-2 leading-tight group-hover:text-[#79539B] transition-colors">
-                            {prod.name}
-                          </h3>
-                        </Link>
-
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[9.5px] font-mono font-bold text-[#79539B] bg-[#EAE2F2] px-1.5 py-0.5 rounded border border-[#79539B]/30">
-                            {prod.product_id || prod.productId || 'SC5'}
-                          </span>
-                          <span className="text-[10px] text-stone-500 font-sans truncate">
-                            {prod.category || 'Sacred Gem'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Price & Quick Add Button */}
-                      <div className="pt-2 mt-2 border-t border-stone-100 flex items-center justify-between gap-1.5">
-                        <div>
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-xs sm:text-sm font-extrabold text-stone-950 font-sans">
-                              ₹{prodPrice.toLocaleString('en-IN')}
-                            </span>
-                            {originalPrice > prodPrice && (
-                              <span className="text-[10px] text-stone-400 line-through font-mono">
-                                ₹{originalPrice.toLocaleString('en-IN')}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => handleQuickAdd(prod, e)}
-                          aria-label={`Add ${prod.name} to your cart`}
-                          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#EAE2F2] hover:bg-[#79539B] text-[#79539B] hover:text-white flex items-center justify-center transition-all duration-200 shadow-xs cursor-pointer active:scale-95 flex-shrink-0"
-                          title="Quick Add to Cart"
-                        >
-                          {quickAddedId === prodId ? (
-                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          ) : (
-                            <ShoppingCart className="w-3.5 h-3.5 stroke-[2]" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-      </main>
-
-      {/* ══════════════════════════════════════════════════════════
-          6. COMPREHENSIVE 6-DIMENSION FILTER DRAWER
-         ══════════════════════════════════════════════════════════ */}
-      {filtersDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs animate-fade-in select-none">
-          <div className="w-full max-w-md sm:max-w-lg bg-white h-full shadow-2xl flex flex-col justify-between overflow-hidden">
-            
-            {/* Drawer Header */}
-            <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-[#FAF7F2]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#EAE2F2] border border-[#79539B]/30 flex items-center justify-center text-[#79539B]">
-                  <SlidersHorizontal className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-base sm:text-lg font-bold text-stone-900 leading-tight">
-                    Discovery Dimensions
-                  </h3>
-                  <p className="text-[11px] text-stone-500 font-sans">
-                    6 independent filters calibrated for spiritual energy
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setFiltersDrawerOpen(false)}
-                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center transition cursor-pointer"
-                aria-label="Close filters drawer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Drawer Body (Scrollable 6 Dimensions) */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 divide-y divide-stone-100">
-              
-              {/* Active Filters Summary in Drawer */}
-              {selectedDiscoveryFilters.length > 0 && (
-                <div className="pb-3 flex items-center justify-between">
-                  <span className="text-xs font-bold text-stone-700 font-sans">
-                    {selectedDiscoveryFilters.length} Active {selectedDiscoveryFilters.length === 1 ? 'Filter' : 'Filters'}
-                  </span>
+      {/* 3. MAIN LAYOUT: 6-PILLAR SIDEBAR + PRODUCT GRID */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT SIDEBAR FILTERS (DESKTOP) */}
+          {sidebarOpen && (
+            <aside className="hidden lg:block lg:col-span-3 space-y-6 sticky top-36 store-sidebar-light p-6 max-h-[85vh] overflow-y-auto scrollbar-thin">
+              <div className="flex items-center justify-between pb-3 border-b border-[#EAE3D5]">
+                <span className="font-editorial text-base font-bold text-[#1F1A15] flex items-center gap-2">
+                  <Filter className="w-4 h-4 text-[#B8860B]" />
+                  <span>Discovery Filters</span>
+                </span>
+                {activeFiltersCount > 0 && (
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
+                    className="text-[11px] font-mono text-[#BA3C2A] hover:underline font-bold"
                   >
-                    Clear All
+                    Reset All
                   </button>
-                </div>
-              )}
+                )}
+              </div>
 
-              {/* The 6 Pillars */}
+              {/* 6 DISCOVERY PILLARS ACCORDIONS */}
               {DISCOVERY_PILLARS.map((pillar) => {
-                const isExpanded = !!expandedPillars[pillar.id];
-                const activeCountInPillar = pillar.options.filter((o) =>
-                  selectedDiscoveryFilters.includes(o.id)
-                ).length;
+                const isOpen = openSections[pillar.id] !== false;
+                const isEnergyPillar = pillar.id === 'energy_system';
+                const isHomePillar = pillar.id === 'home_space';
 
                 return (
-                  <div key={pillar.id} className="pt-4 first:pt-0">
-                    {/* Pillar Title Toggle */}
+                  <div key={pillar.id} className="space-y-3 pb-4 border-b border-[#EAE3D5]">
                     <button
                       type="button"
-                      onClick={() => togglePillarExpand(pillar.id)}
-                      className="w-full flex items-center justify-between text-left group cursor-pointer py-1"
+                      onClick={() => toggleSection(pillar.id)}
+                      className="w-full flex items-center justify-between text-xs font-option uppercase tracking-wider text-[#1F1A15] font-bold text-left"
                     >
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-serif text-sm sm:text-base font-bold text-stone-900 group-hover:text-[#79539B] transition-colors">
-                          {pillar.name}
-                        </h4>
-                        {activeCountInPillar > 0 && (
-                          <span className="w-5 h-5 rounded-full bg-[#79539B] text-white text-[10px] font-bold flex items-center justify-center">
-                            {activeCountInPillar}
-                          </span>
-                        )}
-                      </div>
-                      <ChevronDown
-                        className={`w-4 h-4 text-stone-400 transition-transform duration-200 ${
-                          isExpanded ? 'rotate-180 text-[#79539B]' : ''
-                        }`}
-                      />
+                      <span>{pillar.name}</span>
+                      {isOpen ? <ChevronUp className="w-4 h-4 text-[#8C6208]" /> : <ChevronDown className="w-4 h-4 text-[#8C6208]" />}
                     </button>
-                    <p className="text-[11px] text-stone-500 font-sans mt-0.5 mb-2.5">
-                      {pillar.subtitle}
-                    </p>
 
-                    {/* Pillar Options */}
-                    {isExpanded && (
-                      <div className="space-y-3 pt-1 animate-fade-in">
-                        {/* Subgroups rendering (for Energy System & Crystal / Specimen) */}
-                        {pillar.subGroups ? (
-                          pillar.subGroups.map((sg) => (
-                            <div key={sg.id} className="space-y-1.5 pl-2 border-l-2 border-stone-200">
-                              <span className="text-[10.5px] font-mono uppercase tracking-wider text-stone-500 font-bold block">
-                                {sg.title}
+                    {isOpen && (
+                      <div className="space-y-2 pt-1 max-h-56 overflow-y-auto pr-1">
+                        {pillar.options.map((opt) => {
+                          const isSelected = selectedDiscoveryFilters.includes(opt.id);
+                          const count = discoveryCounts[opt.id] ?? opt.count ?? 0;
+                          const isVastu = opt.id.includes('vastu');
+
+                          return (
+                            <label
+                              key={opt.id}
+                              className="flex items-center justify-between text-xs font-sans-ui text-[#4A4237] hover:text-[#1F1A15] cursor-pointer group py-1"
+                            >
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleDiscoveryFilter(opt.id)}
+                                  className="accent-[#B8860B] rounded w-3.5 h-3.5"
+                                />
+                                <span className={isSelected ? 'text-[#8C6208] font-bold' : 'font-medium'}>
+                                  {opt.label}
+                                </span>
                               </span>
-                              <div className="flex flex-wrap gap-1.5">
-                                {sg.options.map((opt) => {
-                                  const isSelected = selectedDiscoveryFilters.includes(opt.id);
-                                  return (
-                                    <button
-                                      key={opt.id}
-                                      type="button"
-                                      onClick={() => toggleFilter(opt.id)}
-                                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1 cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-[#79539B] text-white font-bold shadow-xs'
-                                          : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
-                                      }`}
-                                    >
-                                      {isSelected && <Check className="w-3 h-3 stroke-[2.5]" />}
-                                      <span>{opt.label}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          /* Flat Options (Purpose, Jewellery, Bead Size, Home & Space) */
-                          <div className="flex flex-wrap gap-1.5">
-                            {pillar.options.map((opt) => {
-                              const isSelected = selectedDiscoveryFilters.includes(opt.id);
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => toggleFilter(opt.id)}
-                                  className={`px-3 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
-                                    isSelected
-                                      ? 'bg-[#79539B] text-white font-bold shadow-xs'
-                                      : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
-                                  }`}
-                                >
-                                  {isSelected && <Check className="w-3 h-3 stroke-[2.5]" />}
-                                  <span>{opt.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
+                              <span className="text-[10px] font-mono text-[#9E9589] group-hover:text-[#6B6357]">
+                                ({count})
+                              </span>
+                            </label>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 );
               })}
 
-              {/* Price Range Filter */}
-              <div className="pt-4 space-y-3">
-                <h4 className="font-serif text-sm sm:text-base font-bold text-stone-900">
-                  Price Filter
-                </h4>
-                <div className="flex items-center justify-between text-xs font-mono font-bold text-stone-800">
-                  <span>₹0</span>
-                  <span>₹{maxPrice.toLocaleString('en-IN')}</span>
-                </div>
-                <input
-                  type="range"
-                  min="500"
-                  max="50000"
-                  step="500"
-                  value={maxPrice}
-                  onChange={(e) => setMaxPrice(Number(e.target.value))}
-                  className="w-full accent-[#79539B] cursor-pointer"
-                />
-              </div>
+              {/* Price Slider */}
+              <div className="space-y-3 pb-2">
+                <button
+                  type="button"
+                  onClick={() => toggleSection('price')}
+                  className="w-full flex items-center justify-between text-xs font-option uppercase tracking-wider text-[#1F1A15] font-bold"
+                >
+                  <span>Price Range (₹ INR)</span>
+                  {openSections.price ? <ChevronUp className="w-4 h-4 text-[#8C6208]" /> : <ChevronDown className="w-4 h-4 text-[#8C6208]" />}
+                </button>
 
+                {openSections.price && (
+                  <div className="space-y-3 pt-1">
+                    <input
+                      type="range"
+                      min={0}
+                      max={15000}
+                      step={50}
+                      value={maxPrice}
+                      onChange={(e) => setMaxPrice(Number(e.target.value))}
+                      className="w-full accent-[#B8860B] cursor-pointer"
+                    />
+                    <div className="flex items-center justify-between text-xs font-mono text-[#6B6357]">
+                      <span>₹0</span>
+                      <span className="text-[#8C6208] font-bold">Max: ₹{maxPrice.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* MAIN PRODUCT GRID */}
+          <div className={`${sidebarOpen ? 'lg:col-span-9' : 'lg:col-span-12'} space-y-8`}>
+            {loadingCatalog ? (
+              <div
+                className={`grid grid-cols-2 ${
+                  gridCols === 4 && !sidebarOpen
+                    ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+                    : gridCols === 4
+                    ? 'sm:grid-cols-2 md:grid-cols-3'
+                    : 'sm:grid-cols-2'
+                } gap-4 sm:gap-6`}
+              >
+                {[1, 2, 3, 4, 5, 6].map((idx) => (
+                  <div key={idx} className="store-card-light p-4 space-y-3 animate-pulse bg-white rounded-2xl border border-[#EAE3D5]">
+                    <div className="aspect-square w-full rounded-xl bg-[#F4EFE6]" />
+                    <div className="h-4 w-3/4 bg-[#EDE5D6] rounded-full" />
+                    <div className="h-3 w-1/2 bg-[#EDE5D6] rounded-full" />
+                    <div className="pt-2 border-t border-[#EAE3D5] flex justify-between items-center">
+                      <div className="h-5 w-20 bg-[#EDE5D6] rounded-full" />
+                      <div className="h-7 w-20 bg-[#D4AF37]/20 rounded-xl" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="p-12 text-center store-card-light space-y-4">
+                <Sparkles className="w-10 h-10 text-[#D4AF37] mx-auto animate-bounce" />
+                <h3 className="font-editorial text-2xl font-bold text-[#1F1A15]">No Specimens Found in Vault</h3>
+                <p className="text-xs text-[#6B6357] max-w-md mx-auto">
+                  {catalog.length === 0
+                    ? 'The vault is currently preparing consecrated masterworks. Please check back shortly.'
+                    : 'Try adjusting your discovery filters to explore other consecrated gemstones in our vault.'}
+                </p>
+                {catalog.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className="cta-3d-gold px-6 py-2.5 rounded-full text-xs font-bold"
+                  >
+                    Reset All Filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div
+                className={`grid grid-cols-2 ${
+                  gridCols === 4 && !sidebarOpen
+                    ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+                    : gridCols === 4
+                    ? 'sm:grid-cols-2 md:grid-cols-3'
+                    : 'sm:grid-cols-2'
+                } gap-4 sm:gap-6`}
+              >
+                {filteredProducts.map((prod) => {
+                  const prodId = prod.id || prod._id;
+                  const prodSlug = prod.slug || prodId;
+                  const prodImg = prod.images?.[0] || prod.heroImage || prod.hero_image || prod.image || 'https://images.unsplash.com/photo-1567696911980-2eed69a46042?auto=format&fit=crop&w=800&q=80';
+                  const prodPrice = Number(prod.price || prod.sellingPrice || prod.selling_price || prod.basePrice || 0);
+                  const prodOrigPrice = Number(prod.originalPrice || prod.original_price || (prodPrice ? prodPrice * 1.25 : 0));
+                  const prodDiscount = prod.discountPercent || prod.discountPercentage || (prodOrigPrice > prodPrice ? Math.round(((prodOrigPrice - prodPrice) / prodOrigPrice) * 100) : 0);
+                  const prodBadge = prod.badge || (prod.newArrival || prod.isNewArrival ? 'New Arrival' : prod.bestseller || prod.isBestSeller ? 'Best Seller' : prod.premiumCollection || prod.isPremiumCollection ? 'Masterwork' : null);
+                  const multiTags = formatProductMultiTags(prod, 5);
+
+                  return (
+                    <div
+                      key={prodId}
+                      className="store-card-light group flex flex-col justify-between overflow-hidden relative"
+                    >
+                      {/* Top Image Container */}
+                      <Link href={`/product/${prodSlug}`} className="relative aspect-square w-full overflow-hidden block bg-[#F5EFE6]">
+                        <Image
+                          src={prodImg}
+                          alt={prod.name || 'Consecrated Crystal'}
+                          fill
+                          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                          className="object-cover group-hover:scale-108 transition-transform duration-500"
+                        />
+
+                        {/* Badge Overlays */}
+                        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
+                          {prodBadge && (
+                            <span
+                              className={`px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-wider uppercase shadow-md ${
+                                prod.badgeColor || 'bg-[#B8860B] text-white'
+                              }`}
+                            >
+                              {prodBadge}
+                            </span>
+                          )}
+                          {(prod.beadSize || prod.category) && (
+                            <span className="px-2 py-0.5 rounded-md bg-white/90 backdrop-blur-md text-[#8C6208] text-[9px] font-mono uppercase tracking-wider border border-[#D4AF37]/40 shadow-sm font-bold">
+                              {prod.beadSize || prod.category}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Savings pill top-right */}
+                        {prodDiscount > 0 && (
+                          <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#BA3C2A] text-white text-[10px] font-mono font-extrabold shadow-md">
+                            {prodDiscount}% OFF
+                          </div>
+                        )}
+
+                        {/* Quick Add Slide-Up Overlay */}
+                        <div className="absolute inset-x-2 bottom-2 translate-y-12 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300 z-20">
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickAdd(prod, e)}
+                            className="w-full cta-3d-gold py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xl"
+                          >
+                            {quickAddedId === prodId ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-white" />
+                                <span className="text-white font-bold">Added to Vault!</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShoppingBag className="w-3.5 h-3.5 text-white" />
+                                <span className="text-white font-bold">Quick Add &bull; ₹{prodPrice.toLocaleString('en-IN')}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </Link>
+
+                      {/* Content Section */}
+                      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3 bg-[#FFFFFF]">
+                        <div className="space-y-1.5">
+                          {/* Star Rating & Verified Count */}
+                          <div className="flex items-center gap-1.5 text-xs text-[#D4AF37] font-sans-ui">
+                            <div className="flex items-center">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star key={s} className="w-3 h-3 fill-[#D4AF37] text-[#D4AF37]" />
+                              ))}
+                            </div>
+                            <span className="text-[11px] font-bold text-[#1F1A15]">{prod.rating || 5.0}</span>
+                            <span className="text-[10px] text-[#8C8377]">({prod.reviewsCount || 108})</span>
+                          </div>
+
+                          {/* Title */}
+                          <Link href={`/product/${prodSlug}`}>
+                            <h3 className="font-editorial text-sm sm:text-base font-bold text-[#1F1A15] group-hover:text-[#BA3C2A] transition line-clamp-2 leading-snug">
+                              {prod.name}
+                            </h3>
+                          </Link>
+
+                          {/* Subtitle */}
+                          <p className="text-[11px] text-[#6B6357] line-clamp-1 font-sans-ui">
+                            {prod.subtitle || prod.shortDescription || prod.category || 'Consecrated Energy Masterwork'}
+                          </p>
+
+                          {/* ⭐ 6-Pillar Multi-Discovery Tags underneath Product */}
+                          <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px] font-sans-ui leading-tight text-[#8C6208]">
+                            {multiTags.map((tag, tIdx, tArr) => (
+                              <React.Fragment key={tag}>
+                                <span className="font-semibold hover:text-[#B8860B] transition">
+                                  {tag}
+                                </span>
+                                {tIdx < tArr.length - 1 && (
+                                  <span className="text-neutral-400 font-bold">&middot;</span>
+                                )}
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Pricing Row & Instant Buy */}
+                        <div className="pt-2 border-t border-[#EAE3D5] space-y-2">
+                          <div className="flex items-baseline justify-between">
+                            <div className="flex items-baseline gap-2">
+                              <span className="font-display text-lg sm:text-xl font-bold text-[#1F1A15]">
+                                ₹{prodPrice.toLocaleString('en-IN')}
+                              </span>
+                              {prodOrigPrice > prodPrice && (
+                                <span className="text-xs text-[#9E9589] font-mono line-through">
+                                  ₹{prodOrigPrice.toLocaleString('en-IN')}
+                                </span>
+                              )}
+                            </div>
+                            {prodOrigPrice > prodPrice && (
+                              <span className="text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                Save ₹{(prodOrigPrice - prodPrice).toLocaleString('en-IN')}
+                              </span>
+                            )}
+                          </div>
+
+                          <Link
+                            href={`/product/${prodSlug}`}
+                            className="w-full cta-3d-red py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md"
+                          >
+                            <span>Explore Details</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* MOBILE FILTER MODAL DRAWER */}
+      {mobileFilterOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setMobileFilterOpen(false)}
+          />
+
+          <div className="relative ml-auto w-full max-w-xs bg-[#FFFFFF] h-full shadow-2xl flex flex-col z-10 animate-slide-in-right">
+            <div className="p-4 border-b border-[#EAE3D5] flex items-center justify-between">
+              <span className="font-editorial text-base font-bold text-[#1F1A15] flex items-center gap-2">
+                <Filter className="w-4 h-4 text-[#B8860B]" />
+                <span>Discovery Filters</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(false)}
+                className="p-1 text-[#8C8377] hover:text-[#1F1A15]"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Drawer Footer Actions */}
-            <div className="p-4 border-t border-stone-200 bg-[#FAF7F2] flex items-center gap-3">
+            <div className="p-4 flex-1 overflow-y-auto space-y-6">
+              {/* 6 DISCOVERY PILLARS IN MOBILE DRAWER */}
+              {DISCOVERY_PILLARS.map((pillar) => (
+                <div key={pillar.id} className="space-y-2 border-b border-[#EAE3D5] pb-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#1F1A15]">
+                    {pillar.name}
+                  </h4>
+                  <div className="space-y-2 pt-1 max-h-48 overflow-y-auto">
+                    {pillar.options.map((opt) => {
+                      const isSelected = selectedDiscoveryFilters.includes(opt.id);
+                      const count = discoveryCounts[opt.id] ?? opt.count ?? 0;
+                      return (
+                        <label
+                          key={opt.id}
+                          className="flex items-center justify-between text-xs text-[#4A4237] py-1 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleDiscoveryFilter(opt.id)}
+                              className="accent-[#B8860B] rounded w-3.5 h-3.5"
+                            />
+                            <span className={isSelected ? 'text-[#8C6208] font-bold' : ''}>
+                              {opt.label}
+                            </span>
+                          </span>
+                          <span className="text-[10px] font-mono text-[#9E9589]">({count})</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              {/* Price Filter Mobile */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#1F1A15]">Price Range</h4>
+                <input
+                  type="range"
+                  min={0}
+                  max={15000}
+                  step={50}
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  className="w-full accent-[#B8860B]"
+                />
+                <div className="flex justify-between text-xs font-mono text-[#6B6357]">
+                  <span>₹0</span>
+                  <span className="font-bold text-[#8C6208]">Max: ₹{maxPrice.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-[#EAE3D5] flex gap-2">
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="flex-1 py-2.5 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold transition cursor-pointer"
+                className="w-1/2 py-2.5 rounded-xl border border-[#D4AF37] text-xs font-bold text-[#8C6208]"
               >
                 Reset All
               </button>
               <button
                 type="button"
-                onClick={() => setFiltersDrawerOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-[#79539B] hover:bg-[#684587] text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                onClick={() => setMobileFilterOpen(false)}
+                className="w-1/2 cta-3d-gold py-2.5 rounded-xl text-xs font-bold"
               >
-                Apply Filters ({filteredProducts.length})
+                Apply Filters
               </button>
             </div>
-
           </div>
         </div>
       )}
-
-      {/* ══════════════════════════════════════════════════════════
-          7. MOBILE BOTTOM NAVIGATION
-         ══════════════════════════════════════════════════════════ */}
-      <nav
-        className="block md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/98 backdrop-blur-lg border-t border-stone-200 py-1.5 px-3 shadow-[0_-2px_12px_rgba(0,0,0,0.06)]"
-        aria-label="Mobile Bottom Navigation"
-      >
-        <div className="grid grid-cols-4 items-center text-center">
-          <Link href="/shop" className="flex flex-col items-center py-1 text-[#79539B] font-bold">
-            <Home className="w-5 h-5 stroke-[2.5]" />
-            <span className="text-[10px] mt-0.5">Shop</span>
-          </Link>
-
-          <Link href="/services" className="flex flex-col items-center py-1 text-stone-600 hover:text-stone-900 font-medium">
-            <Sparkles className="w-5 h-5 stroke-[1.8]" />
-            <span className="text-[10px] mt-0.5">Services</span>
-          </Link>
-
-          <Link href="/about" className="flex flex-col items-center py-1 text-stone-600 hover:text-stone-900 font-medium">
-            <User className="w-5 h-5 stroke-[1.8]" />
-            <span className="text-[10px] mt-0.5">Founder</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="flex flex-col items-center py-1 text-stone-600 hover:text-stone-900 font-medium relative cursor-pointer"
-          >
-            <div className="relative">
-              <ShoppingCart className="w-5 h-5 stroke-[1.8]" />
-              {displayCartCount > 0 && (
-                <span className="absolute -top-1 -right-2 w-4 h-4 rounded-full bg-[#79539B] text-white font-extrabold text-[9px] flex items-center justify-center">
-                  {displayCartCount}
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] mt-0.5">Cart</span>
-          </button>
-        </div>
-      </nav>
-
     </div>
   );
 }
 
-export default function StorefrontPage() {
+export default function MasterworksShopPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center">
-          <div className="w-10 h-10 border-2 border-[#79539B] border-t-transparent rounded-full animate-spin" />
-        </div>
-      }
-    >
-      <StorefrontContent />
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center">
+        <div className="animate-spin w-8 h-8 border-4 border-[#D4AF37] border-t-transparent rounded-full" />
+      </div>
+    }>
+      <MasterworksShopContent />
     </Suspense>
   );
 }

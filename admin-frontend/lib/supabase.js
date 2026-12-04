@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CRYSTAL_CATALOG } from '../data/crystals.js';
+import { CRYSTAL_CATALOG } from '../data/crystals';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://cmsiounkoqpwjccczebk.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_ylcqcDVWnCBJ9EhGPeEMKQ_P7-nnoVP';
@@ -23,255 +23,6 @@ export function isSupabaseOfflineState() {
 export function markSupabaseOffline() {
   isSupabaseOffline = true;
   lastOfflineCheck = Date.now();
-}
-
-/**
- * =========================================================================
- * PRODUCT ID GENERATION & SEQUENCE SYSTEM (SUMUK CRYSTALZ 5)
- * =========================================================================
- */
-export const CANONICAL_PRODUCT_CATEGORIES = [
-  { category: 'Bracelet', prefix: 'BR', description: 'Sacred wrist adornments & energy bands' },
-  { category: 'Mala', prefix: 'MA', description: '108 bead prayer & meditation malas' },
-  { category: 'Home Decor', prefix: 'HO', description: 'Geodes, clusters, spheres & altar decor' },
-  { category: 'Other', prefix: 'OT', description: 'Curated specimens, wands & miscellaneous masterworks' },
-];
-
-/**
- * Derives a clean two-character uppercase prefix for any category name
- */
-export function deriveCategoryPrefix(categoryName) {
-  if (!categoryName || typeof categoryName !== 'string') return 'OT';
-  const clean = categoryName.trim().toUpperCase().replace(/[^A-Z0-9\s]/g, '');
-  
-  if (clean === 'BRACELET' || clean.startsWith('BRACELET') || clean === 'ENERGY BANDS') return 'BR';
-  if (clean === 'MALA' || clean.startsWith('MALA') || clean === 'SACRED MALAS') return 'MA';
-  if (clean === 'HOME DECOR' || clean.startsWith('HOME DECOR') || clean === 'RAW GEODES' || clean === 'TUMBLE STONES') return 'HO';
-  if (clean === 'OTHER') return 'OT';
-  if (clean === 'CRYSTAL TREES') return 'CT';
-  if (clean === 'RAW CRYSTALS') return 'RA';
-  if (clean === 'GIFT SETS') return 'GI';
-
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
-    return (words[0][0] + words[1][0]).toUpperCase().slice(0, 2);
-  }
-  return (words[0] || 'OT').toUpperCase().slice(0, 2).padEnd(2, 'X');
-}
-
-/**
- * Get all registered category sequences (Supabase + local cache)
- */
-export async function getRegisteredCategories() {
-  let categories = [...CANONICAL_PRODUCT_CATEGORIES];
-
-  if (!isSupabaseOfflineState()) {
-    try {
-      const { data, error } = await supabase
-        .from('product_id_sequences')
-        .select('*')
-        .order('category', { ascending: true });
-
-      if (!error && Array.isArray(data) && data.length > 0) {
-        const remoteMap = new Map();
-        data.forEach(item => {
-          remoteMap.set(item.category.toLowerCase(), {
-            category: item.category,
-            prefix: item.prefix,
-            next_number: item.next_number,
-            description: item.category
-          });
-        });
-
-        // Ensure canonicals exist in map
-        CANONICAL_PRODUCT_CATEGORIES.forEach(c => {
-          if (!remoteMap.has(c.category.toLowerCase())) {
-            remoteMap.set(c.category.toLowerCase(), c);
-          }
-        });
-
-        return Array.from(remoteMap.values());
-      }
-    } catch (e) {
-      console.warn('Supabase fetch category sequences error:', e.message);
-    }
-  }
-
-  // Local storage fallback
-  if (typeof window !== 'undefined') {
-    try {
-      const customCats = JSON.parse(localStorage.getItem('sumuk_custom_categories') || '[]');
-      if (Array.isArray(customCats) && customCats.length > 0) {
-        const merged = [...categories];
-        customCats.forEach(cc => {
-          if (!merged.some(m => m.category.toLowerCase() === cc.category.toLowerCase())) {
-            merged.push(cc);
-          }
-        });
-        return merged;
-      }
-    } catch (_) {}
-  }
-
-  return categories;
-}
-
-/**
- * Register a new category with collision detection
- */
-export async function registerNewProductCategory(categoryName, customPrefix = null) {
-  const cat = (categoryName || '').trim();
-  if (!cat) throw new Error('Category name is required.');
-
-  const prefix = (customPrefix ? customPrefix.trim().toUpperCase() : deriveCategoryPrefix(cat)).replace(/[^A-Z0-9]/g, '').slice(0, 2);
-  if (prefix.length < 2) {
-    throw new Error('Category prefix must be exactly 2 alphanumeric characters.');
-  }
-
-  // Check collision against registered categories
-  const currentCategories = await getRegisteredCategories();
-  const collision = currentCategories.find(c => 
-    c.prefix.toUpperCase() === prefix && c.category.toLowerCase() !== cat.toLowerCase()
-  );
-
-  if (collision) {
-    return {
-      success: false,
-      error: 'PREFIX_COLLISION',
-      message: `Prefix "${prefix}" is already assigned to category "${collision.category}". Please select a distinct prefix.`,
-      collidingCategory: collision.category,
-      prefix,
-    };
-  }
-
-  // 1. Try Supabase insert
-  if (!isSupabaseOfflineState()) {
-    try {
-      const { data, error } = await supabase
-        .from('product_id_sequences')
-        .insert([{ category: cat, prefix, next_number: 1 }])
-        .select()
-        .single();
-
-      if (!error && data) {
-        return { success: true, category: data.category, prefix: data.prefix, next_number: 1 };
-      }
-    } catch (err) {
-      console.warn('Supabase register category error, saving locally:', err.message);
-    }
-  }
-
-  // 2. Save locally
-  if (typeof window !== 'undefined') {
-    try {
-      const customCats = JSON.parse(localStorage.getItem('sumuk_custom_categories') || '[]');
-      const newEntry = { category: cat, prefix, next_number: 1, description: cat };
-      const updated = [...customCats.filter(c => c.category.toLowerCase() !== cat.toLowerCase()), newEntry];
-      localStorage.setItem('sumuk_custom_categories', JSON.stringify(updated));
-    } catch (_) {}
-  }
-
-  return { success: true, category: cat, prefix, next_number: 1 };
-}
-
-/**
- * Preview next Product ID (read-only, does not increment sequence)
- */
-export async function previewNextProductId(categoryName) {
-  const cat = (categoryName || 'Other').trim();
-  const prefix = deriveCategoryPrefix(cat);
-
-  // 1. Try Supabase RPC
-  if (!isSupabaseOfflineState()) {
-    try {
-      const { data, error } = await supabase.rpc('preview_next_product_id', {
-        p_category: cat,
-      });
-
-      if (!error && data?.preview_product_id) {
-        return data.preview_product_id;
-      }
-    } catch (err) {
-      console.warn('Supabase preview_next_product_id note:', err.message);
-    }
-  }
-
-  // 2. Local Fallback calculation
-  let highestNum = 0;
-  if (typeof window !== 'undefined') {
-    try {
-      // Check existing custom products
-      const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-      stored.forEach(p => {
-        const pid = p.product_id || p.productId || '';
-        if (pid.startsWith(prefix)) {
-          const num = parseInt(pid.slice(prefix.length), 10);
-          if (!isNaN(num) && num > highestNum) highestNum = num;
-        }
-      });
-
-      // Check local sequences store
-      const seqStore = JSON.parse(localStorage.getItem('sumuk_category_sequences') || '{}');
-      if (seqStore[cat] && seqStore[cat] > highestNum) {
-        highestNum = seqStore[cat] - 1;
-      }
-    } catch (_) {}
-  }
-
-  const nextSeq = highestNum + 1;
-  return `${prefix}${String(nextSeq).padStart(3, '0')}`;
-}
-
-/**
- * Concurrency-safe atomic allocation of next Product ID
- */
-export async function allocateNextProductId(categoryName, customPrefix = null) {
-  const cat = (categoryName || 'Other').trim();
-
-  // 1. Try Supabase RPC with row lock
-  if (!isSupabaseOfflineState()) {
-    try {
-      const { data, error } = await supabase.rpc('generate_next_product_id', {
-        p_category: cat,
-        p_custom_prefix: customPrefix || null,
-      });
-
-      if (!error && data?.assigned_product_id) {
-        return data.assigned_product_id;
-      } else if (error) {
-        console.warn('Supabase generate_next_product_id warning:', error.message);
-      }
-    } catch (err) {
-      console.warn('Supabase allocate next product id error, using local fallback:', err.message);
-    }
-  }
-
-  // 2. Concurrency-safe Local Allocation Fallback
-  const prefix = (customPrefix ? customPrefix.trim().toUpperCase() : deriveCategoryPrefix(cat)).slice(0, 2);
-  let nextNum = 1;
-
-  if (typeof window !== 'undefined') {
-    try {
-      const seqStore = JSON.parse(localStorage.getItem('sumuk_category_sequences') || '{}');
-      let currentVal = seqStore[cat] || 1;
-
-      // Ensure no collision with existing products in localStorage
-      const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-      const existingIds = new Set(stored.map(p => p.product_id || p.productId).filter(Boolean));
-
-      let testId = `${prefix}${String(currentVal).padStart(3, '0')}`;
-      while (existingIds.has(testId)) {
-        currentVal++;
-        testId = `${prefix}${String(currentVal).padStart(3, '0')}`;
-      }
-
-      nextNum = currentVal;
-      seqStore[cat] = currentVal + 1;
-      localStorage.setItem('sumuk_category_sequences', JSON.stringify(seqStore));
-    } catch (_) {}
-  }
-
-  return `${prefix}${String(nextNum).padStart(3, '0')}`;
 }
 
 /**
@@ -314,15 +65,9 @@ export function normalizeProduct(raw) {
     ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
     : Number(raw.discount_percentage || 0);
 
-  const rawCat = raw.category || 'Bracelet';
-  const explicitProductId = (raw.product_id || raw.productId || '').trim();
-  const resolvedProductId = explicitProductId || `${deriveCategoryPrefix(rawCat)}001`;
-
   return {
     ...raw,
     id: raw.id,
-    product_id: resolvedProductId,
-    productId: resolvedProductId,
     slug: raw.slug || (raw.name ? raw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `specimen-${raw.id}`),
     name: raw.name || raw.title || 'Sacred Crystal Specimen',
     title: raw.name || raw.title || 'Sacred Crystal Specimen',
@@ -340,8 +85,8 @@ export function normalizeProduct(raw) {
     healing_benefits: raw.healing_benefits || '',
     careInstructions: raw.care_instructions || '',
     care_instructions: raw.care_instructions || '',
-    authenticityInfo: raw.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
-    authenticity_info: raw.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
+    authenticityInfo: raw.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
+    authenticity_info: raw.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
     price: sellingPrice,
     sellingPrice,
     selling_price: sellingPrice,
@@ -396,19 +141,10 @@ export async function saveProductToSupabase(productPayload) {
 
     const heroImage = images[0] || productPayload.hero_image || productPayload.heroImage || productPayload.image || '';
 
-    // Product ID Assignment & Preservation
-    // If existing product already has product_id, strictly retain it (immutable permanent identifier)
-    // If new product, use previewed/supplied product_id or allocate atomically
-    let assignedProductId = (productPayload.product_id || productPayload.productId || '').trim();
-    if (!assignedProductId) {
-      assignedProductId = await allocateNextProductId(productPayload.category || 'Bracelet');
-    }
-
     const productRecord = {
-      product_id: assignedProductId,
       name,
       slug,
-      category: productPayload.category || 'Bracelet',
+      category: productPayload.category || 'Energy Bands',
       collection: productPayload.collection || 'Masterworks Collection',
       crystal_type: productPayload.crystalType || productPayload.crystal_type || 'Pyrite',
       zodiac: productPayload.zodiac || '',
@@ -417,7 +153,7 @@ export async function saveProductToSupabase(productPayload) {
       description: productPayload.description || '',
       healing_benefits: productPayload.healingBenefits || productPayload.healing_benefits || (Array.isArray(productPayload.vedicBenefits) ? productPayload.vedicBenefits.join('\n') : ''),
       care_instructions: productPayload.careInstructions || productPayload.care_instructions || '',
-      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
+      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
       selling_price: sellingPrice,
       original_price: originalPrice,
       discount_percentage: discountPercent,
@@ -433,8 +169,9 @@ export async function saveProductToSupabase(productPayload) {
 
     let savedProduct = null;
     let isCloudSaved = false;
+    let cloudErrorMsg = null;
 
-    // 1. Try to upsert into Supabase if not flagged offline
+    // 1. Try to persist into Supabase with intelligent schema adaptation
     if (!isSupabaseOfflineState()) {
       try {
         const isExistingUuid = typeof productPayload.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productPayload.id);
@@ -442,20 +179,56 @@ export async function saveProductToSupabase(productPayload) {
           productRecord.id = productPayload.id;
         }
 
-        const { data, error: prodErr } = await supabase
-          .from('products')
-          .upsert(productRecord, { onConflict: isExistingUuid ? 'id' : 'slug' })
-          .select()
-          .single();
+        // Check if specimen already exists by UUID or Slug (never call .catch() directly on Supabase PostgrestBuilder)
+        let existingId = null;
+        if (isExistingUuid) {
+          try {
+            const { data: existingData } = await supabase.from('products').select('id').eq('id', productPayload.id).maybeSingle();
+            if (existingData?.id) existingId = existingData.id;
+          } catch (_) {}
+        }
+        if (!existingId && slug) {
+          try {
+            const { data: existingData } = await supabase.from('products').select('id').eq('slug', slug).maybeSingle();
+            if (existingData?.id) existingId = existingData.id;
+          } catch (_) {}
+        }
+
+        // Attempt direct save (update or insert) with iterative column-cache adaptation
+        // Use direct update/insert (never fragile ?on_conflict=slug upsert) after checking existingId
+        let saveRes = null;
+        const attemptSave = async () => {
+          if (existingId) {
+            return await supabase.from('products').update(productRecord).eq('id', existingId).select().maybeSingle();
+          }
+          return await supabase.from('products').insert([productRecord]).select().maybeSingle();
+        };
+
+        saveRes = await attemptSave();
+
+        // Iteratively prune any missing columns reported by PostgREST schema cache (up to 6 retries)
+        for (let retry = 0; retry < 6; retry++) {
+          if (!saveRes?.error || typeof saveRes.error.message !== 'string') break;
+          const colMatch = saveRes.error.message.match(/Could not find the '([^']+)' column/i);
+          if (!colMatch || !colMatch[1]) break;
+          delete productRecord[colMatch[1]];
+          saveRes = await attemptSave();
+        }
+
+        const data = saveRes?.data;
+        const prodErr = saveRes?.error;
 
         if (!prodErr && data) {
           savedProduct = data;
           isCloudSaved = true;
           const productId = savedProduct.id;
 
-          // Sync Variants
+          // Sync Variants (explicitly check Supabase error, never use .catch() on builder)
           if (productPayload.variants && Array.isArray(productPayload.variants) && productPayload.variants.length > 0) {
-            try { await supabase.from('product_variants').delete().eq('product_id', productId); } catch (_) {}
+            const { error: delVarErr } = await supabase.from('product_variants').delete().eq('product_id', productId);
+            if (delVarErr) {
+              console.warn('Supabase variant delete notice:', delVarErr.message);
+            }
 
             const variantsToInsert = productPayload.variants.map((v, i) => ({
               product_id: productId,
@@ -467,16 +240,22 @@ export async function saveProductToSupabase(productPayload) {
               selling_price: Number(v.price || v.selling_price || sellingPrice),
               original_price: Number(v.originalPrice || v.original_price || originalPrice),
               stock: Number(v.stock || v.stockCount || 20),
-              sku: v.sku || `${assignedProductId}-${(v.beadSize || v.bead_size || v.name || `${i + 1}`).toString().replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || (i + 1)}`,
+              sku: v.sku || `${slug.toUpperCase()}-${i + 1}`,
               available: v.available !== false,
             }));
 
-            try { await supabase.from('product_variants').insert(variantsToInsert); } catch (_) {}
+            const { error: insVarErr } = await supabase.from('product_variants').insert(variantsToInsert);
+            if (insVarErr) {
+              console.warn('Supabase variant insert notice:', insVarErr.message);
+            }
           }
 
           // Sync Images
           if (images.length > 0) {
-            try { await supabase.from('product_images').delete().eq('product_id', productId); } catch (_) {}
+            const { error: delImgErr } = await supabase.from('product_images').delete().eq('product_id', productId);
+            if (delImgErr) {
+              console.warn('Supabase image delete notice:', delImgErr.message);
+            }
 
             const imagesToInsert = images.map((url, idx) => ({
               product_id: productId,
@@ -485,15 +264,18 @@ export async function saveProductToSupabase(productPayload) {
               is_hero: idx === 0,
             }));
 
-            try { await supabase.from('product_images').insert(imagesToInsert); } catch (_) {}
+            const { error: insImgErr } = await supabase.from('product_images').insert(imagesToInsert);
+            if (insImgErr) {
+              console.warn('Supabase image insert notice:', insImgErr.message);
+            }
           }
         } else if (prodErr) {
-          console.warn('Supabase product save warning:', prodErr.message);
-          markSupabaseOffline();
+          cloudErrorMsg = prodErr.message;
+          console.warn('Supabase product sync notice (saved to local sanctuary):', prodErr.message);
         }
       } catch (cloudErr) {
-        console.warn('Supabase network error, saving to local vault:', cloudErr.message);
-        markSupabaseOffline();
+        cloudErrorMsg = cloudErr.message;
+        console.warn('Supabase network notice, saved to local sanctuary:', cloudErr.message);
       }
     }
 
@@ -512,7 +294,7 @@ export async function saveProductToSupabase(productPayload) {
         selling_price: Number(v.price || v.selling_price || sellingPrice),
         original_price: Number(v.originalPrice || v.original_price || originalPrice),
         stock: Number(v.stock || v.stockCount || 20),
-        sku: v.sku || `${assignedProductId}-${(v.beadSize || v.bead_size || v.name || `${idx + 1}`).toString().replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || (idx + 1)}`,
+        sku: v.sku || `${slug.toUpperCase()}-${idx + 1}`,
       })),
     });
 
@@ -615,6 +397,13 @@ export async function deleteProductFromSupabase(productId) {
     if (!productId) throw new Error('Product ID is required.');
     const { error } = await supabase.from('products').delete().eq('id', productId);
     if (error) throw error;
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
+        const updated = stored.filter((p) => p.id !== productId && p.slug !== productId);
+        localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
+      } catch (_) {}
+    }
     return { success: true, error: null };
   } catch (err) {
     console.error('Delete product error:', err);
@@ -635,55 +424,18 @@ export async function toggleProductStatusInSupabase(productId, active) {
       .single();
 
     if (error) throw error;
-    return { success: true, product: normalizeProduct(data), error: null };
+    const normalized = normalizeProduct(data);
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
+        const updated = stored.map((p) => (p.id === productId ? { ...p, active, isActive: active } : p));
+        localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
+      } catch (_) {}
+    }
+    return { success: true, product: normalized, error: null };
   } catch (err) {
     return { success: false, product: null, error: err.message };
   }
-}
-
-/**
- * Normalizes an order record from Supabase, resolving lifecycle stage,
- * carrier, tracking number, and embedded metadata.
- */
-export function normalizeOrder(raw) {
-  if (!raw) return raw;
-  const tracking = (raw.shipping_address && typeof raw.shipping_address === 'object' ? raw.shipping_address._tracking : null) || {};
-  const status = raw.status || raw.order_status || 'created';
-
-  // Derive current_stage from status if missing
-  let currentStage = raw.current_stage || tracking.current_stage;
-  if (!currentStage) {
-    if (status === 'created' || status === 'confirmed' || status === 'paid') currentStage = 'order_confirmed';
-    else if (status === 'processing') currentStage = 'vedic_cleansing';
-    else if (status === 'ready_for_dispatch') currentStage = 'vault_packaging';
-    else if (status === 'dispatched' || status === 'in_transit') currentStage = 'in_transit';
-    else if (status === 'out_for_delivery') currentStage = 'out_for_delivery';
-    else if (status === 'delivered') currentStage = 'delivered';
-    else currentStage = 'order_confirmed';
-  }
-
-  const deliveryPartnerName = raw.delivery_partner_name || tracking.delivery_partner_name || raw.carrier || tracking.carrier || '';
-  const carrier = raw.carrier || deliveryPartnerName;
-  const trackingNumber = raw.tracking_number || tracking.tracking_number || '';
-  const trackingUrl = raw.tracking_url || tracking.tracking_url || '';
-  const estDeliveryAt = raw.estimated_delivery_at || tracking.estimated_delivery_at || null;
-  const estDeliveryText = raw.estimated_delivery_text || tracking.estimated_delivery_text || '';
-
-  return {
-    ...raw,
-    status,
-    order_status: raw.order_status || status,
-    payment_status: raw.payment_status || (raw.razorpay_payment_id ? 'verified' : (status === 'created' ? 'pending' : 'verified')),
-    current_stage: currentStage,
-    delivery_partner_id: raw.delivery_partner_id || tracking.delivery_partner_id || null,
-    delivery_partner_name: deliveryPartnerName,
-    carrier,
-    tracking_number: trackingNumber,
-    tracking_url: trackingUrl,
-    estimated_delivery_at: estDeliveryAt,
-    estimated_delivery_text: estDeliveryText,
-    milestones: Array.isArray(raw.milestones) ? raw.milestones : (tracking.milestones || null),
-  };
 }
 
 /**
@@ -697,7 +449,7 @@ export async function getSupabaseOrders() {
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    return (data || []).map(normalizeOrder);
+    return data || [];
   } catch (err) {
     console.warn('Supabase fetch orders notice:', err.message);
     return [];
@@ -810,152 +562,51 @@ export async function updateSupabaseAnnouncement({ message, is_active }) {
 
 /**
  * ==========================================
- * OCCASION & FESTIVAL SALE BANNER MANAGEMENT
- * ==========================================
- */
-
-export const DEFAULT_OCCASION_BANNER = {
-  id: 'occasion_sale_banner',
-  occasion_name: 'Diwali',
-  title: 'BIG SPIRITUAL DIWALI',
-  subtitle: 'SALE STARTS 28TH OCT',
-  discount_badge: 'FESTIVE SALE',
-  link_url: '/shop?sale=diwali',
-  image_url: '/images/diwali-sale-banner.jpg',
-  gradient_theme: 'diwali',
-  is_active: true,
-  updated_at: new Date().toISOString(),
-};
-
-/**
- * Fetch dynamic occasion sale banner
- */
-export async function getSupabaseOccasionBanner() {
-  if (!isSupabaseOfflineState()) {
-    try {
-      const { data, error } = await supabase
-        .from('site_announcements')
-        .select('*')
-        .eq('id', 'occasion_sale_banner')
-        .maybeSingle();
-
-      if (!error && data && data.message) {
-        try {
-          const parsed = JSON.parse(data.message);
-          if (parsed && typeof parsed === 'object') {
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('sumuk_occasion_banner', JSON.stringify(parsed));
-            }
-            return parsed;
-          }
-        } catch (_) {}
-      }
-    } catch (err) {
-      // ignore
-    }
-  }
-
-  if (typeof window !== 'undefined') {
-    try {
-      const cached = localStorage.getItem('sumuk_occasion_banner');
-      if (cached) return JSON.parse(cached);
-    } catch (_) {}
-  }
-
-  return DEFAULT_OCCASION_BANNER;
-}
-
-/**
- * Save/update dynamic occasion sale banner
- */
-export async function updateSupabaseOccasionBanner(bannerPayload) {
-  const merged = {
-    ...DEFAULT_OCCASION_BANNER,
-    ...bannerPayload,
-    updated_at: new Date().toISOString(),
-  };
-
-  try {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('sumuk_occasion_banner', JSON.stringify(merged));
-      window.dispatchEvent(new CustomEvent('sumuk_occasion_banner_updated', { detail: merged }));
-    }
-
-    if (!isSupabaseOfflineState()) {
-      try {
-        await supabase
-          .from('site_announcements')
-          .upsert({
-            id: 'occasion_sale_banner',
-            message: JSON.stringify(merged),
-            is_active: Boolean(merged.is_active),
-            updated_at: merged.updated_at,
-          }, { onConflict: 'id' });
-      } catch (_) {}
-    }
-
-    return { success: true, banner: merged };
-  } catch (err) {
-    console.warn('Update banner warning:', err);
-    return { success: true, banner: merged };
-  }
-}
-
-/**
- * ==========================================
  * SERVICE AVAILABILITY MANAGEMENT
  * ==========================================
  */
 
-import { CANONICAL_SERVICES_DEFAULT, normalizeService, SERVICE_CATEGORIES } from '../data/servicesData.js';
-export { CANONICAL_SERVICES_DEFAULT, normalizeService, SERVICE_CATEGORIES };
+export const CANONICAL_SERVICES_DEFAULT = [
+  { id: 'reiki-master', name: 'Reiki Mastership & Energy Attunement', status: 'available' },
+  { id: 'aura-checking', name: 'Aura Checking & Biofield Scanning', status: 'available' },
+  { id: 'numerology', name: 'Sacred Numerology & Destiny Blueprint', status: 'available' },
+  { id: 'tarot-readings', name: 'Intuitive Tarot Readings & Guidance', status: 'available' },
+  { id: 'crystal-therapy', name: 'Crystal Therapy & Resonant Attunement', status: 'available' },
+  { id: 'psychic-surgery', name: 'Psychic Surgery & Etheric Cord Cutting', status: 'available' },
+  { id: 'energy-healing', name: 'Energy Healing & Blockage Removal', status: 'available' },
+  { id: 'reiki-infused-products', name: 'Reiki-Infused Crystal Products', status: 'available' },
+  { id: 'customized-crystal-orders', name: 'Customized Crystal Orders & Bespoke Curation', status: 'available' },
+];
 
 /**
- * ==========================================
- * SERVICE AVAILABILITY & MODALITIES MANAGEMENT
- * ==========================================
- */
-
-/**
- * Fetch all service availability statuses and full rich descriptions
+ * Fetch all service availability statuses
  */
 export async function getSupabaseServices() {
-  // 1. Try Supabase
   try {
     const { data, error } = await supabase
       .from('services')
       .select('*')
       .order('id', { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      const normalizedList = data.map(normalizeService);
+    if (error) throw error;
 
+    if (data && data.length > 0) {
       if (typeof window !== 'undefined') {
         try {
           const map = {};
-          normalizedList.forEach((s) => { map[s.id] = s.status || 'available'; });
+          data.forEach((s) => { map[s.id] = s.status || 'available'; });
           localStorage.setItem('sumuk_services_status_map', JSON.stringify(map));
-          localStorage.setItem('sumuk_custom_services_list', JSON.stringify(normalizedList));
         } catch (_) {}
       }
-      return normalizedList;
+      return data;
     }
   } catch (err) {
-    // Gracefully fallback
+    // Gracefully fallback if table does not exist in schema cache
   }
 
-  // 2. Check localStorage custom services list
+  // Defensive fallback from localStorage map
   if (typeof window !== 'undefined') {
     try {
-      const cachedCustom = localStorage.getItem('sumuk_custom_services_list');
-      if (cachedCustom) {
-        const parsed = JSON.parse(cachedCustom);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map(normalizeService);
-        }
-      }
-
-      // Check status map fallback
       const cachedRaw = localStorage.getItem('sumuk_services_status_map');
       if (cachedRaw) {
         const cachedMap = JSON.parse(cachedRaw);
@@ -967,7 +618,6 @@ export async function getSupabaseServices() {
     } catch (_) {}
   }
 
-  // 3. Fallback to canonical 9 modalities
   return CANONICAL_SERVICES_DEFAULT;
 }
 
@@ -994,126 +644,22 @@ export async function updateServiceStatusInSupabase(serviceId, status) {
         const cachedMap = cachedRaw ? JSON.parse(cachedRaw) : {};
         cachedMap[serviceId] = validStatus;
         localStorage.setItem('sumuk_services_status_map', JSON.stringify(cachedMap));
-
-        const cachedCustom = localStorage.getItem('sumuk_custom_services_list');
-        if (cachedCustom) {
-          const list = JSON.parse(cachedCustom);
-          const idx = list.findIndex((s) => s.id === serviceId);
-          if (idx >= 0) {
-            list[idx].status = validStatus;
-            localStorage.setItem('sumuk_custom_services_list', JSON.stringify(list));
-          }
-        }
       } catch (_) {}
     }
 
     return { success: true, serviceId, status: validStatus, error: null };
   } catch (err) {
+    console.warn('Supabase service update warning:', err.message);
     if (typeof window !== 'undefined') {
       try {
         const cachedRaw = localStorage.getItem('sumuk_services_status_map');
         const cachedMap = cachedRaw ? JSON.parse(cachedRaw) : {};
         cachedMap[serviceId] = validStatus;
         localStorage.setItem('sumuk_services_status_map', JSON.stringify(cachedMap));
-
-        const cachedCustom = localStorage.getItem('sumuk_custom_services_list');
-        if (cachedCustom) {
-          const list = JSON.parse(cachedCustom);
-          const idx = list.findIndex((s) => s.id === serviceId);
-          if (idx >= 0) {
-            list[idx].status = validStatus;
-            localStorage.setItem('sumuk_custom_services_list', JSON.stringify(list));
-          }
-        }
       } catch (_) {}
     }
     return { success: true, serviceId, status: validStatus, error: null };
   }
-}
-
-/**
- * Save complete service object (Broad description, pricing, tiers, keywords, requirements)
- */
-export async function saveServiceToSupabase(serviceData) {
-  const normalized = normalizeService(serviceData);
-  if (!normalized || !normalized.id) {
-    return { success: false, error: 'Service ID is required' };
-  }
-
-  // 1. Cache locally immediately
-  if (typeof window !== 'undefined') {
-    try {
-      const cached = localStorage.getItem('sumuk_custom_services_list');
-      let list = cached ? JSON.parse(cached) : [...CANONICAL_SERVICES_DEFAULT];
-      const idx = list.findIndex((s) => s.id === normalized.id);
-      if (idx >= 0) {
-        list[idx] = normalized;
-      } else {
-        list.push(normalized);
-      }
-      localStorage.setItem('sumuk_custom_services_list', JSON.stringify(list));
-
-      const statusMapRaw = localStorage.getItem('sumuk_services_status_map');
-      const statusMap = statusMapRaw ? JSON.parse(statusMapRaw) : {};
-      statusMap[normalized.id] = normalized.status || 'available';
-      localStorage.setItem('sumuk_services_status_map', JSON.stringify(statusMap));
-    } catch (_) {}
-  }
-
-  // 2. Persist to Supabase
-  try {
-    const payload = {
-      id: normalized.id,
-      name: normalized.name || normalized.title,
-      title: normalized.title || normalized.name,
-      short_title: normalized.shortTitle || normalized.name,
-      category: normalized.category || 'readings',
-      price: Number(normalized.price || 0),
-      status: normalized.status || 'available',
-      duration: normalized.duration || '',
-      format: normalized.format || '',
-      tagline: normalized.tagline || '',
-      description: normalized.description || '',
-      benefits: {
-        badge: normalized.badge,
-        priceDisplay: normalized.priceDisplay,
-        broadDescription: normalized.broadDescription,
-        keywords: normalized.keywords,
-        pricingTiers: normalized.pricingTiers,
-        whatWeAnalyse: normalized.whatWeAnalyse,
-        howItWorks: normalized.howItWorks,
-        detailsRequired: normalized.detailsRequired,
-        importantNote: normalized.importantNote,
-      },
-      updated_at: new Date().toISOString(),
-    };
-
-    const { data, error } = await supabase
-      .from('services')
-      .upsert(payload, { onConflict: 'id' })
-      .select();
-
-    if (error) {
-      console.warn('Supabase service upsert error:', error.message);
-    }
-    return { success: true, service: normalized, error: null };
-  } catch (err) {
-    console.warn('Supabase service upsert exception:', err.message);
-    return { success: true, service: normalized, error: null };
-  }
-}
-
-/**
- * Reset all services to default canonical seed data
- */
-export async function resetServicesToDefault() {
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.removeItem('sumuk_custom_services_list');
-      localStorage.removeItem('sumuk_services_status_map');
-    } catch (_) {}
-  }
-  return CANONICAL_SERVICES_DEFAULT;
 }
 
 /**
@@ -1218,581 +764,6 @@ export async function updateSupabaseDeliverySettings(payload) {
     }
     return { success: true, settings: record, error: null };
   }
-}
-
-/**
- * ============================================================================
- * SUMUK CRYSTALZ 5 — MASTER SHIPPING SETTINGS & ZERO-TRUST CALCULATION
- * ============================================================================
- */
-export const DEFAULT_SHIPPING_SETTINGS = {
-  id: 'global',
-  shipping_enabled: true,
-  shipping_fee: 80,
-  free_shipping_threshold: 50000,
-  is_free_shipping_enabled: false,
-  origin_city: 'Pune',
-  origin_state: 'Maharashtra',
-};
-
-export async function getSupabaseShippingSettings() {
-  try {
-    const { data, error } = await supabase
-      .from('shipping_settings')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (!error && data) {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('sumuk_shipping_settings', JSON.stringify(data));
-        } catch (_) {}
-      }
-      return { ...DEFAULT_SHIPPING_SETTINGS, ...data };
-    }
-  } catch (err) {
-    // Try fallback to delivery_settings if shipping_settings table not yet cached
-    try {
-      const { data: dData } = await supabase
-        .from('delivery_settings')
-        .select('*')
-        .limit(1)
-        .maybeSingle();
-      if (dData) {
-        return {
-          ...DEFAULT_SHIPPING_SETTINGS,
-          shipping_enabled: dData.shipping_enabled !== undefined ? dData.shipping_enabled : true,
-          shipping_fee: dData.shipping_fee !== undefined ? dData.shipping_fee : (dData.tier_1_fee || 80),
-        };
-      }
-    } catch (_) {}
-  }
-
-  if (typeof window !== 'undefined') {
-    try {
-      const cached = localStorage.getItem('sumuk_shipping_settings');
-      if (cached) return { ...DEFAULT_SHIPPING_SETTINGS, ...JSON.parse(cached) };
-    } catch (_) {}
-  }
-
-  return DEFAULT_SHIPPING_SETTINGS;
-}
-
-export async function updateSupabaseShippingSettings(payload) {
-  const isEnabled = payload.shipping_enabled !== undefined ? Boolean(payload.shipping_enabled) : true;
-  const fee = Number(payload.shipping_fee !== undefined ? payload.shipping_fee : 80);
-
-  const record = {
-    id: 'global',
-    shipping_enabled: isEnabled,
-    shipping_fee: fee,
-    free_shipping_threshold: Number(payload.free_shipping_threshold || 50000),
-    is_free_shipping_enabled: Boolean(payload.is_free_shipping_enabled),
-    updated_at: new Date().toISOString(),
-  };
-
-  try {
-    // Upsert to shipping_settings table
-    const { data, error } = await supabase
-      .from('shipping_settings')
-      .upsert(record, { onConflict: 'id' })
-      .select()
-      .single();
-
-    if (error) {
-      console.warn('shipping_settings upsert notice, updating delivery_settings:', error.message);
-    }
-
-    // Also sync to delivery_settings for backward compatibility
-    try {
-      await supabase.from('delivery_settings').upsert({
-        id: 'global',
-        shipping_enabled: isEnabled,
-        shipping_fee: fee,
-        tier_1_fee: fee,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'id' });
-    } catch (_) {}
-
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_shipping_settings', JSON.stringify(data || record));
-      } catch (_) {}
-    }
-
-    return { success: true, settings: data || record, error: null };
-  } catch (err) {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_shipping_settings', JSON.stringify(record));
-      } catch (_) {}
-    }
-    return { success: true, settings: record, error: null };
-  }
-}
-
-/**
- * ============================================================================
- * DELIVERY PARTNERS MANAGEMENT (E-Kart, Delivery Direct, Blue Dart, Other)
- * ============================================================================
- */
-export const DEFAULT_DELIVERY_PARTNERS = [
-  {
-    id: 'ekart-logistics',
-    name: 'E-Kart Logistics',
-    courier_code: 'ekart',
-    tracking_url_template: 'https://ekartlogistics.com/shipmenttrack/{tracking_number}',
-    is_active: true,
-  },
-  {
-    id: 'delivery-direct',
-    name: 'Delivery Direct',
-    courier_code: 'delhivery',
-    tracking_url_template: 'https://www.delhivery.com/track/package/{tracking_number}',
-    is_active: true,
-  },
-  {
-    id: 'blue-dart-express',
-    name: 'Blue Dart Express',
-    courier_code: 'bluedart',
-    tracking_url_template: 'https://www.bluedart.com/tracking?trackNumber={tracking_number}',
-    is_active: true,
-  },
-  {
-    id: 'other-courier',
-    name: 'Other Courier',
-    courier_code: 'other',
-    tracking_url_template: '',
-    is_active: true,
-  },
-];
-
-export async function getSupabaseDeliveryPartners() {
-  try {
-    const { data, error } = await supabase
-      .from('delivery_partners')
-      .select('*')
-      .order('name', { ascending: true });
-
-    if (!error && Array.isArray(data) && data.length > 0) {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('sumuk_delivery_partners', JSON.stringify(data));
-        } catch (_) {}
-      }
-      return data;
-    }
-  } catch (err) {
-    console.warn('Notice loading delivery partners from Supabase:', err.message);
-  }
-
-  if (typeof window !== 'undefined') {
-    try {
-      const cached = localStorage.getItem('sumuk_delivery_partners');
-      if (cached) return JSON.parse(cached);
-    } catch (_) {}
-  }
-
-  return DEFAULT_DELIVERY_PARTNERS;
-}
-
-export async function addSupabaseDeliveryPartner({ name, courier_code, tracking_url_template }) {
-  if (!name || !name.trim()) throw new Error('Delivery partner name is required.');
-
-  const partnerCode = (courier_code || name.toLowerCase().replace(/[^a-z0-9]/g, '-')).trim();
-  const record = {
-    name: name.trim(),
-    courier_code: partnerCode,
-    tracking_url_template: (tracking_url_template || '').trim(),
-    is_active: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-
-  try {
-    const { data, error } = await supabase
-      .from('delivery_partners')
-      .insert([record])
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    const currentList = await getSupabaseDeliveryPartners();
-    const updated = [...currentList.filter(p => p.id !== data.id), data];
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_delivery_partners', JSON.stringify(updated));
-      } catch (_) {}
-    }
-    return { success: true, partner: data };
-  } catch (err) {
-    // Resilient local fallback
-    const fallbackPartner = {
-      id: `partner_${Date.now()}`,
-      ...record,
-    };
-    const currentList = await getSupabaseDeliveryPartners();
-    const updated = [...currentList, fallbackPartner];
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_delivery_partners', JSON.stringify(updated));
-      } catch (_) {}
-    }
-    return { success: true, partner: fallbackPartner };
-  }
-}
-
-/**
- * ============================================================================
- * 6-STAGE ORDER TRACKING LIFECYCLE & AUDIT LOGGING
- * ============================================================================
- */
-export const STAGE_CONFIGS = [
-  {
-    key: 'order_confirmed',
-    stageNumber: 1,
-    title: 'Order Confirmed & Payment Verified',
-    description: 'Your order has been placed securely on Sumuk Crystalz5 Sanctum. Your order is confirmed, and our sanctuary team will prepare your crystal selection.',
-    location: 'Pune Sanctuary',
-  },
-  {
-    key: 'vedic_cleansing',
-    stageNumber: 2,
-    title: 'Vedic Sound Cleansing & 432Hz Attunement',
-    description: 'Your crystal selection is being personally inspected, vibrationally cleansed with traditional sound vibrations, and prepared by Soumyaa Naveen.',
-    location: 'Sanctuary Studio, Sus Gaon',
-  },
-  {
-    key: 'vault_packaging',
-    stageNumber: 3,
-    title: 'Insured Vault Packaging & Dispatch',
-    description: 'Your specimen is carefully padded with protective packaging and sealed with its authentication label before dispatch.',
-    location: 'Pune Vault',
-  },
-  {
-    key: 'in_transit',
-    stageNumber: 4,
-    title: 'In Transit — En Route to Patron Sanctuary Hub',
-    description: "Your package is on its way through the assigned delivery partner's courier network.",
-    location: 'National Transit Network',
-  },
-  {
-    key: 'out_for_delivery',
-    stageNumber: 5,
-    title: 'Out for Delivery',
-    description: 'Your crystal selection is on its final journey to your doorstep. The delivery partner may contact you before arrival.',
-    location: 'Local Delivery Hub',
-  },
-  {
-    key: 'delivered',
-    stageNumber: 6,
-    title: 'Delivered to Patron Sanctuary',
-    description: 'Your Sumuk Crystalz5 selection has been delivered. We recommend recording a continuous 360-degree unboxing video when opening your package for documentation in case of transit damage.',
-    location: 'Patron Doorstep',
-  },
-];
-
-export async function getSupabaseOrderTracking(orderId, order = null) {
-  if (!orderId) return [];
-
-  // 1. Check if order already has saved milestones inside shipping_address._tracking
-  const embeddedMilestones = order?.shipping_address?._tracking?.milestones;
-  if (Array.isArray(embeddedMilestones) && embeddedMilestones.length > 0) {
-    return embeddedMilestones;
-  }
-
-  // 2. Query order_tracking_events table if it exists in Supabase
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
-  if (isUuid) {
-    try {
-      const { data, error } = await supabase
-        .from('order_tracking_events')
-        .select('*')
-        .eq('order_id', orderId)
-        .order('stage_number', { ascending: true });
-
-      if (!error && Array.isArray(data) && data.length > 0) {
-        return data;
-      }
-    } catch (_) {}
-  }
-
-  // 3. Fallback to generating standard 6 milestones matching the order's state
-  const currentStatus = order?.status || order?.order_status || 'created';
-  const currentStage = order?.current_stage || 'order_confirmed';
-
-  const stageOrder = {
-    order_confirmed: 1,
-    vedic_cleansing: 2,
-    vault_packaging: 3,
-    in_transit: 4,
-    out_for_delivery: 5,
-    delivered: 6,
-  };
-  const activeStageNum = stageOrder[currentStage] || 1;
-
-  return STAGE_CONFIGS.map((cfg) => {
-    let mStatus = 'pending';
-    if (currentStatus === 'delivered' || currentStage === 'delivered') {
-      mStatus = 'completed';
-    } else if (cfg.key === currentStage) {
-      mStatus = 'in_progress';
-    } else if (cfg.stageNumber < activeStageNum) {
-      mStatus = 'completed';
-    } else if (cfg.key === 'order_confirmed' && (currentStatus === 'confirmed' || currentStatus === 'paid' || currentStatus === 'processing')) {
-      mStatus = 'completed';
-    }
-
-    return {
-      order_id: orderId,
-      milestone_key: cfg.key,
-      stage_number: cfg.stageNumber,
-      title: cfg.title,
-      description: cfg.description,
-      location: cfg.location,
-      status: mStatus,
-      completed_at: mStatus === 'completed' ? (order?.confirmed_at || order?.created_at || new Date().toISOString()) : null,
-      admin_remarks: '',
-    };
-  });
-}
-
-export async function updateOrderTrackingMilestone(orderId, {
-  milestoneKey,
-  status,
-  remarks = '',
-  adminName = 'Founder Admin',
-  trackingNumber = '',
-  carrier = '',
-  estimatedDeliveryAt = null,
-  estimatedDeliveryText = '',
-}) {
-  if (!orderId || !milestoneKey) throw new Error('Order ID and milestone key required.');
-
-  const nowIso = new Date().toISOString();
-  const stageCfg = STAGE_CONFIGS.find((s) => s.key === milestoneKey);
-
-  // 1. Try upserting milestone in order_tracking_events table if available
-  try {
-    await supabase.from('order_tracking_events').upsert({
-      order_id: orderId,
-      milestone_key: milestoneKey,
-      stage_number: stageCfg?.stageNumber || 1,
-      title: stageCfg?.title || milestoneKey,
-      description: stageCfg?.description || '',
-      location: stageCfg?.location || '',
-      status: status,
-      admin_remarks: remarks || '',
-      updated_at: nowIso,
-      ...(status === 'completed' ? { completed_at: nowIso } : {}),
-    }, { onConflict: 'order_id,milestone_key' });
-  } catch (_) {}
-
-  // 2. Fetch current order to preserve existing shipping_address and embed _tracking
-  let existingAddr = {};
-  let currentOrder = null;
-  try {
-    const { data: ord } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
-    currentOrder = ord;
-    if (ord && typeof ord.shipping_address === 'object' && ord.shipping_address !== null) {
-      existingAddr = ord.shipping_address;
-    }
-  } catch (_) {}
-
-  // Determine derived master status
-  let derivedStatus = currentOrder?.status || 'confirmed';
-  if (milestoneKey === 'order_confirmed' && status === 'completed') derivedStatus = 'confirmed';
-  else if (milestoneKey === 'vedic_cleansing') derivedStatus = status === 'completed' ? 'ready_for_dispatch' : 'processing';
-  else if (milestoneKey === 'vault_packaging') derivedStatus = status === 'completed' ? 'dispatched' : 'ready_for_dispatch';
-  else if (milestoneKey === 'in_transit') derivedStatus = 'in_transit';
-  else if (milestoneKey === 'out_for_delivery') derivedStatus = 'out_for_delivery';
-  else if (milestoneKey === 'delivered' && status === 'completed') derivedStatus = 'delivered';
-
-  const existingTracking = existingAddr._tracking || {};
-  const currentMilestones = existingTracking.milestones || [];
-  const updatedMilestones = [
-    ...currentMilestones.filter((m) => m.milestone_key !== milestoneKey),
-    {
-      milestone_key: milestoneKey,
-      stage_number: stageCfg?.stageNumber || 1,
-      title: stageCfg?.title || milestoneKey,
-      description: stageCfg?.description || '',
-      location: stageCfg?.location || '',
-      status: status,
-      admin_remarks: remarks || '',
-      updated_at: nowIso,
-      completed_at: status === 'completed' ? nowIso : null,
-    },
-  ];
-
-  const updatedAddr = {
-    ...existingAddr,
-    _tracking: {
-      ...existingTracking,
-      current_stage: milestoneKey,
-      order_status: derivedStatus,
-      carrier: carrier || existingTracking.carrier || currentOrder?.carrier,
-      tracking_number: trackingNumber || existingTracking.tracking_number || currentOrder?.tracking_number,
-      estimated_delivery_at: estimatedDeliveryAt || existingTracking.estimated_delivery_at,
-      estimated_delivery_text: estimatedDeliveryText || existingTracking.estimated_delivery_text,
-      milestones: updatedMilestones,
-      updated_at: nowIso,
-    },
-  };
-
-  // Safe schema update (strictly columns known to exist in orders table)
-  const safeOrderUpdates = {
-    status: derivedStatus,
-    carrier: carrier || currentOrder?.carrier || undefined,
-    tracking_number: trackingNumber || currentOrder?.tracking_number || undefined,
-    shipping_address: updatedAddr,
-    updated_at: nowIso,
-  };
-
-  // Full schema update (if columns exist)
-  const fullOrderUpdates = {
-    ...safeOrderUpdates,
-    order_status: derivedStatus,
-    current_stage: milestoneKey,
-    ...(trackingNumber ? { tracking_number: trackingNumber } : {}),
-    ...(carrier ? { carrier: carrier } : {}),
-    ...(estimatedDeliveryAt ? { estimated_delivery_at: estimatedDeliveryAt } : {}),
-    ...(estimatedDeliveryText ? { estimated_delivery_text: estimatedDeliveryText } : {}),
-  };
-
-  try {
-    const { error: fullErr } = await supabase.from('orders').update(fullOrderUpdates).eq('id', orderId);
-    if (fullErr) {
-      await supabase.from('orders').update(safeOrderUpdates).eq('id', orderId);
-    }
-  } catch (_) {
-    try {
-      await supabase.from('orders').update(safeOrderUpdates).eq('id', orderId);
-    } catch (_) {}
-  }
-
-  // 3. Record audit trail safely
-  try {
-    await supabase.from('admin_audit_logs').insert([{
-      entity_type: 'order',
-      entity_id: orderId,
-      action: `update_milestone_${milestoneKey}`,
-      details: {
-        milestone: milestoneKey,
-        status,
-        remarks,
-        adminName,
-        timestamp: nowIso,
-      },
-      actor_name: adminName,
-      created_at: nowIso,
-    }]);
-  } catch (_) {}
-
-  return { success: true };
-}
-
-export async function assignOrderDeliveryPartner(orderId, {
-  deliveryPartnerId,
-  deliveryPartnerName,
-  carrier,
-  trackingNumber,
-  trackingUrl,
-  estimatedDeliveryAt,
-  estimatedDeliveryText,
-  adminRemarks = '',
-  adminName = 'Founder Admin',
-}) {
-  if (!orderId) throw new Error('Order ID is required');
-
-  const nowIso = new Date().toISOString();
-  const assignedCarrier = carrier || deliveryPartnerName || 'Assigned Partner';
-
-  let existingAddr = {};
-  try {
-    const { data: ord } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
-    if (ord && typeof ord.shipping_address === 'object' && ord.shipping_address !== null) {
-      existingAddr = ord.shipping_address;
-    }
-  } catch (_) {}
-
-  const updatedAddr = {
-    ...existingAddr,
-    _tracking: {
-      ...(existingAddr._tracking || {}),
-      delivery_partner_id: deliveryPartnerId || null,
-      delivery_partner_name: deliveryPartnerName || assignedCarrier,
-      carrier: assignedCarrier,
-      tracking_number: trackingNumber || '',
-      tracking_url: trackingUrl || '',
-      estimated_delivery_at: estimatedDeliveryAt || null,
-      estimated_delivery_text: estimatedDeliveryText || '',
-      updated_at: nowIso,
-    },
-  };
-
-  const safePayload = {
-    carrier: assignedCarrier,
-    tracking_number: trackingNumber || '',
-    shipping_address: updatedAddr,
-    updated_at: nowIso,
-  };
-
-  const fullPayload = {
-    ...safePayload,
-    delivery_partner_id: deliveryPartnerId || null,
-    delivery_partner_name: deliveryPartnerName || assignedCarrier,
-    tracking_url: trackingUrl || '',
-    estimated_delivery_at: estimatedDeliveryAt || null,
-    estimated_delivery_text: estimatedDeliveryText || '',
-  };
-
-  try {
-    const { error: fullErr } = await supabase.from('orders').update(fullPayload).eq('id', orderId);
-    if (fullErr) {
-      await supabase.from('orders').update(safePayload).eq('id', orderId);
-    }
-  } catch (_) {
-    try {
-      await supabase.from('orders').update(safePayload).eq('id', orderId);
-    } catch (_) {}
-  }
-
-  // Update Stage 3/4 with the allocated partner details safely
-  try {
-    await supabase.from('order_tracking_events').upsert({
-      order_id: orderId,
-      milestone_key: 'vault_packaging',
-      stage_number: 3,
-      title: 'Insured Vault Packaging & Dispatch',
-      description: `Specimen packaged in armored vault and assigned to ${assignedCarrier}. Tracking ID: ${trackingNumber || 'Pending'}.`,
-      admin_remarks: adminRemarks,
-      updated_at: nowIso,
-    }, { onConflict: 'order_id,milestone_key' });
-  } catch (_) {}
-
-  // Record audit log safely
-  try {
-    await supabase.from('admin_audit_logs').insert([{
-      entity_type: 'order',
-      entity_id: orderId,
-      action: 'assign_delivery_partner',
-      details: {
-        deliveryPartnerName,
-        trackingNumber,
-        trackingUrl,
-        estimatedDeliveryText,
-        adminRemarks,
-      },
-      actor_name: adminName,
-      created_at: nowIso,
-    }]);
-  } catch (_) {}
-
-  return { success: true };
 }
 
 /**

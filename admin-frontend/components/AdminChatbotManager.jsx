@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Save,
   Check,
-  ArrowRight,
   Filter,
   Eye,
   Zap,
@@ -74,7 +73,7 @@ const INITIAL_FAQS = [
     category: 'Payment',
     question: 'What payment methods do you accept?',
     answer:
-      'We accept 100% secure encrypted online payments via Razorpay, including UPI (Google Pay, PhonePe, Paytm, BHIM), all major Credit & Debit Cards (Visa, MasterCard, RuPay), and NetBanking. Cash on Delivery (COD) is available on selected catalog items.',
+      'We accept 100% secure 256-bit encrypted online payments via Razorpay, including UPI (Google Pay, PhonePe, Paytm, BHIM), all major Credit & Debit Cards (Visa, MasterCard, RuPay), and NetBanking. Cash on Delivery (COD) is available on selected catalog items.',
     isActive: true,
   },
   {
@@ -304,29 +303,29 @@ export default function AdminChatbotManager() {
     <div className="space-y-6">
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 px-4 py-3 rounded-2xl bg-[#1d1633] border border-amber-400 text-amber-300 text-xs font-mono font-bold shadow-2xl flex items-center gap-2 animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="fixed top-6 right-6 z-50 px-4 py-3 rounded-2xl bg-white border border-amber-300 text-amber-900 text-xs font-mono font-bold shadow-xl flex items-center gap-2 animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Main Header Banner */}
-      <div className="glass-panel-3d p-6 rounded-3xl border border-amber-500/30 bg-gradient-to-r from-[#17122b] via-[#20183b] to-[#120d22] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xl">
+      <div className="p-6 rounded-3xl border border-slate-200 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full badge-3d text-[10px] sm:text-xs font-mono font-bold text-amber-300 uppercase tracking-widest">
-            <Bot className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10px] sm:text-xs font-mono font-bold text-amber-700 uppercase tracking-widest">
+            <Bot className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
             <span>AI Knowledge & Customer Support Architecture</span>
           </div>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Sumuk Assistant & FAQ Command Center
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl font-sans-ui">
+          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl font-sans">
             Manage the AI assistant knowledge base, training FAQs, automated store policy responses, unanswered customer inquiries, and live conversion analytics.
           </p>
         </div>
 
         {/* Sub-tab Pill Nav */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-black/50 border border-white/10 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 self-start md:self-auto">
           {[
             { id: 'faqs', label: 'FAQ Knowledge Base', icon: HelpCircle, count: faqs.length },
             {
@@ -346,10 +345,10 @@ export default function AdminChatbotManager() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold transition active:scale-95 ${
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold transition active:scale-95 cursor-pointer ${
                   isActive
-                    ? 'bg-amber-400 text-black shadow-md'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -357,7 +356,7 @@ export default function AdminChatbotManager() {
                 {tab.count !== undefined && (
                   <span
                     className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
-                      tab.badgeColor || (isActive ? 'bg-black/30 text-black font-extrabold' : 'bg-white/10 text-neutral-300')
+                      tab.badgeColor || (isActive ? 'bg-amber-100 text-amber-800 font-extrabold' : 'bg-slate-200 text-slate-700')
                     }`}
                   >
                     {tab.count}
@@ -373,16 +372,16 @@ export default function AdminChatbotManager() {
       {activeSubTab === 'faqs' && (
         <div className="space-y-4 animate-fade-in">
           {/* Controls bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#140f28]/90 border border-white/10">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
             {/* Search */}
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search FAQs by keywords or answers..."
-                className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-neutral-500 outline-none transition font-sans-ui"
+                className="w-full bg-slate-50 border border-slate-200 focus:border-amber-500 focus:bg-white rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none transition font-sans"
               />
             </div>
 
@@ -391,10 +390,10 @@ export default function AdminChatbotManager() {
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3 py-2 text-xs text-amber-300 font-mono outline-none transition cursor-pointer"
+                className="bg-slate-50 border border-slate-200 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono outline-none transition cursor-pointer"
               >
                 {FAQ_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat} className="bg-[#17122b] text-white">
+                  <option key={cat} value={cat} className="bg-white text-slate-900">
                     {cat}
                   </option>
                 ))}
@@ -403,9 +402,9 @@ export default function AdminChatbotManager() {
               <button
                 type="button"
                 onClick={openAddModal}
-                className="px-4 py-2 rounded-xl btn-pill-primary text-xs flex items-center gap-1.5 shadow-lg active:scale-95"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 active:scale-95 hover:brightness-105 cursor-pointer"
               >
-                <Plus className="w-4 h-4 text-black stroke-[2.5]" />
+                <Plus className="w-4 h-4 text-white stroke-[2.5]" />
                 <span>Add FAQ</span>
               </button>
             </div>
@@ -416,44 +415,44 @@ export default function AdminChatbotManager() {
             {filteredFaqs.map((faq) => (
               <div
                 key={faq.id}
-                className="p-5 rounded-2xl glass-card-3d border border-white/10 hover:border-amber-500/40 bg-[#0f0b1e]/90 flex flex-col justify-between gap-4 transition-all duration-300 shadow-xl group"
+                className="p-5 rounded-2xl border border-slate-200 hover:border-amber-300 hover:shadow-md bg-white flex flex-col justify-between gap-4 transition-all duration-300 shadow-sm group"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-mono font-bold uppercase tracking-wider">
                       {faq.category}
                     </span>
 
                     <button
                       type="button"
                       onClick={() => handleToggleFaqStatus(faq.id)}
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold transition ${
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold transition cursor-pointer ${
                         faq.isActive !== false
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-neutral-800 text-neutral-500 border border-white/10'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-400 border border-slate-200'
                       }`}
                     >
                       {faq.isActive !== false ? '● Active in AI' : '○ Paused'}
                     </button>
                   </div>
 
-                  <h3 className="font-editorial text-sm sm:text-base font-bold text-white group-hover:text-amber-300 transition leading-snug">
+                  <h3 className="font-serif text-sm sm:text-base font-bold text-slate-900 group-hover:text-amber-700 transition leading-snug">
                     {faq.question}
                   </h3>
 
-                  <p className="text-xs text-neutral-300 font-sans-ui leading-relaxed line-clamp-3">
+                  <p className="text-xs text-slate-600 font-sans leading-relaxed line-clamp-3">
                     {faq.answer}
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-neutral-500">ID: {faq.id}</span>
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[10px] font-mono text-slate-400">ID: {faq.id}</span>
 
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => openEditModal(faq)}
-                      className="p-2 rounded-lg bg-white/5 hover:bg-amber-400/20 text-neutral-300 hover:text-amber-300 transition"
+                      className="p-2 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 transition cursor-pointer"
                       title="Edit FAQ"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
@@ -461,7 +460,7 @@ export default function AdminChatbotManager() {
                     <button
                       type="button"
                       onClick={() => handleDeleteFaq(faq.id)}
-                      className="p-2 rounded-lg bg-white/5 hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 transition"
+                      className="p-2 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition cursor-pointer"
                       title="Delete FAQ"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -477,10 +476,10 @@ export default function AdminChatbotManager() {
       {/* TAB 2: QUESTIONS NEEDING ATTENTION (CONTINUOUS IMPROVEMENT LOOP) */}
       {activeSubTab === 'unanswered' && (
         <div className="space-y-4 animate-fade-in">
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs font-sans-ui leading-relaxed flex items-start gap-3">
-            <Sparkles className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-sans leading-relaxed flex items-start gap-3">
+            <Sparkles className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
             <div>
-              <strong className="text-white block font-mono uppercase tracking-wider text-[11px] mb-0.5">
+              <strong className="text-amber-900 block font-mono uppercase tracking-wider text-[11px] mb-0.5 font-bold">
                 Continuous AI Learning Loop
               </strong>
               These questions were asked by live customers where the assistant had low confidence or requested human escalation. Convert them into official FAQs with 1 click to permanently enrich the AI knowledge base.
@@ -491,10 +490,10 @@ export default function AdminChatbotManager() {
             {unansweredList.map((item) => (
               <div
                 key={item.id}
-                className={`p-4 sm:p-5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                className={`p-4 sm:p-5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white ${
                   item.resolved
-                    ? 'bg-black/30 border-white/5 opacity-60'
-                    : 'bg-[#140f28]/90 border-amber-500/30 shadow-lg'
+                    ? 'border-slate-200/60 opacity-60'
+                    : 'border-slate-200 shadow-sm'
                 }`}
               >
                 <div className="space-y-1.5">
@@ -502,19 +501,19 @@ export default function AdminChatbotManager() {
                     <span
                       className={`text-[9px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
                         item.resolved
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200 animate-pulse'
                       }`}
                     >
                       {item.resolved ? '✓ Resolved into FAQ' : 'Needs Official Answer'}
                     </span>
-                    <span className="text-[10px] font-mono text-neutral-500">
+                    <span className="text-[10px] font-mono text-slate-400">
                       {new Date(item.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
 
-                  <p className="font-editorial text-sm sm:text-base font-bold text-white">
-                    "{item.question}"
+                  <p className="font-serif text-sm sm:text-base font-bold text-slate-900">
+                    &quot;{item.question}&quot;
                   </p>
                 </div>
 
@@ -523,7 +522,7 @@ export default function AdminChatbotManager() {
                     <button
                       type="button"
                       onClick={() => handleConvertUnansweredToFaq(item)}
-                      className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-mono font-bold flex items-center gap-1.5 shadow-md active:scale-95"
+                      className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-mono font-bold flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                       <span>Convert to FAQ</span>
@@ -532,7 +531,7 @@ export default function AdminChatbotManager() {
                   <button
                     type="button"
                     onClick={() => handleDeleteUnanswered(item.id)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 transition"
+                    className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 transition cursor-pointer"
                     title="Dismiss"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -550,27 +549,27 @@ export default function AdminChatbotManager() {
           {/* Metric KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total Conversations', value: '1,428', change: '+18% this week', color: 'text-amber-300' },
-              { label: 'Product Searches', value: '3,890', change: '84% match rate', color: 'text-emerald-400' },
-              { label: 'In-Chat Add to Vaults', value: '342', change: '₹2.8L generated', color: 'text-purple-300' },
-              { label: 'Support Escalations', value: '46', change: '3.2% escalation rate', color: 'text-sky-300' },
+              { label: 'Total Conversations', value: '1,428', change: '+18% this week', color: 'text-amber-700' },
+              { label: 'Product Searches', value: '3,890', change: '84% match rate', color: 'text-emerald-700' },
+              { label: 'In-Chat Add to Vaults', value: '342', change: '₹2.8L generated', color: 'text-purple-700' },
+              { label: 'Support Escalations', value: '46', change: '3.2% escalation rate', color: 'text-sky-700' },
             ].map((kpi, idx) => (
-              <div key={idx} className="p-5 rounded-2xl glass-card-3d border border-white/10 bg-[#120e24]/90 space-y-2">
-                <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block">
+              <div key={idx} className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-sm">
+                <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block font-semibold">
                   {kpi.label}
                 </span>
-                <p className={`font-editorial text-2xl sm:text-3xl font-bold ${kpi.color}`}>
+                <p className={`font-serif text-2xl sm:text-3xl font-bold ${kpi.color}`}>
                   {kpi.value}
                 </p>
-                <span className="text-[10px] font-mono text-neutral-400 block">{kpi.change}</span>
+                <span className="text-[10px] font-mono text-slate-400 block">{kpi.change}</span>
               </div>
             ))}
           </div>
 
           {/* Top Inquired Categories */}
-          <div className="p-6 rounded-3xl glass-panel-3d border border-white/10 bg-[#0f0b1e]/90 space-y-4 shadow-xl">
-            <h3 className="font-editorial text-lg font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400" />
+          <div className="p-6 rounded-3xl border border-slate-200 bg-white space-y-4 shadow-sm">
+            <h3 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-600" />
               <span>Most Common Customer Inquiries (Last 30 Days)</span>
             </h3>
 
@@ -584,12 +583,12 @@ export default function AdminChatbotManager() {
               ].map((row, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-white font-medium">{row.topic}</span>
-                    <span className="text-amber-300 font-bold">{row.count} ({row.percent}%)</span>
+                    <span className="text-slate-800 font-medium">{row.topic}</span>
+                    <span className="text-amber-700 font-bold">{row.count} ({row.percent}%)</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-black/60 overflow-hidden border border-white/10">
+                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300"
+                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-600"
                       style={{ width: `${row.percent}%` }}
                     />
                   </div>
@@ -602,58 +601,58 @@ export default function AdminChatbotManager() {
 
       {/* TAB 4: GENERAL BOT BEHAVIOR */}
       {activeSubTab === 'settings' && (
-        <div className="p-6 rounded-3xl glass-panel-3d border border-white/10 bg-[#0f0b1e]/90 space-y-5 animate-fade-in">
-          <h3 className="font-editorial text-lg font-bold text-white flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-400" />
+        <div className="p-6 rounded-3xl border border-slate-200 bg-white space-y-5 animate-fade-in shadow-sm">
+          <h3 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2">
+            <Zap className="w-4 h-4 text-amber-600" />
             <span>AI Assistant Configuration & Directives</span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <label className="text-xs font-mono text-neutral-300 uppercase tracking-wider block font-bold">
+              <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                 Assistant Persona Name
               </label>
               <input
                 type="text"
                 value={settings.name}
                 onChange={(e) => setSettings({ ...settings, name: e.target.value })}
-                className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white font-sans-ui outline-none transition"
+                className="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-sans outline-none transition"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-mono text-neutral-300 uppercase tracking-wider block font-bold">
+              <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                 Consecration Frequency Tag
               </label>
               <input
                 type="text"
                 defaultValue="Sacred Solfeggio Attunement"
                 disabled
-                className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono cursor-not-allowed"
+                className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-amber-700 font-mono cursor-not-allowed font-semibold"
               />
             </div>
 
             <div className="md:col-span-2 space-y-2">
-              <label className="text-xs font-mono text-neutral-300 uppercase tracking-wider block font-bold">
+              <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                 Welcome Message Greeting
               </label>
               <textarea
                 rows={2}
                 value={settings.welcomeMessage}
                 onChange={(e) => setSettings({ ...settings, welcomeMessage: e.target.value })}
-                className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white font-sans-ui outline-none transition"
+                className="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-sans outline-none transition"
               />
             </div>
 
             <div className="md:col-span-2 space-y-2">
-              <label className="text-xs font-mono text-neutral-300 uppercase tracking-wider block font-bold">
+              <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                 Human Support Escalation Template
               </label>
               <textarea
                 rows={2}
                 value={settings.supportEscalationMessage}
                 onChange={(e) => setSettings({ ...settings, supportEscalationMessage: e.target.value })}
-                className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white font-sans-ui outline-none transition"
+                className="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-sans outline-none transition"
               />
             </div>
           </div>
@@ -661,9 +660,9 @@ export default function AdminChatbotManager() {
           <button
             type="button"
             onClick={() => showToast('Assistant behavior directives saved.')}
-            className="px-6 py-3 rounded-full btn-pill-primary text-xs flex items-center gap-2 shadow-xl active:scale-95"
+            className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-amber-500/20 active:scale-95 hover:brightness-105 cursor-pointer"
           >
-            <Save className="w-4 h-4 text-black stroke-[2.5]" />
+            <Save className="w-4 h-4 text-white stroke-[2.5]" />
             <span>Save Directives</span>
           </button>
         </div>
@@ -671,17 +670,17 @@ export default function AdminChatbotManager() {
 
       {/* ADD / EDIT FAQ MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="max-w-xl w-full rounded-3xl bg-[#140f28] border border-amber-400/40 p-6 shadow-2xl space-y-5 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="font-editorial text-lg font-bold text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in">
+          <div className="max-w-xl w-full rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl space-y-5 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-600" />
                 <span>{editingFaq ? 'Edit AI Knowledge FAQ' : 'Add New FAQ Entry'}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-neutral-400 hover:text-white transition"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
               >
                 ✕
               </button>
@@ -689,16 +688,16 @@ export default function AdminChatbotManager() {
 
             <form onSubmit={handleSaveFaq} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-amber-300 uppercase tracking-wider block font-bold">
+                <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                   Category
                 </label>
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
-                  className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-mono outline-none"
                 >
                   {FAQ_CATEGORIES.filter((c) => c !== 'All Categories').map((c) => (
-                    <option key={c} value={c} className="bg-[#17122b]">
+                    <option key={c} value={c} className="bg-white">
                       {c}
                     </option>
                   ))}
@@ -706,7 +705,7 @@ export default function AdminChatbotManager() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-amber-300 uppercase tracking-wider block font-bold">
+                <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                   Question (What customers ask)
                 </label>
                 <input
@@ -715,12 +714,12 @@ export default function AdminChatbotManager() {
                   value={formQuestion}
                   onChange={(e) => setFormQuestion(e.target.value)}
                   placeholder="e.g. Can I wear Pyrite and Amethyst together?"
-                  className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white font-sans-ui outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-sans outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-amber-300 uppercase tracking-wider block font-bold">
+                <label className="text-xs font-mono text-slate-700 uppercase tracking-wider block font-bold">
                   Official Answer (What the AI will reply)
                 </label>
                 <textarea
@@ -729,17 +728,17 @@ export default function AdminChatbotManager() {
                   value={formAnswer}
                   onChange={(e) => setFormAnswer(e.target.value)}
                   placeholder="Explain clearly and concisely. Include water safety and disclaimers if applicable..."
-                  className="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white font-sans-ui outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-sans outline-none"
                 />
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-white/10">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-neutral-300">
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-slate-700">
                   <input
                     type="checkbox"
                     checked={formIsActive}
                     onChange={(e) => setFormIsActive(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-400 cursor-pointer"
+                    className="w-4 h-4 rounded accent-amber-600 cursor-pointer"
                   />
                   <span>Active in live AI Assistant</span>
                 </label>
@@ -748,13 +747,13 @@ export default function AdminChatbotManager() {
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-neutral-300 font-mono transition"
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs text-slate-700 font-mono transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl btn-pill-primary text-xs font-mono font-bold shadow-lg"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white text-xs font-mono font-bold shadow-md shadow-amber-500/20 hover:brightness-105 cursor-pointer"
                   >
                     {editingFaq ? 'Update FAQ' : 'Save FAQ'}
                   </button>

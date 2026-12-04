@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { supabase, saveOrderToSupabase } from '../../../../lib/supabase';
-import { generateNextOrderNumber } from '../../../../lib/orderNumber';
 import {
   sendOrderConfirmationEmail,
   sendLuxuryEmail,
@@ -117,10 +116,7 @@ export async function POST(request) {
 
     // 4. Mark payment as processed to lock against replay
     processedPayments.add(razorpay_payment_id);
-    let confirmedOrderId = orderId;
-    if (!confirmedOrderId || !confirmedOrderId.startsWith('SC5-')) {
-      confirmedOrderId = await generateNextOrderNumber(supabase);
-    }
+    const confirmedOrderId = orderId || `ORD-${Date.now()}`;
 
     const orderRecord = {
       orderId: confirmedOrderId,

@@ -56,7 +56,7 @@ function renderTemplate(templateName, variables = {}) {
  */
 async function sendWelcomeEmail({ to, customerName, storefrontUrl }) {
   const html = renderTemplate('welcome.html', {
-    customer_name: customerName || 'Valued Patron',
+    customer_name: customerName || 'Valued Customer',
     customer_email: to,
     storefront_url: storefrontUrl || process.env.FRONTEND_URL || 'https://sumukcrystalz.vercel.app',
   });

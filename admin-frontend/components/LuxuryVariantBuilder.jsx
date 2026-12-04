@@ -272,7 +272,7 @@ export default function LuxuryVariantBuilder({
                           value={variant.name}
                           onChange={(e) => handleVariantFieldChange(index, 'name', e.target.value)}
                           placeholder="e.g. 8mm Regular Bead Size"
-                          className="w-full bg-stone-950/80 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-200 focus:outline-none focus:border-[#D4AF37] font-medium"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-stone-200 focus:outline-none focus:border-[#D4AF37] font-medium"
                         />
                       </td>
 
@@ -283,7 +283,7 @@ export default function LuxuryVariantBuilder({
                           value={variant.sizeOrWeight || ''}
                           onChange={(e) => handleVariantFieldChange(index, 'sizeOrWeight', e.target.value)}
                           placeholder="8mm / 100g"
-                          className="w-full bg-stone-950/80 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-300 focus:outline-none focus:border-[#D4AF37]"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-stone-300 focus:outline-none focus:border-[#D4AF37]"
                         />
                       </td>
 
@@ -296,7 +296,7 @@ export default function LuxuryVariantBuilder({
                             min="0"
                             value={variant.price}
                             onChange={(e) => handleVariantFieldChange(index, 'price', e.target.value)}
-                            className="w-full bg-stone-950/80 border border-stone-800 rounded-lg pl-6 pr-2 py-1.5 text-[#D4AF37] font-semibold focus:outline-none focus:border-[#D4AF37]"
+                            className="w-full bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-[#D4AF37] font-semibold focus:outline-none focus:border-[#D4AF37]"
                           />
                         </div>
                       </td>
@@ -310,7 +310,7 @@ export default function LuxuryVariantBuilder({
                             min="0"
                             value={variant.originalPrice}
                             onChange={(e) => handleVariantFieldChange(index, 'originalPrice', e.target.value)}
-                            className="w-full bg-stone-950/80 border border-stone-800 rounded-lg pl-6 pr-2 py-1.5 text-stone-400 focus:outline-none focus:border-[#D4AF37]"
+                            className="w-full bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-stone-400 focus:outline-none focus:border-[#D4AF37]"
                           />
                           {discountPercent > 0 && (
                             <span className="absolute -top-2 right-1 px-1.5 py-0.2 bg-emerald-500/20 text-emerald-400 text-[9px] font-bold rounded">
@@ -344,7 +344,7 @@ export default function LuxuryVariantBuilder({
                           value={variant.sku || ''}
                           onChange={(e) => handleVariantFieldChange(index, 'sku', e.target.value)}
                           placeholder="SKU-8MM"
-                          className="w-full bg-stone-950/80 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-400 font-mono text-[11px] focus:outline-none focus:border-[#D4AF37]"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-stone-400 font-mono text-[11px] focus:outline-none focus:border-[#D4AF37]"
                         />
                       </td>
 

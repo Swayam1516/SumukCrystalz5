@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useCartStore } from '../store/useCart';
 import { useAuthStore } from '../store/useAuth';
 import AuthModal from './AuthModal';
@@ -16,46 +14,76 @@ import {
   LogOut,
   Sparkles,
   ChevronDown,
-  Package,
-  Truck,
-  Heart,
+  Layers,
+  Zap,
+  Tag,
+  ArrowRight,
 } from 'lucide-react';
 import { TOP_NAV_SHOP_MENU } from '../lib/discoveryTaxonomy';
-import ShopMegaMenu from './ShopMegaMenu';
 
-function FacetedCrystalLogo({ className = 'w-7 h-7 sm:w-8 sm:h-8' }) {
+function GoldenCrystalLogo() {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-    >
-      <defs>
-        <linearGradient id="headerGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#DEC69B" />
-          <stop offset="50%" stopColor="#C8A65E" />
-          <stop offset="100%" stopColor="#947434" />
-        </linearGradient>
-      </defs>
-      {/* Top crystal pyramid */}
-      <polygon points="16,2 6,9 16,13 26,9" stroke="url(#headerGoldGrad)" strokeWidth="1.5" strokeLinejoin="round" />
-      {/* Middle vertical edges */}
-      <line x1="6" y1="9" x2="6" y2="23" stroke="url(#headerGoldGrad)" strokeWidth="1.5" />
-      <line x1="16" y1="13" x2="16" y2="29" stroke="url(#headerGoldGrad)" strokeWidth="1.5" />
-      <line x1="26" y1="9" x2="26" y2="23" stroke="url(#headerGoldGrad)" strokeWidth="1.5" />
-      {/* Bottom pyramid */}
-      <polyline points="6,23 16,29 26,23" stroke="url(#headerGoldGrad)" strokeWidth="1.5" strokeLinejoin="round" />
-      {/* Internal facet diagonals */}
-      <line x1="6" y1="9" x2="16" y2="2" stroke="url(#headerGoldGrad)" strokeWidth="1.5" />
-      <line x1="26" y1="9" x2="16" y2="2" stroke="url(#headerGoldGrad)" strokeWidth="1.5" />
-      <polyline points="6,23 16,13 26,23" stroke="url(#headerGoldGrad)" strokeWidth="1.5" strokeLinejoin="round" />
+    <div className="relative flex items-center justify-center">
+      <svg
+        viewBox="0 0 40 40"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="w-8 h-8 sm:w-9 sm:h-9 filter drop-shadow-[0_2px_10px_rgba(212,175,55,0.45)] select-none"
+      >
+        <defs>
+          <linearGradient id="goldGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fff3b8" />
+            <stop offset="45%" stopColor="#dfaf37" />
+            <stop offset="100%" stopColor="#875e11" />
+          </linearGradient>
+          <linearGradient id="goldGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#fde892" />
+            <stop offset="55%" stopColor="#c5992a" />
+            <stop offset="100%" stopColor="#5e410b" />
+          </linearGradient>
+          <linearGradient id="goldGrad3" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#fffdf0" />
+            <stop offset="100%" stopColor="#d4af37" />
+          </linearGradient>
+        </defs>
+
+        {/* Left crystal point */}
+        <polygon points="12,17 6,24 9,35 15,35 15,22" fill="url(#goldGrad2)" opacity="0.9" />
+        <polygon points="12,17 15,22 15,35 12,35" fill="url(#goldGrad1)" opacity="0.8" />
+
+        {/* Right crystal point */}
+        <polygon points="28,17 34,24 31,35 25,35 25,22" fill="url(#goldGrad2)" opacity="0.9" />
+        <polygon points="28,17 25,22 25,35 28,35" fill="url(#goldGrad1)" opacity="0.8" />
+
+        {/* Center main crystal tower */}
+        <polygon points="20,3 13,12 14,36 26,36 27,12" fill="url(#goldGrad1)" />
+        <polygon points="20,3 20,36 26,36 27,12" fill="url(#goldGrad3)" opacity="0.55" />
+        <polygon points="20,3 13,12 20,15" fill="#fff9e0" opacity="0.85" />
+        <polygon points="20,3 27,12 20,15" fill="url(#goldGrad2)" opacity="0.9" />
+        <polygon points="20,15 13,12 14,36 20,36" fill="url(#goldGrad2)" opacity="0.95" />
+
+        {/* Small base crystal accents */}
+        <polygon points="8,27 4,34 10,35" fill="url(#goldGrad1)" opacity="0.75" />
+        <polygon points="32,27 36,34 30,35" fill="url(#goldGrad1)" opacity="0.75" />
+
+        {/* Facet Edge Highlights */}
+        <line x1="20" y1="3" x2="20" y2="36" stroke="#fff9e0" strokeWidth="0.75" opacity="0.7" />
+        <line x1="20" y1="3" x2="13" y2="12" stroke="#fff9e0" strokeWidth="0.75" opacity="0.75" />
+        <line x1="20" y1="3" x2="27" y2="12" stroke="#fff9e0" strokeWidth="0.75" opacity="0.75" />
+      </svg>
+    </div>
+  );
+}
+
+function SparkleStar({ className = 'w-4 h-4 text-amber-300' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M12 0C12 6.627 6.627 12 0 12C6.627 12 12 17.373 12 24C12 17.373 17.373 12 24 12C17.373 12 12 6.627 12 0Z" />
     </svg>
   );
 }
 
 export default function Header() {
-  const pathname = usePathname();
   const { openDrawer, getTotalCount } = useCartStore();
   const { user, isAdmin, openAuthModal, logout, initAuth } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -65,7 +93,6 @@ export default function Header() {
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef(null);
   const shopDropdownRef = useRef(null);
-  const megaMenuRef = useRef(null);
 
   useEffect(() => {
     setMounted(true);
@@ -78,43 +105,13 @@ export default function Header() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setUserDropdownOpen(false);
       }
-      if (
-        shopDropdownOpen &&
-        shopDropdownRef.current &&
-        !shopDropdownRef.current.contains(event.target) &&
-        megaMenuRef.current &&
-        !megaMenuRef.current.contains(event.target)
-      ) {
+      if (shopDropdownRef.current && !shopDropdownRef.current.contains(event.target)) {
         setShopDropdownOpen(false);
       }
     }
-
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        setShopDropdownOpen(false);
-        setUserDropdownOpen(false);
-        setMobileMenuOpen(false);
-      }
-    }
-
     document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [shopDropdownOpen]);
-
-  // Lock body scroll when shop mega menu is open
-  useEffect(() => {
-    if (shopDropdownOpen) {
-      const originalStyle = window.getComputedStyle(document.body).overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalStyle;
-      };
-    }
-  }, [shopDropdownOpen]);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const cartCount = mounted ? getTotalCount() : 0;
   const currentUser = mounted ? user : null;
@@ -126,285 +123,301 @@ export default function Header() {
     logout();
   };
 
-  // On /shop, yield to the dedicated storefront header matching the mobile/app layout
-  if (pathname === '/shop') {
-    return null;
-  }
-
-  const isHomepage = pathname === '/';
-
   return (
     <>
-      <header
-        className={`sticky top-0 z-50 w-full backdrop-blur-md transition-all ${
-          isHomepage
-            ? 'bg-black/95 border-b border-white/10 text-white shadow-xl'
-            : 'bg-[#F8F6F2]/90 border-b border-[#EAE2F2] text-[#29242D] shadow-[0_2px_12px_rgba(41,36,45,0.03)]'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between relative">
-          {/* LEFT: Faceted Gold Wireframe Crystal Logo + Brand Name */}
+      <header className="sticky top-0 z-50 w-full transition-all duration-300 px-3 sm:px-6 pt-3 pb-2">
+        {/* Subtle Ambient Twinkling Stars in Background */}
+        <div className="absolute top-2 left-1/4 pointer-events-none opacity-40 animate-pulse">
+          <SparkleStar className="w-3 h-3 text-amber-300" />
+        </div>
+        <div className="absolute top-8 right-1/4 pointer-events-none opacity-40 animate-pulse delay-500">
+          <SparkleStar className="w-2.5 h-2.5 text-amber-200" />
+        </div>
+
+        {/* Translucent Floating Glass Header Bar */}
+        <div className="max-w-7xl mx-auto rounded-2xl bg-[#090812]/80 backdrop-blur-xl border border-amber-500/25 shadow-[0_8px_32px_rgba(0,0,0,0.6)] px-4 sm:px-7 h-16 sm:h-20 flex items-center justify-between relative">
+          {/* Subtle Golden Glow Line at top/bottom border */}
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent pointer-events-none rounded-t-2xl" />
+          <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-amber-500/20 to-transparent pointer-events-none rounded-b-2xl" />
+
+          {/* LEFT: Crystal Logo + Brand Name + Sparkle Divider */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
-            <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group flex-shrink-0 whitespace-nowrap">
-              <FacetedCrystalLogo className="w-7 h-7 sm:w-8 sm:h-8" />
-              <span
-                className={`font-serif text-sm sm:text-base md:text-lg font-bold tracking-[0.16em] uppercase whitespace-nowrap transition-colors ${
-                  isHomepage
-                    ? 'text-white group-hover:text-[#D4AF37]'
-                    : 'text-[#29242D] group-hover:text-[#79539B]'
-                }`}
-              >
+            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0 whitespace-nowrap">
+              <GoldenCrystalLogo />
+              <span className="font-serif text-xs sm:text-sm md:text-base font-semibold tracking-[0.16em] sm:tracking-[0.2em] text-[#e8c97c] group-hover:text-white transition-colors uppercase whitespace-nowrap">
                 SUMUK CRYSTALZ 5
               </span>
             </Link>
+            <SparkleStar className="w-3.5 h-3.5 text-amber-300/80 hidden sm:block ml-0.5 flex-shrink-0" />
           </div>
 
           {/* CENTER / NAVIGATION LINKS */}
-          <nav className="hidden md:flex items-center gap-6 lg:gap-8 xl:gap-10 text-xs lg:text-[13px] font-sans font-medium uppercase tracking-[0.14em]">
+          <nav className="hidden md:flex items-center gap-3.5 lg:gap-5 xl:gap-6 text-[11px] lg:text-xs font-mono uppercase tracking-[0.14em]">
             {/* SHOP / STORE MEGAMENU DROPDOWN */}
             <div
               className="relative flex items-center"
               ref={shopDropdownRef}
+              onMouseEnter={() => setShopDropdownOpen(true)}
+              onMouseLeave={() => setShopDropdownOpen(false)}
             >
+              <Link
+                href="/shop"
+                onClick={() => setShopDropdownOpen(false)}
+                className="text-[#e8c97c] font-bold hover:text-white transition-all duration-200 py-2.5 px-2 flex items-center gap-1.5 cursor-pointer rounded-lg hover:bg-white/[0.04]"
+              >
+                <span>SHOP</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => setShopDropdownOpen(!shopDropdownOpen)}
-                className={`text-xs lg:text-[13px] font-sans font-semibold uppercase tracking-[0.14em] py-2.5 px-2 flex items-center gap-1.5 transition-all duration-200 cursor-pointer ${
-                  shopDropdownOpen
-                    ? 'text-[#D4AF37]'
-                    : isHomepage
-                    ? 'text-white hover:text-[#D4AF37]'
-                    : 'text-[#29242D]/80 hover:text-[#79539B]'
-                }`}
-                aria-expanded={shopDropdownOpen}
-                aria-label="Toggle Shop Category Mega Menu"
+                className="p-1.5 text-amber-400/80 hover:text-amber-300 cursor-pointer outline-none rounded-md hover:bg-white/[0.04]"
+                aria-label="Toggle Shop Category Menu"
               >
-                <span>SHOP</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${shopDropdownOpen ? 'rotate-180 text-[#D4AF37]' : ''}`} />
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${shopDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
+
+              {shopDropdownOpen && (
+                <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 w-[520px] max-w-[92vw] z-50 animate-fade-in text-left pointer-events-auto">
+                  <div className="p-4 bg-[#0c0915] border border-amber-500/35 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+                    {/* Top Bar with All Store Link */}
+                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-amber-400" />
+                        <span className="font-serif text-xs font-bold text-amber-200 tracking-wider uppercase">
+                          6-Pillar Discovery Vault
+                        </span>
+                      </div>
+                      <Link
+                        href="/shop"
+                        onClick={() => setShopDropdownOpen(false)}
+                        className="text-[11px] text-amber-400 hover:text-white font-mono flex items-center gap-1 transition"
+                      >
+                        <span>Explore All Products</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+
+                    {/* 2-Column Discovery Taxonomy Grid */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {TOP_NAV_SHOP_MENU.map((item) => (
+                        <Link
+                          key={item.label}
+                          href={item.href}
+                          onClick={() => setShopDropdownOpen(false)}
+                          className="p-2.5 rounded-xl hover:bg-white/[0.06] border border-transparent hover:border-amber-500/25 transition group block"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-neutral-200 group-hover:text-amber-300 transition">
+                              {item.label}
+                            </span>
+                            <span className="text-[10px] text-amber-500/60 group-hover:text-amber-400">&rarr;</span>
+                          </div>
+                          <p className="text-[10px] text-neutral-400 group-hover:text-neutral-300 truncate mt-0.5">
+                            {item.description}
+                          </p>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <Link
               href="/services"
-              className={`font-medium transition-all duration-200 ${
-                isHomepage ? 'text-white hover:text-[#D4AF37]' : 'text-[#29242D]/80 hover:text-[#79539B]'
-              }`}
+              className="text-white/85 hover:text-[#e8c97c] transition-all duration-200"
             >
               SERVICES
             </Link>
 
             <Link
               href="/about"
-              className={`font-medium transition-all duration-200 ${
-                isHomepage ? 'text-white hover:text-[#D4AF37]' : 'text-[#29242D]/80 hover:text-[#79539B]'
-              }`}
+              className="text-white/85 hover:text-[#e8c97c] transition-all duration-200"
             >
               FOUNDER STORY
-            </Link>
-
-            <Link
-              href="/account"
-              className={`font-medium transition-all duration-200 ${
-                isHomepage ? 'text-white hover:text-[#D4AF37]' : 'text-[#29242D]/80 hover:text-[#79539B]'
-              }`}
-            >
-              MY ACCOUNT &amp; ORDERS
             </Link>
 
             {/* Auth / Account Profile or Sign In */}
             {currentUser ? (
               <div className="relative flex items-center" ref={dropdownRef}>
+                {/* User Profile Dropdown Button */}
                 <button
                   type="button"
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className={`px-4 py-1.5 rounded-full border transition-all flex items-center gap-2 font-semibold shadow-xs cursor-pointer ${
-                    isHomepage
-                      ? 'bg-black/60 border-white/20 text-white hover:border-[#D4AF37]'
-                      : 'bg-white border-[#EAE2F2] hover:border-[#D8CBE4] text-[#29242D]'
-                  }`}
+                  className="px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-amber-500/35 text-white hover:text-[#e8c97c] transition-all flex items-center gap-2 font-bold shadow-sm cursor-pointer"
                   aria-expanded={userDropdownOpen}
-                  title="Patron Profile & Orders"
+                  title="Customer Profile & Orders"
                 >
                   {isCurrentAdmin ? (
-                    <Crown className="w-3.5 h-3.5 text-[#C8A65E]" />
+                    <Crown className="w-3.5 h-3.5 text-amber-400" />
                   ) : (
-                    <User className={`w-3.5 h-3.5 ${isHomepage ? 'text-[#D4AF37]' : 'text-[#79539B]'}`} />
+                    <User className="w-3.5 h-3.5 text-[#e8c97c]" />
                   )}
-                  <span className="max-w-[110px] truncate">{currentUser.name?.split(' ')[0] || 'Patron'}</span>
-                  <ChevronDown className={`w-3 h-3 text-stone-400 transition-transform duration-200 ${userDropdownOpen ? 'rotate-180' : ''}`} />
+                  <span className="max-w-[110px] truncate">{currentUser.name?.split(' ')[0] || 'Customer'}</span>
+                  <ChevronDown className={`w-3 h-3 text-amber-400 transition-transform duration-200 ${userDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-3 w-64 py-2 bg-white/95 border border-[#EAE2F2] rounded-2xl shadow-xl z-50 text-xs font-sans space-y-1 backdrop-blur-xl animate-fade-in text-[#29242D]">
-                    <div className="px-4 py-2.5 border-b border-[#EAE2F2]">
-                      <p className="font-bold text-[#29242D] truncate">{currentUser.name || 'Sacred Patron'}</p>
-                      <p className="text-[10px] text-stone-500 truncate">{currentUser.email}</p>
+                  <div className="absolute right-0 top-full mt-3 w-64 py-2 bg-[#0d0a17] border border-amber-500/30 rounded-2xl shadow-2xl z-50 text-xs font-mono space-y-1 backdrop-blur-2xl animate-fade-in">
+                    <div className="px-4 py-2.5 border-b border-white/10">
+                      <p className="font-bold text-white truncate">{currentUser.name || 'Sacred Customer'}</p>
+                      <p className="text-[10px] text-neutral-400 truncate">{currentUser.email}</p>
+                      <span className={`inline-block mt-1 text-[9px] px-2 py-0.5 rounded font-bold ${
+                        isCurrentAdmin
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                          : 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+                      }`}>
+                        {isCurrentAdmin ? '👑 Founder Admin' : '✨ Crystal Customer'}
+                      </span>
                     </div>
 
                     <Link
                       href="/account"
                       onClick={() => setUserDropdownOpen(false)}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F8F6F2] flex items-center gap-2.5 text-[#29242D] transition font-medium"
+                      className="w-full text-left px-4 py-2.5 hover:bg-white/5 flex items-center gap-2.5 text-white transition"
                     >
-                      <User className="w-3.5 h-3.5 text-[#79539B]" />
-                      <span>Customer Dashboard</span>
+                      <User className="w-3.5 h-3.5 text-amber-300" />
+                      <span>My Account &amp; Orders</span>
                     </Link>
 
                     <Link
-                      href="/account?tab=orders"
+                      href="/admin"
                       onClick={() => setUserDropdownOpen(false)}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F8F6F2] flex items-center gap-2.5 text-[#29242D] transition font-medium"
+                      className="w-full text-left px-4 py-2.5 hover:bg-white/5 flex items-center gap-2.5 text-[#e8c97c] font-bold transition"
                     >
-                      <Package className="w-3.5 h-3.5 text-[#79539B]" />
-                      <span>My Orders</span>
+                      <Crown className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Admin Control Center</span>
                     </Link>
-
-                    <Link
-                      href="/account?tab=tracking"
-                      onClick={() => setUserDropdownOpen(false)}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F8F6F2] flex items-center gap-2.5 text-[#29242D] transition font-medium"
-                    >
-                      <Truck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Order Tracking</span>
-                    </Link>
-
-                    <Link
-                      href="/account?tab=wishlist"
-                      onClick={() => setUserDropdownOpen(false)}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F8F6F2] flex items-center gap-2.5 text-[#29242D] transition font-medium"
-                    >
-                      <Heart className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Saved Wishlist</span>
-                    </Link>
-
-                    {isCurrentAdmin && (
-                      <Link
-                        href="http://localhost:3001"
-                        target="_blank"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="w-full text-left px-4 py-2.5 hover:bg-[#F8F6F2] flex items-center gap-2.5 text-[#79539B] font-semibold transition"
-                      >
-                        <Crown className="w-3.5 h-3.5 text-[#C8A65E]" />
-                        <span>Founder Admin Sanctum</span>
-                      </Link>
-                    )}
 
                     <button
                       type="button"
-                      onClick={handleSignOut}
-                      className="w-full text-left px-4 py-2.5 hover:bg-rose-50 flex items-center gap-2.5 text-rose-700 font-semibold transition"
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        openAuthModal('register');
+                      }}
+                      className="w-full text-left px-4 py-2.5 hover:bg-white/5 flex items-center gap-2.5 text-amber-300 transition"
                     >
-                      <LogOut className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Sign Out</span>
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Create New Account</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        openAuthModal('login');
+                      }}
+                      className="w-full text-left px-4 py-2.5 hover:bg-white/5 flex items-center gap-2.5 text-neutral-300 transition"
+                    >
+                      <User className="w-3.5 h-3.5 text-neutral-400" />
+                      <span>Switch Account</span>
+                    </button>
+
+                    <div className="border-t border-white/10 my-1.5" />
+
+                    {/* Prominent Sign Out Button */}
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="w-full text-left px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 flex items-center gap-2.5 text-red-300 font-bold transition rounded-lg mx-auto"
+                    >
+                      <LogOut className="w-4 h-4 text-red-400" />
+                      <span>Sign Out (Disconnect Vault)</span>
                     </button>
                   </div>
                 )}
               </div>
-            ) : null}
-          </nav>
-
-          {/* RIGHT: Sign In + Sign Up + Cart + Mobile Menu Toggle */}
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            {!currentUser && (
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                {/* Sign In Outline Pill */}
+            ) : (
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => openAuthModal('login')}
-                  className={`px-3.5 sm:px-4 py-1.5 rounded-full border text-xs font-sans font-medium flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
-                    isHomepage
-                      ? 'border-white/20 bg-white/10 hover:bg-white/20 text-white'
-                      : 'border-[#EAE2F2] bg-white hover:bg-[#F8F6F2] text-[#29242D]'
-                  }`}
+                  className="text-white/80 hover:text-[#e8c97c] transition-all duration-200 text-xs font-mono tracking-wider uppercase"
                 >
-                  <User className={`w-3.5 h-3.5 ${isHomepage ? 'text-white' : 'text-[#79539B]'}`} />
-                  <span>Sign In</span>
+                  SIGN IN
                 </button>
 
-                {/* Sign Up Pill Button */}
                 <button
                   type="button"
                   onClick={() => openAuthModal('register')}
-                  className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-sans font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer ${
-                    isHomepage
-                      ? 'bg-white hover:bg-stone-100 text-stone-950 font-bold'
-                      : 'bg-[#79539B] hover:bg-[#684587] text-white'
-                  }`}
+                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-bold text-[11px] tracking-wider uppercase shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-1.5"
                 >
-                  <Sparkles className={`w-3.5 h-3.5 ${isHomepage ? 'text-[#C8A65E]' : 'text-[#C8A65E]'}`} />
-                  <span>Sign Up</span>
+                  <Sparkles className="w-3 h-3 text-black" />
+                  <span>SIGN UP</span>
                 </button>
               </div>
             )}
 
-            {/* Cart Button with Counter */}
+            {isCurrentAdmin && (
+              <Link
+                href="/admin"
+                className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-[#e8c97c] hover:text-white font-bold transition-all text-[10px] flex items-center gap-1 shadow-[0_0_10px_rgba(212,175,55,0.2)]"
+              >
+                <Crown className="w-3 h-3 text-amber-400" />
+                <span>ADMIN</span>
+              </Link>
+            )}
+          </nav>
+
+          {/* RIGHT: Golden Shopping Cart + Twinkles + Mobile Menu Toggle */}
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={openDrawer}
-              className={`relative p-2 transition cursor-pointer ${
-                isHomepage ? 'text-white hover:text-[#D4AF37]' : 'text-[#29242D] hover:text-[#79539B]'
-              }`}
+              className="relative p-2 text-[#e8c97c] hover:text-white transition-all group flex items-center justify-center"
               aria-label="View Shopping Cart"
             >
-              <ShoppingCart className="w-5 h-5 stroke-[1.8]" />
-              <span
-                className={`absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full text-[10px] font-sans font-bold flex items-center justify-center shadow-xs ${
-                  isHomepage
-                    ? 'bg-white text-stone-950 border border-white'
-                    : 'bg-[#EAE2F2] border border-[#D8CBE4] text-[#79539B]'
-                }`}
-              >
+              <ShoppingCart className="w-6 h-6 stroke-[1.9] group-hover:scale-105 transition-transform" />
+              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#d4af37] text-black font-extrabold text-[9px] flex items-center justify-center shadow-md">
                 {cartCount}
               </span>
             </button>
 
-            {/* Vertical Divider */}
-            <div className={`h-6 w-px mx-1 hidden sm:block ${isHomepage ? 'bg-white/20' : 'bg-[#EAE2F2]'}`} />
+            {/* Subtle Right Sparkle */}
+            <div className="hidden sm:block pointer-events-none opacity-60">
+              <SparkleStar className="w-3 h-3 text-amber-300" />
+            </div>
 
-            {/* Menu toggle */}
+            {/* Mobile menu toggle */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`p-1.5 sm:p-2 transition-colors cursor-pointer flex items-center justify-center ${
-                isHomepage ? 'text-white hover:text-[#D4AF37]' : 'text-[#29242D] hover:text-[#79539B]'
-              }`}
-              aria-label="Toggle Menu"
+              className="md:hidden p-2 rounded-xl bg-white/5 border border-amber-500/30 text-[#e8c97c] hover:text-white"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 stroke-[1.8]" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Navigation Slide Drawer */}
+        {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
-          <div className="mt-2 max-w-7xl mx-auto rounded-2xl px-6 pt-5 pb-6 bg-white/95 backdrop-blur-2xl border border-[#EAE2F2] space-y-3 animate-fade-in shadow-xl text-[#29242D]">
+          <div className="md:hidden mt-2 max-w-7xl mx-auto rounded-2xl px-6 pt-4 pb-6 bg-[#090812]/95 backdrop-blur-2xl border border-amber-500/30 space-y-3 animate-fade-in shadow-2xl">
             {isCurrentAdmin && (
               <Link
-                href="http://localhost:3001"
-                target="_blank"
+                href="/admin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-2 text-xs font-sans uppercase tracking-wider text-[#79539B] font-bold flex items-center gap-2 bg-[#EAE2F2]/60 px-3 rounded-xl border border-[#D8CBE4]"
+                className="block py-2 text-xs font-mono uppercase tracking-wider text-amber-300 font-bold flex items-center gap-2 bg-amber-500/20 px-3 rounded-lg border border-amber-500/30"
               >
-                <Crown className="w-4 h-4 text-[#C8A65E]" />
+                <Crown className="w-4 h-4 text-amber-400" />
                 <span>Founder Admin Dashboard</span>
               </Link>
             )}
 
             {/* Mobile SHOP Discovery Section */}
-            <div className="rounded-xl bg-[#F8F6F2] border border-[#EAE2F2] overflow-hidden">
+            <div className="rounded-xl bg-white/[0.04] border border-amber-500/25 overflow-hidden">
               <div className="flex items-center justify-between py-1 px-3">
                 <Link
                   href="/shop"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 py-2 text-xs font-sans uppercase tracking-wider text-[#79539B] font-bold flex-1"
+                  className="flex items-center gap-2 py-2 text-xs font-mono uppercase tracking-wider text-[#e8c97c] font-bold flex-1"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#C8A65E]" />
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                   <span>SHOP ALL CRYSTALS</span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => setMobileShopOpen(!mobileShopOpen)}
-                  className="p-2 text-[#79539B]"
+                  className="p-2 text-amber-400"
                   aria-label="Toggle Category Submenu"
                 >
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mobileShopOpen ? 'rotate-180' : ''}`} />
@@ -412,11 +425,11 @@ export default function Header() {
               </div>
 
               {mobileShopOpen && (
-                <div className="p-2 pt-0 grid grid-cols-2 gap-1.5 border-t border-[#EAE2F2]">
+                <div className="p-2 pt-0 grid grid-cols-2 gap-1.5 border-t border-white/5">
                   <Link
                     href="/shop"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="col-span-2 p-2 rounded-lg bg-[#EAE2F2] text-[#79539B] text-xs font-bold font-sans text-center block"
+                    className="col-span-2 p-2 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs font-bold font-mono text-center block"
                   >
                     View All Consecrated Crystals
                   </Link>
@@ -425,7 +438,7 @@ export default function Header() {
                       key={item.label}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="p-2 rounded-lg hover:bg-white text-[11px] font-sans text-[#5C5562] hover:text-[#79539B] block truncate"
+                      className="p-2 rounded-lg hover:bg-white/10 text-[11px] font-mono text-neutral-300 hover:text-[#e8c97c] block truncate"
                     >
                       &bull; {item.label}
                     </Link>
@@ -437,7 +450,7 @@ export default function Header() {
             <Link
               href="/services"
               onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-xs font-sans uppercase tracking-wider text-[#29242D] hover:text-[#79539B]"
+              className="block py-2 text-xs font-mono uppercase tracking-wider text-white/90 hover:text-[#e8c97c]"
             >
               SERVICES BY SUMUK CRYSTALZ 5
             </Link>
@@ -445,7 +458,7 @@ export default function Header() {
             <Link
               href="/about"
               onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-xs font-sans uppercase tracking-wider text-[#29242D] hover:text-[#79539B]"
+              className="block py-2 text-xs font-mono uppercase tracking-wider text-white/90 hover:text-[#e8c97c]"
             >
               FOUNDER STORY
             </Link>
@@ -453,36 +466,62 @@ export default function Header() {
             <Link
               href="/account"
               onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-xs font-sans uppercase tracking-wider text-[#79539B] font-bold flex items-center gap-2"
+              className="block py-2 text-xs font-mono uppercase tracking-wider text-amber-300 font-bold flex items-center gap-2"
             >
-              <User className="w-3.5 h-3.5 text-[#79539B]" />
+              <User className="w-3.5 h-3.5 text-amber-400" />
               <span>MY ACCOUNT &amp; ORDERS</span>
             </Link>
 
-            <div className="pt-3 border-t border-[#EAE2F2] space-y-3">
+            <div className="pt-3 border-t border-white/10 space-y-3">
               {currentUser ? (
                 <div className="space-y-3">
-                  <div className="p-3 rounded-xl bg-[#F8F6F2] border border-[#EAE2F2] flex items-center justify-between">
+                  <div className="p-3 rounded-xl bg-white/[0.04] border border-amber-500/20 flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-sans text-[#29242D] font-bold flex items-center gap-1.5">
-                        {isCurrentAdmin ? <Crown className="w-3.5 h-3.5 text-[#C8A65E]" /> : <User className="w-3.5 h-3.5 text-[#79539B]" />}
-                        {currentUser.name || 'Patron'}
+                      <span className="text-xs font-mono text-amber-300 font-bold flex items-center gap-1.5">
+                        {isCurrentAdmin ? <Crown className="w-3.5 h-3.5 text-amber-400" /> : <User className="w-3.5 h-3.5 text-[#e8c97c]" />}
+                        {currentUser.name || 'Customer'}
                       </span>
-                      <p className="text-[10px] text-[#5C5562] font-sans">{currentUser.email}</p>
+                      <p className="text-[10px] text-neutral-400 font-mono">{currentUser.email}</p>
                     </div>
-                    <span className="text-[9px] px-2 py-0.5 rounded font-bold font-sans bg-[#EAE2F2] text-[#79539B]">
-                      {isCurrentAdmin ? 'Admin' : 'Patron'}
+                    <span className="text-[9px] px-2 py-0.5 rounded font-bold font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      {isCurrentAdmin ? 'Admin' : 'Customer'}
                     </span>
                   </div>
 
+                  {/* Prominent Full-Width Mobile Sign Out Button */}
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs tracking-wider uppercase font-sans flex items-center justify-center gap-2 transition shadow-xs"
+                    className="w-full py-2.5 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-300 font-bold text-xs tracking-wider uppercase font-mono flex items-center justify-center gap-2 transition shadow-sm"
                   >
-                    <LogOut className="w-4 h-4 text-rose-600" />
+                    <LogOut className="w-4 h-4 text-red-400" />
                     <span>Sign Out of Sanctuary</span>
                   </button>
+
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        openAuthModal('register');
+                      }}
+                      className="w-full py-2 px-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold text-[11px] tracking-wider uppercase font-mono text-center flex items-center justify-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3 text-amber-400" />
+                      <span>+ Sign Up</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        openAuthModal('login');
+                      }}
+                      className="w-full py-2 px-2 rounded-xl bg-white/10 border border-white/20 text-white font-medium text-[11px] tracking-wider uppercase font-mono text-center"
+                    >
+                      Switch User
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
@@ -492,7 +531,7 @@ export default function Header() {
                       setMobileMenuOpen(false);
                       openAuthModal('login');
                     }}
-                    className="w-1/2 py-2.5 rounded-xl bg-white border border-[#EAE2F2] text-[#29242D] font-bold text-xs tracking-wider uppercase font-sans shadow-xs"
+                    className="w-1/2 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white font-bold text-xs tracking-wider uppercase font-mono"
                   >
                     SIGN IN
                   </button>
@@ -502,9 +541,9 @@ export default function Header() {
                       setMobileMenuOpen(false);
                       openAuthModal('register');
                     }}
-                    className="w-1/2 py-2.5 rounded-xl bg-[#79539B] hover:bg-[#684587] text-white font-bold text-xs tracking-wider uppercase font-sans shadow-xs flex items-center justify-center gap-1"
+                    className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-black font-bold text-xs tracking-wider uppercase font-mono shadow-lg flex items-center justify-center gap-1"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#C8A65E]" />
+                    <Sparkles className="w-3.5 h-3.5 text-black" />
                     <span>SIGN UP</span>
                   </button>
                 </div>
@@ -513,24 +552,6 @@ export default function Header() {
           </div>
         )}
       </header>
-
-      {/* SHOP MEGA MENU FULL OVERLAY (PORTAL DIRECTLY TO BODY — NEVER CUT, CLIPPED OR HALF) */}
-      {shopDropdownOpen && mounted && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={megaMenuRef}
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md overflow-y-auto overscroll-contain animate-fade-in flex justify-center items-start pt-16 sm:pt-20 md:pt-24 pb-16 px-3 sm:px-6"
-          style={{ minHeight: '100vh', width: '100vw' }}
-        >
-          {/* Backdrop click to close */}
-          <div
-            className="fixed inset-0 -z-10 cursor-pointer"
-            onClick={() => setShopDropdownOpen(false)}
-            aria-hidden="true"
-          />
-          <ShopMegaMenu onClose={() => setShopDropdownOpen(false)} />
-        </div>,
-        document.body
-      )}
 
       {/* Global Auth Modal */}
       <AuthModal />

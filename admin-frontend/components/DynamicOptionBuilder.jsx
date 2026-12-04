@@ -15,7 +15,7 @@ import {
   AlertCircle, 
   HelpCircle,
   Eye,
-  Sliders
+  SlidersHorizontal as Sliders
 } from 'lucide-react';
 import { createProductWithOptions } from '../lib/dynamicProductsService';
 

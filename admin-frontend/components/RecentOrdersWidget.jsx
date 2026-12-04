@@ -1,7 +1,24 @@
 'use client';
 
 import React from 'react';
-import { ShoppingBag, ArrowRight, ExternalLink } from 'lucide-react';
+import { ShoppingBag, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+
+const ArrowRight = ({ className = "w-3.5 h-3.5", ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    {...props}
+  >
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </svg>
+);
 
 export default function RecentOrdersWidget({
   orders = [],
@@ -11,21 +28,19 @@ export default function RecentOrdersWidget({
   const recentList = orders.slice(0, 6);
 
   return (
-    <div className="p-6 rounded-2xl bg-white/95 border border-stone-200/80 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
-      <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+    <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-purple-50 text-purple-700">
-            <ShoppingBag className="w-4 h-4" />
-          </div>
-          <h3 className="text-xs font-serif font-bold text-stone-900 uppercase tracking-wider">
-            Recent Patron Orders
+          <ShoppingBag className="w-4 h-4 text-amber-700" />
+          <h3 className="text-xs font-serif font-bold text-slate-900 uppercase tracking-wider">
+            Recent Customer Orders
           </h3>
         </div>
 
         <button
           type="button"
           onClick={() => onNavigate('orders')}
-          className="text-xs font-sans font-medium text-purple-700 hover:text-purple-900 flex items-center gap-1 transition-colors"
+          className="text-xs font-semibold text-amber-700 hover:text-amber-800 flex items-center gap-1 transition-colors cursor-pointer"
         >
           <span>View All ({orders.length})</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -33,8 +48,8 @@ export default function RecentOrdersWidget({
       </div>
 
       {recentList.length === 0 ? (
-        <div className="py-8 text-center text-xs text-stone-400">
-          No patron orders recorded in database yet.
+        <div className="py-8 text-center text-xs text-slate-400">
+          No customer orders recorded in database yet.
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -46,32 +61,32 @@ export default function RecentOrdersWidget({
             return (
               <div
                 key={ord.id || ord.order_number || idx}
-                className="p-3 rounded-xl bg-stone-50/70 hover:bg-stone-50 border border-stone-100 hover:border-purple-200 transition-all flex flex-wrap items-center justify-between gap-3 text-xs"
+                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 hover:border-amber-200 hover:bg-amber-50/20 transition-colors flex flex-wrap items-center justify-between gap-3 text-xs"
               >
                 <div className="space-y-0.5">
-                  <div className="font-semibold text-stone-900 flex items-center gap-2">
+                  <div className="font-semibold text-slate-900 flex items-center gap-2">
                     <span>#{ord.order_number || ord.orderId || `ORD-${idx + 1}`}</span>
-                    <span className="text-[10px] font-sans text-stone-400">• {dateStr}</span>
+                    <span className="text-[10px] font-mono text-slate-400">• {dateStr}</span>
                   </div>
-                  <div className="text-[11px] text-stone-500">
-                    {ord.buyer_name || ord.buyerName || 'Valued Patron'} ({ord.buyer_email || ord.buyerEmail})
+                  <div className="text-[11px] text-slate-500">
+                    {ord.buyer_name || ord.buyerName || 'Valued Customer'} ({ord.buyer_email || ord.buyerEmail})
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <div className="font-serif font-bold text-stone-900">
+                    <div className="font-bold text-slate-900">
                       ₹{amount.toLocaleString('en-IN')}
                     </div>
                     <span
-                      className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-sans font-semibold uppercase tracking-wider ${
+                      className={`inline-block px-2 py-0.5 rounded-md text-[9px] font-mono font-bold uppercase tracking-wider ${
                         status === 'delivered'
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : ['processing', 'paid', 'confirmed', 'packed'].includes(status)
                           ? 'bg-purple-50 text-purple-700 border border-purple-200'
                           : ['cancelled', 'refunded'].includes(status)
                           ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200'
                       }`}
                     >
                       {ord.status || 'Pending'}
@@ -80,11 +95,11 @@ export default function RecentOrdersWidget({
 
                   <button
                     type="button"
-                    onClick={() => onOpenOrderStatus && onOpenOrderStatus(ord)}
-                    className="p-1.5 rounded-lg bg-white hover:bg-purple-50 text-stone-500 hover:text-purple-700 border border-stone-200 hover:border-purple-200 transition-colors shadow-xs"
+                    onClick={() => onOpenOrderStatus(ord)}
+                    className="p-2 rounded-xl bg-white hover:bg-amber-100 text-slate-600 hover:text-amber-800 border border-slate-200 hover:border-amber-300 transition-colors cursor-pointer"
                     title="Update Status"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <Clock className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

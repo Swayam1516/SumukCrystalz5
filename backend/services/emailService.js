@@ -76,7 +76,7 @@ async function sendEmail({ to, subject, html }) {
  * Dispatches Welcome Email upon customer registration
  */
 async function sendWelcomeNotification(user) {
-  const customerName = user.name || user.fullName || 'Valued Patron';
+  const customerName = user.name || user.fullName || 'Valued Customer';
   const customerEmail = user.email;
 
   const html = renderTemplate('welcome.html', {

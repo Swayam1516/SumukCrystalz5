@@ -5,8 +5,6 @@ import CartDrawer from '../components/CartDrawer';
 import AuthModal from '../components/AuthModal';
 import ServiceWorkerCleaner from '../components/ServiceWorkerCleaner';
 import AnnouncementBanner from '../components/AnnouncementBanner';
-import IntroductorySacredBanner from '../components/IntroductorySacredBanner';
-import MobileBottomNav from '../components/MobileBottomNav';
 import AICustomerChatbot from '../components/AICustomerChatbot';
 
 export const metadata = {
@@ -39,6 +37,14 @@ export const metadata = {
   publisher: 'Sumuk Crystalz 5',
   alternates: {
     canonical: '/',
+  },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '32x32' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/icon.svg',
   },
   openGraph: {
     title: 'Sumuk Crystalz 5 | Vedic Consecrated Crystals & Gemstones',
@@ -80,7 +86,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: '#FAF7F2',
+  themeColor: '#0e0a1a',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -121,12 +127,12 @@ const jsonLd = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="light scroll-smooth" suppressHydrationWarning>
+    <html lang="en" className="dark scroll-smooth">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <script
@@ -134,12 +140,8 @@ export default function RootLayout({ children }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body
-        className="min-h-screen flex flex-col bg-[#F8F6F2] text-[#29242D] font-sans antialiased overflow-x-hidden w-full max-w-full pb-16 md:pb-0 selection:bg-[#EAE2F2] selection:text-[#79539B]"
-        suppressHydrationWarning
-      >
+      <body className="min-h-screen flex flex-col text-[#f3f2fa] antialiased overflow-x-hidden w-full max-w-full">
         <ServiceWorkerCleaner />
-        <IntroductorySacredBanner />
         <AnnouncementBanner />
         <Header />
         <main className="flex-1 w-full max-w-full overflow-x-hidden">{children}</main>
@@ -147,7 +149,6 @@ export default function RootLayout({ children }) {
         <CartDrawer />
         <AuthModal />
         <AICustomerChatbot />
-        <MobileBottomNav />
       </body>
     </html>
   );

@@ -3,7 +3,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:4000';
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || '';
+
+export function hasValidBackendJwt(token) {
+  return Boolean(
+    token &&
+    typeof token === 'string' &&
+    !token.startsWith('admin_jwt_session_') &&
+    token.split('.').length === 3
+  );
+}
 
 export const useAuthStore = create(
   persist(
@@ -32,12 +41,43 @@ export const useAuthStore = create(
           return { success: false, error: errorMsg };
         }
 
-        // Direct Founder Administrator Verification
+        // Direct Founder Administrator Verification (Fetch real backend JWT first if API_BASE configured)
         if (
           cleanEmail === 'sumukcrystalz5@gmail.com' ||
           cleanEmail === 'sumukcrystalz@gmail.com'
         ) {
-          if (password === 'Sumukcrystalz@555' || password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
+          const localPasswordOk =
+            password === 'Sumukcrystalz@555' ||
+            (process.env.NEXT_PUBLIC_ADMIN_PASSWORD && password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD);
+
+          if (API_BASE) {
+            try {
+              const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+              const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+              const res = await fetch(`${API_BASE}/api/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: cleanEmail, password }),
+                signal: controller ? controller.signal : undefined,
+              });
+              if (timer) clearTimeout(timer);
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && data.token && data.user) {
+                set({
+                  user: data.user,
+                  token: data.token,
+                  isAdmin: true,
+                  loading: false,
+                  authError: null,
+                });
+                return { success: true, user: data.user };
+              }
+            } catch (_) {
+              // Backend sleeping/unreachable — fall back gracefully if password matches
+            }
+          }
+
+          if (localPasswordOk) {
             const adminUser = {
               id: 'admin_founder_001',
               name: 'Soumyaa Naveen',

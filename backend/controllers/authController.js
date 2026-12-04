@@ -48,7 +48,7 @@ async function register(req, res, next) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    const cleanName = fullName?.trim() || cleanEmail.split('@')[0] || 'Valued Patron';
+    const cleanName = fullName?.trim() || cleanEmail.split('@')[0] || 'Valued Customer';
 
     // 1. Reserved Founder Admin Email Check
     if (
@@ -263,7 +263,7 @@ async function login(req, res, next) {
       return next(new AppError('Invalid email or password.', 401));
     }
 
-    const userName = user.full_name || user.name || cleanEmail.split('@')[0] || 'Valued Patron';
+    const userName = user.full_name || user.name || cleanEmail.split('@')[0] || 'Valued Customer';
     const userRole = user.role || ROLES.USER;
 
     const token = generateToken({

@@ -4,38 +4,33 @@
 
 @layer base {
   :root {
-    /* Sumuk Crystalz5 Design System Palette Tokens */
-    --color-ivory: #F8F6F2;
-    --color-lavender: #EAE2F2;
-    --color-purple: #79539B;
-    --color-gold: #C8A65E;
-    --color-charcoal: #29242D;
+    --bg-main: #0e0a1a;
+    --bg-card: rgba(26, 19, 44, 0.76);
+    --crystal-glow: rgba(168, 85, 247, 0.55);
+    --crystal-accent: #d8b4fe;
+    --crystal-border: rgba(216, 180, 254, 0.35);
+    --crystal-shadow: rgba(168, 85, 247, 0.35);
+    --pointer-x: 50%;
+    --pointer-y: 50%;
 
-    --bg-main: #F8F6F2;
-    --bg-card: rgba(255, 255, 255, 0.88);
-    --crystal-glow: rgba(200, 166, 94, 0.25);
-    --crystal-accent: #79539B;
-    --crystal-border: rgba(234, 226, 242, 0.9);
-    --crystal-shadow: rgba(41, 36, 45, 0.05);
-
-    /* Ivory Lavender Luxury Theme Tokens */
-    --sanctuary-bg-image: url('/images/luxury-crystal-sanctuary-light.jpg');
-    --sanctuary-overlay: rgba(248, 246, 242, 0.92);
-    --sanctuary-glass: rgba(255, 255, 255, 0.85);
-    --sanctuary-glass-border: rgba(234, 226, 242, 0.85);
-    --sanctuary-text-primary: #29242D;
-    --sanctuary-text-secondary: #5C5562;
-    --sanctuary-accent-gold: #C8A65E;
-    --sanctuary-accent-amethyst: #79539B;
+    /* Amethyst Sanctuary Theme Tokens */
+    --sanctuary-bg-image: url('/images/crystal-sanctuary-bg.jpg');
+    --sanctuary-overlay: rgba(12, 8, 22, 0.82);
+    --sanctuary-glass: rgba(255, 255, 255, 0.08);
+    --sanctuary-glass-border: rgba(255, 255, 255, 0.16);
+    --sanctuary-text-primary: #ffffff;
+    --sanctuary-text-secondary: #e9d5ff;
+    --sanctuary-accent-gold: #f59e0b;
+    --sanctuary-accent-amethyst: #a855f7;
 
     /* Light Spiritual Store Tokens */
-    --store-bg: #F8F6F2;
-    --store-card-bg: #FFFFFF;
-    --store-border: #EAE2F2;
-    --store-text-main: #29242D;
-    --store-text-muted: #5C5562;
-    --store-accent-red: #BE123C;
-    --store-accent-gold: #C8A65E;
+    --store-bg: #fcfaf6;
+    --store-card-bg: #ffffff;
+    --store-border: #ede6da;
+    --store-text-main: #1f1a15;
+    --store-text-muted: #6b6357;
+    --store-accent-red: #ba3c2a;
+    --store-accent-gold: #d4af37;
   }
 
   html {
@@ -44,102 +39,27 @@
   }
 
   body {
-    background-color: #F8F6F2;
+    background-color: #0b0716;
     background-image: 
-      radial-gradient(ellipse at 50% 0%, rgba(234, 226, 242, 0.35) 0%, transparent 60%),
-      radial-gradient(ellipse at 85% 85%, rgba(200, 166, 94, 0.08) 0%, transparent 50%),
-      radial-gradient(ellipse at 15% 100%, rgba(121, 83, 155, 0.06) 0%, transparent 50%),
-      linear-gradient(180deg, rgba(248, 246, 242, 0.95) 0%, rgba(248, 246, 242, 0.98) 100%);
+      radial-gradient(ellipse at 50% 0%, rgba(168, 85, 247, 0.22) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 100%, rgba(212, 175, 55, 0.15) 0%, transparent 50%),
+      linear-gradient(180deg, rgba(12, 8, 22, 0.84) 0%, rgba(14, 9, 26, 0.92) 100%),
+      url('/images/crystal-sanctuary-bg.jpg');
     background-size: cover;
     background-position: center top;
     background-attachment: fixed;
     background-repeat: no-repeat;
-    color: #29242D;
-    font-family: 'Inter', 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #f3f2fa;
+    font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     overflow-x: hidden;
     max-width: 100vw;
     letter-spacing: 0.01em;
   }
 
   ::selection {
-    background-color: #EAE2F2;
-    color: #79539B;
+    background-color: #f59e0b;
+    color: #000000;
   }
-}
-
-/* Glassmorphism System Classes */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(234, 226, 242, 0.9);
-  box-shadow: 0 4px 24px -2px rgba(41, 36, 45, 0.04);
-}
-
-.glass-panel-subtle {
-  background: rgba(248, 246, 242, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(234, 226, 242, 0.7);
-  box-shadow: 0 2px 12px rgba(41, 36, 45, 0.03);
-}
-
-.glass-card-interactive {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(234, 226, 242, 0.9);
-  box-shadow: 0 4px 20px rgba(41, 36, 45, 0.04);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.glass-card-interactive:hover {
-  transform: translateY(-2px);
-  border-color: rgba(121, 83, 155, 0.4);
-  box-shadow: 0 10px 30px rgba(121, 83, 155, 0.08);
-}
-
-/* Restrained Primary Button */
-.btn-primary-purple {
-  background-color: #79539B;
-  color: #FFFFFF;
-  border: 1px solid #684587;
-  font-family: 'Inter', sans-serif;
-  font-weight: 600;
-  box-shadow: 0 4px 14px rgba(121, 83, 155, 0.22);
-  transition: all 0.2s ease;
-}
-
-.btn-primary-purple:hover {
-  background-color: #684587;
-  box-shadow: 0 6px 20px rgba(121, 83, 155, 0.32);
-  transform: translateY(-1px);
-}
-
-/* Secondary Button */
-.btn-secondary-ivory {
-  background-color: #FFFFFF;
-  color: #29242D;
-  border: 1px solid #EAE2F2;
-  font-family: 'Inter', sans-serif;
-  font-weight: 500;
-  box-shadow: 0 2px 8px rgba(41, 36, 45, 0.03);
-  transition: all 0.2s ease;
-}
-
-.btn-secondary-ivory:hover {
-  background-color: #F8F6F2;
-  border-color: #D8CBE4;
-  color: #79539B;
-}
-
-/* Highly Readable Price Typography */
-.price-tag {
-  font-family: 'Inter', 'Manrope', sans-serif;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #29242D;
-  letter-spacing: -0.015em;
 }
 
 /* ==========================================================================
@@ -227,22 +147,22 @@
   letter-spacing: 0.05em;
 }
 
-/* 3D Text Depth Effects - Crisp and sharp typography with zero blur */
+/* 3D Text Depth Effects */
 .text-3d-title {
-  text-shadow: none;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9), 0 0 30px rgba(245, 158, 11, 0.25);
 }
 
 .text-3d-title-light {
-  text-shadow: none;
+  text-shadow: 0 2px 8px rgba(62, 39, 24, 0.12), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .text-3d-subtle {
-  text-shadow: none;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 
-/* Luxury Gradient Text - High-contrast rich metallic gold */
+/* Luxury Gradient Text */
 .gold-gradient-text {
-  background: linear-gradient(135deg, #d97706 0%, #b45309 50%, #92400e 100%);
+  background: linear-gradient(135deg, #fffdf5 0%, #fde047 35%, #eab308 70%, #ca8a04 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -643,26 +563,24 @@
    5. 3D GLASS CARDS & PANELS (OBSIDIAN DARK THEME)
    ========================================================================== */
 .glass-panel-3d {
-  background-color: #120B1A;
   background: radial-gradient(
-    circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
-    rgba(32, 26, 44, 0.95) 0%,
-    rgba(14, 11, 20, 0.98) 100%
+    circle at var(--pointer-x) var(--pointer-y),
+    rgba(32, 26, 44, 0.88) 0%,
+    rgba(14, 11, 20, 0.96) 100%
   );
   backdrop-filter: blur(22px) saturate(190%);
   -webkit-backdrop-filter: blur(22px) saturate(190%);
-  border: 1px solid rgba(255, 215, 0, 0.22);
+  border: 1px solid rgba(255, 215, 0, 0.16);
   box-shadow: 
     0 24px 60px -10px rgba(0, 0, 0, 0.85),
     0 0 30px -10px rgba(245, 158, 11, 0.18),
     inset 0 1px 2px rgba(255, 255, 255, 0.18),
     inset 0 -1px 3px rgba(0, 0, 0, 0.6);
-  border-radius: 1.5rem;
+  border-radius: 1.25rem;
 }
 
 .glass-card-3d {
-  background-color: #120B1A;
-  background: linear-gradient(145deg, rgba(28, 22, 38, 0.95) 0%, rgba(13, 10, 18, 0.98) 100%);
+  background: linear-gradient(145deg, rgba(28, 22, 38, 0.85) 0%, rgba(13, 10, 18, 0.96) 100%);
   backdrop-filter: blur(18px) saturate(190%);
   -webkit-backdrop-filter: blur(18px) saturate(190%);
   border: 1px solid rgba(255, 255, 255, 0.12);

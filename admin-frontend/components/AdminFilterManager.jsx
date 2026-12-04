@@ -18,7 +18,6 @@ import {
   Tag,
   Hash,
   Compass,
-  ArrowRight,
   RefreshCw,
   Search,
   Filter,
@@ -219,16 +218,16 @@ export default function AdminFilterManager({ onToast }) {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="p-6 rounded-3xl bg-[#141210]/90 border border-[#D4AF37]/30 backdrop-blur-xl shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[#D4AF37] text-xs font-mono uppercase tracking-widest font-semibold">
+          <div className="flex items-center gap-2 text-amber-600 text-xs font-mono uppercase tracking-widest font-semibold">
             <SlidersHorizontal className="w-4 h-4" />
             <span>Storefront Dynamic Filter Matrix</span>
           </div>
-          <h2 className="font-serif text-2xl font-bold text-[#E5D5BA]">
+          <h2 className="font-serif text-2xl font-bold text-slate-900">
             Specimen Filters &amp; Sacred Attributes
           </h2>
-          <p className="text-xs text-stone-400 max-w-2xl leading-relaxed">
+          <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
             Add, edit, remove, and reorganize product filters across the customer storefront.
             Changes immediately synchronize with the top dual-tier scrolling ticker, category tags, and the shop sidebar facets.
           </p>
@@ -238,7 +237,7 @@ export default function AdminFilterManager({ onToast }) {
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="px-4 py-2 rounded-xl bg-stone-900 border border-stone-800 text-stone-300 hover:text-rose-300 hover:border-rose-800/60 text-xs font-medium flex items-center gap-2 transition-all cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-rose-600 hover:border-rose-200 text-xs font-medium flex items-center gap-2 transition-all cursor-pointer shadow-sm"
           >
             <RotateCw className="w-3.5 h-3.5" />
             <span>Reset Defaults</span>
@@ -247,7 +246,7 @@ export default function AdminFilterManager({ onToast }) {
           <button
             type="button"
             onClick={() => setShowAddCategoryModal(true)}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B8860B] text-black font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#D4AF37]/20 hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-md shadow-amber-500/20 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Filter Category</span>
@@ -258,28 +257,28 @@ export default function AdminFilterManager({ onToast }) {
       {/* Search & Filter Bar */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="relative flex-1 min-w-[280px]">
-          <Search className="w-4 h-4 text-stone-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search filter categories or option values…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-stone-950/70 border border-stone-800 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-stone-200 placeholder-stone-600 focus:outline-none focus:border-[#D4AF37]/60 transition-colors"
+            className="w-full bg-white border border-slate-300 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors shadow-sm"
           />
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-stone-400">
-          <Layers className="w-4 h-4 text-[#D4AF37]" />
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <Layers className="w-4 h-4 text-amber-600" />
           <span>{filters.length} Categories</span>
-          <span className="text-stone-600">•</span>
+          <span className="text-slate-300">•</span>
           <span>{filters.reduce((sum, f) => sum + (f.options?.length || 0), 0)} Total Options</span>
         </div>
       </div>
 
       {/* Categories Grid */}
       {loading ? (
-        <div className="p-12 text-center text-stone-400 flex items-center justify-center gap-3">
-          <RefreshCw className="w-5 h-5 text-[#D4AF37] animate-spin" />
+        <div className="p-12 text-center text-slate-500 flex items-center justify-center gap-3">
+          <RefreshCw className="w-5 h-5 text-amber-600 animate-spin" />
           <span>Loading dynamic store filters…</span>
         </div>
       ) : (
@@ -287,24 +286,24 @@ export default function AdminFilterManager({ onToast }) {
           {displayedFilters.map((category) => (
             <div
               key={category.id}
-              className={`p-6 rounded-3xl border transition-all duration-300 ${
+              className={`p-6 rounded-3xl border transition-all duration-300 bg-white shadow-sm hover:shadow-md ${
                 category.isActive
-                  ? 'bg-stone-950/70 border-[#D4AF37]/20 shadow-xl'
-                  : 'bg-stone-950/30 border-stone-800/40 opacity-70'
+                  ? 'border-slate-200'
+                  : 'border-slate-200/60 opacity-70'
               }`}
             >
               {/* Category Header */}
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-stone-800/80">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-serif text-lg font-bold text-stone-100">{category.name}</h3>
+                    <h3 className="font-serif text-lg font-bold text-slate-900">{category.name}</h3>
                     <span
                       className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                         category.type === 'ticker_row1'
-                          ? 'bg-purple-950/50 text-purple-300 border-purple-800/40'
+                          ? 'bg-purple-50 text-purple-700 border-purple-200'
                           : category.type === 'ticker_row2'
-                          ? 'bg-blue-950/50 text-blue-300 border-blue-800/40'
-                          : 'bg-amber-950/50 text-amber-300 border-amber-800/40'
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
                       }`}
                     >
                       {category.type === 'ticker_row1'
@@ -314,8 +313,8 @@ export default function AdminFilterManager({ onToast }) {
                         : 'Shop Sidebar Facet'}
                     </span>
                   </div>
-                  <p className="text-[11px] font-mono text-stone-500 mt-1">
-                    Slug: <span className="text-stone-400">{category.slug || category.id}</span> •{' '}
+                  <p className="text-[11px] font-mono text-slate-500 mt-1">
+                    Slug: <span className="text-slate-700">{category.slug || category.id}</span> •{' '}
                     {category.options?.length || 0} active options
                   </p>
                 </div>
@@ -327,8 +326,8 @@ export default function AdminFilterManager({ onToast }) {
                     title={category.isActive ? 'Disable Category' : 'Enable Category'}
                     className={`p-2 rounded-xl border transition-colors cursor-pointer ${
                       category.isActive
-                        ? 'bg-[#D4AF37]/10 border-[#D4AF37]/40 text-[#D4AF37]'
-                        : 'bg-stone-900 border-stone-800 text-stone-500'
+                        ? 'bg-amber-50 border-amber-200 text-amber-700'
+                        : 'bg-slate-100 border-slate-200 text-slate-400'
                     }`}
                   >
                     {category.isActive ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -338,7 +337,7 @@ export default function AdminFilterManager({ onToast }) {
                     type="button"
                     onClick={() => handleDeleteCategory(category.id)}
                     title="Delete Category"
-                    className="p-2 rounded-xl bg-stone-900 border border-stone-800 text-stone-500 hover:text-rose-400 hover:border-rose-800/50 transition-colors cursor-pointer"
+                    className="p-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -347,14 +346,14 @@ export default function AdminFilterManager({ onToast }) {
 
               {/* Options Pills List */}
               <div className="py-4 space-y-2">
-                <div className="flex items-center justify-between text-xs text-stone-400">
+                <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
                   <span>Filter Options &amp; Values:</span>
                   <button
                     type="button"
                     onClick={() =>
                       setActiveAddOptionCatId(activeAddOptionCatId === category.id ? null : category.id)
                     }
-                    className="text-[11px] font-bold text-[#D4AF37] hover:text-[#E5D5BA] flex items-center gap-1 transition-colors cursor-pointer"
+                    className="text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Option</span>
@@ -363,9 +362,9 @@ export default function AdminFilterManager({ onToast }) {
 
                 {/* Inline Add Option Form */}
                 {activeAddOptionCatId === category.id && (
-                  <div className="p-3.5 rounded-2xl bg-[#1c1917] border border-[#D4AF37]/40 space-y-3 animate-in fade-in duration-200">
-                    <div className="text-xs font-semibold text-[#D4AF37] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" />
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 animate-in fade-in duration-200">
+                    <div className="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                       <span>Add New Filter Option to {category.name}</span>
                     </div>
 
@@ -382,21 +381,21 @@ export default function AdminFilterManager({ onToast }) {
                             );
                           }
                         }}
-                        className="bg-stone-900 border border-stone-700 rounded-xl px-3 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-[#D4AF37]"
+                        className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                       />
                       <input
                         type="text"
                         placeholder="Value / Slug (e.g. 14mm)"
                         value={newOptionValue}
                         onChange={(e) => setNewOptionValue(e.target.value)}
-                        className="bg-stone-900 border border-stone-700 rounded-xl px-3 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-[#D4AF37]"
+                        className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                       />
                       <input
                         type="number"
                         placeholder="Specimen Count (Optional)"
                         value={newOptionCount}
                         onChange={(e) => setNewOptionCount(e.target.value)}
-                        className="bg-stone-900 border border-stone-700 rounded-xl px-3 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-[#D4AF37]"
+                        className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                       />
                     </div>
 
@@ -404,14 +403,14 @@ export default function AdminFilterManager({ onToast }) {
                       <button
                         type="button"
                         onClick={() => setActiveAddOptionCatId(null)}
-                        className="px-3 py-1 rounded-xl bg-stone-900 text-stone-400 text-xs hover:text-stone-200"
+                        className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs hover:text-slate-800"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAddOption(category.id)}
-                        className="px-4 py-1.5 rounded-xl bg-[#D4AF37] text-black font-bold text-xs hover:brightness-110 flex items-center gap-1 cursor-pointer"
+                        className="px-4 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 flex items-center gap-1 cursor-pointer shadow-sm"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Save Option</span>
@@ -423,7 +422,7 @@ export default function AdminFilterManager({ onToast }) {
                 {/* Options Badges */}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {(category.options || []).length === 0 ? (
-                    <div className="text-xs text-stone-500 italic py-2">
+                    <div className="text-xs text-slate-400 italic py-2">
                       No options defined yet. Click &quot;Add Option&quot; above to create one.
                     </div>
                   ) : (
@@ -432,23 +431,23 @@ export default function AdminFilterManager({ onToast }) {
                         key={opt.id}
                         className={`inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full border text-xs font-medium transition-all ${
                           opt.isActive !== false
-                            ? 'bg-stone-900/90 border-stone-700/80 text-stone-200 hover:border-[#D4AF37]/50'
-                            : 'bg-stone-950/40 border-stone-800 text-stone-600 line-through'
+                            ? 'bg-slate-50 border-slate-200 text-slate-800 hover:border-amber-400 shadow-sm'
+                            : 'bg-slate-100 border-slate-200 text-slate-400 line-through'
                         }`}
                       >
                         <span>{opt.label}</span>
                         {typeof opt.count === 'number' && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-stone-800 text-[#D4AF37]">
+                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-semibold">
                             {opt.count}
                           </span>
                         )}
 
-                        <div className="flex items-center gap-1 pl-1 border-l border-stone-700/60">
+                        <div className="flex items-center gap-1 pl-1 border-l border-slate-200">
                           <button
                             type="button"
                             onClick={() => handleToggleOptionActive(category.id, opt.id)}
                             title={opt.isActive !== false ? 'Hide Option' : 'Show Option'}
-                            className="text-stone-500 hover:text-[#D4AF37] transition-colors cursor-pointer"
+                            className="text-slate-400 hover:text-amber-600 transition-colors cursor-pointer"
                           >
                             {opt.isActive !== false ? (
                               <Eye className="w-3 h-3" />
@@ -461,7 +460,7 @@ export default function AdminFilterManager({ onToast }) {
                             type="button"
                             onClick={() => handleDeleteOption(category.id, opt.id)}
                             title="Remove Option"
-                            className="text-stone-500 hover:text-rose-400 transition-colors cursor-pointer"
+                            className="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -478,19 +477,19 @@ export default function AdminFilterManager({ onToast }) {
 
       {/* Add Filter Category Modal */}
       {showAddCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="w-full max-w-lg bg-[#141210] border border-[#D4AF37]/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-stone-800 pb-4">
-              <div className="flex items-center gap-2.5 text-[#D4AF37]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5 text-amber-600">
                 <Plus className="w-5 h-5" />
-                <h3 className="font-serif text-xl font-bold text-[#E5D5BA]">
+                <h3 className="font-serif text-xl font-bold text-slate-900">
                   Add New Filter Category
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddCategoryModal(false)}
-                className="p-1.5 rounded-xl bg-stone-900 text-stone-400 hover:text-stone-200"
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-400 hover:text-slate-700"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -498,8 +497,8 @@ export default function AdminFilterManager({ onToast }) {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1.5">
-                  Category Name <span className="text-[#D4AF37]">*</span>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Category Name <span className="text-amber-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -513,12 +512,12 @@ export default function AdminFilterManager({ onToast }) {
                       );
                     }
                   }}
-                  className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-2.5 text-xs text-stone-200 placeholder-stone-600 focus:outline-none focus:border-[#D4AF37]"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Slug / Unique Identifier
                 </label>
                 <input
@@ -526,18 +525,18 @@ export default function AdminFilterManager({ onToast }) {
                   placeholder="e.g. sacred_shapes"
                   value={newCatSlug}
                   onChange={(e) => setNewCatSlug(e.target.value)}
-                  className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-2.5 text-xs text-stone-200 placeholder-stone-600 focus:outline-none focus:border-[#D4AF37]"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Display Location on Customer Storefront
                 </label>
                 <select
                   value={newCatType}
                   onChange={(e) => setNewCatType(e.target.value)}
-                  className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-2.5 text-xs text-stone-200 focus:outline-none focus:border-[#D4AF37]"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
                 >
                   <option value="sidebar">Shop Sidebar Facet &amp; Accordion</option>
                   <option value="ticker_row1">Dual-Tier Ticker Row 1 (Primary Intentions)</option>
@@ -550,14 +549,14 @@ export default function AdminFilterManager({ onToast }) {
               <button
                 type="button"
                 onClick={() => setShowAddCategoryModal(false)}
-                className="px-4 py-2 rounded-xl bg-stone-900 text-stone-400 text-xs hover:text-stone-200"
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs hover:text-slate-800"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleAddCategory}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B8860B] text-black font-bold text-xs uppercase tracking-wider hover:scale-[1.02] active:scale-95 transition-all shadow-lg cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white font-bold text-xs uppercase tracking-wider hover:brightness-105 active:scale-95 transition-all shadow-md shadow-amber-500/20 cursor-pointer"
               >
                 Create Category
               </button>

@@ -39,30 +39,11 @@ async function getAllOrders(req, res, next) {
  */
 async function updateOrderStatus(req, res, next) {
   try {
-    const {
-      status,
-      trackingNumber,
-      carrier,
-      deliveryPartnerId,
-      deliveryPartnerName,
-      trackingUrl,
-      estimatedDeliveryAt,
-      estimatedDeliveryText,
-      currentStage,
-      adminRemarks,
-    } = req.body;
-
+    const { status, trackingNumber, carrier } = req.body;
     const order = await orderService.updateOrderStatus(req.params.id, {
       status,
       trackingNumber,
       carrier,
-      deliveryPartnerId,
-      deliveryPartnerName,
-      trackingUrl,
-      estimatedDeliveryAt,
-      estimatedDeliveryText,
-      currentStage,
-      adminRemarks,
     });
 
     res.json({
@@ -196,6 +177,97 @@ async function getCustomers(req, res, next) {
   }
 }
 
+/**
+ * GET /api/admin/services
+ */
+async function getServices(req, res, next) {
+  try {
+    if (supabase) {
+      const { data, error } = await supabase.from('services').select('*').order('sort_order', { ascending: true });
+      if (!error && data?.length) return res.json({ success: true, services: data });
+    }
+    res.json({ success: true, services: [] });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * PATCH /api/admin/services/:id
+ */
+async function updateServiceStatus(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (supabase) {
+      await supabase.from('services').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+    }
+    res.json({ success: true, id, status });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/admin/announcements
+ */
+async function getAnnouncement(req, res, next) {
+  try {
+    if (supabase) {
+      const { data, error } = await supabase.from('site_announcements').select('*').limit(1).maybeSingle();
+      if (!error && data) return res.json({ success: true, announcement: data });
+    }
+    res.json({ success: true, announcement: null });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/admin/announcements
+ */
+async function saveAnnouncement(req, res, next) {
+  try {
+    const { message, is_active } = req.body;
+    if (supabase) {
+      await supabase.from('site_announcements').upsert({ id: 'current', message, is_active, updated_at: new Date().toISOString() });
+    }
+    res.json({ success: true, message, is_active });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/admin/delivery-settings
+ */
+async function getDeliverySettings(req, res, next) {
+  try {
+    if (supabase) {
+      const { data, error } = await supabase.from('delivery_settings').select('*').limit(1).maybeSingle();
+      if (!error && data) return res.json({ success: true, settings: data });
+    }
+    res.json({ success: true, settings: null });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/admin/delivery-settings
+ */
+async function saveDeliverySettings(req, res, next) {
+  try {
+    const payload = req.body;
+    if (supabase) {
+      await supabase.from('delivery_settings').upsert({ id: 'primary', ...payload, updated_at: new Date().toISOString() });
+    }
+    res.json({ success: true, settings: payload });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getAllOrders,
   updateOrderStatus,
@@ -205,4 +277,10 @@ module.exports = {
   updateProduct,
   deleteProduct,
   getCustomers,
+  getServices,
+  updateServiceStatus,
+  getAnnouncement,
+  saveAnnouncement,
+  getDeliverySettings,
+  saveDeliverySettings,
 };

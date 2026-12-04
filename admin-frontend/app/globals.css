@@ -3,123 +3,86 @@
 @tailwind utilities;
 
 :root {
-  /* Sumuk Crystalz5 Design System Palette Tokens */
-  --color-ivory: #F8F6F2;
-  --color-lavender: #EAE2F2;
-  --color-purple: #79539B;
-  --color-gold: #C8A65E;
-  --color-charcoal: #29242D;
-
-  --background: #F8F6F2;
-  --foreground: #29242D;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card-bg: #ffffff;
+  --card-border: #e2e8f0;
+  --accent-gold: #b8860b;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: 'Inter', 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Fluid Sanctuary Marble Background Effect */
-.sanctuary-canvas-bg {
-  background-color: #F8F6F2;
-  background-image: 
-    radial-gradient(ellipse at 50% 0%, rgba(234, 226, 242, 0.45) 0%, transparent 60%),
-    radial-gradient(ellipse at 90% 90%, rgba(200, 166, 94, 0.08) 0%, transparent 50%),
-    radial-gradient(ellipse at 10% 100%, rgba(121, 83, 155, 0.06) 0%, transparent 50%),
-    linear-gradient(180deg, rgba(248, 246, 242, 0.95) 0%, rgba(248, 246, 242, 0.98) 100%);
+/* Luxury Light Glass Panel */
+.glass-panel-3d {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 1.25rem;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
 }
 
-/* Glassmorphism System Classes */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(234, 226, 242, 0.9);
-  box-shadow: 0 4px 24px -2px rgba(41, 36, 45, 0.04);
-}
-
-.glass-panel-subtle {
-  background: rgba(248, 246, 242, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(234, 226, 242, 0.7);
-  box-shadow: 0 2px 12px rgba(41, 36, 45, 0.03);
-}
-
-.glass-card-interactive {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(234, 226, 242, 0.9);
-  box-shadow: 0 4px 20px rgba(41, 36, 45, 0.04);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.glass-card-interactive:hover {
-  transform: translateY(-2px);
-  border-color: rgba(121, 83, 155, 0.4);
-  box-shadow: 0 10px 30px rgba(121, 83, 155, 0.08);
-}
-
-/* Restrained Primary Button */
-.btn-primary-purple {
-  background-color: #79539B;
-  color: #FFFFFF;
-  border: 1px solid #684587;
-  font-family: 'Inter', sans-serif;
-  font-weight: 600;
-  box-shadow: 0 4px 14px rgba(121, 83, 155, 0.22);
-  transition: all 0.2s ease;
-}
-
-.btn-primary-purple:hover {
-  background-color: #684587;
-  box-shadow: 0 6px 20px rgba(121, 83, 155, 0.32);
-  transform: translateY(-1px);
-}
-
-/* Secondary Button */
-.btn-secondary-ivory {
-  background-color: #FFFFFF;
-  color: #29242D;
-  border: 1px solid #EAE2F2;
-  font-family: 'Inter', sans-serif;
-  font-weight: 500;
-  box-shadow: 0 2px 8px rgba(41, 36, 45, 0.03);
-  transition: all 0.2s ease;
-}
-
-.btn-secondary-ivory:hover {
-  background-color: #F8F6F2;
-  border-color: #D8CBE4;
-  color: #79539B;
-}
-
-/* Highly Readable Price Typography */
-.price-tag {
-  font-family: 'Inter', 'Manrope', sans-serif;
+/* Luxury Gold & Amber Buttons */
+.btn-pill-primary {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  color: #ffffff;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #29242D;
-  letter-spacing: -0.015em;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.25);
 }
 
-/* Custom Scrollbar */
+.btn-pill-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.35);
+}
+
+.btn-pill-secondary {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.btn-pill-secondary:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.badge-3d {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.option-btn-3d {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.option-btn-3d:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+/* Custom Scrollbar for Light Theme */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F8F6F2;
+  background: #f1f5f9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D8CBE4;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #BEA6D3;
+  background: #94a3b8;
 }

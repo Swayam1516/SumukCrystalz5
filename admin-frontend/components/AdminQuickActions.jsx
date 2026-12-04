@@ -10,6 +10,7 @@ import {
   Truck,
   Megaphone,
   Sparkles,
+  TrendingUp,
 } from 'lucide-react';
 
 export default function AdminQuickActions({
@@ -25,17 +26,17 @@ export default function AdminQuickActions({
       description: 'Create masterwork with variants & 3D photos',
       icon: Plus,
       iconColor: 'text-white',
-      bgStyle: 'bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#5B21B6] text-white shadow-md shadow-purple-500/25',
+      bgGradient: 'bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white',
       isPrimary: true,
       onClick: onOpenCreateProduct,
     },
     {
       id: 'manage-orders',
-      title: 'Fulfill Patron Orders',
+      title: 'Fulfill Customer Orders',
       description: 'Inspect status, dispatch & invoices',
       icon: ShoppingBag,
-      iconColor: 'text-purple-600',
-      iconBg: 'bg-purple-50',
+      iconColor: 'text-purple-700',
+      iconBg: 'bg-purple-50 border-purple-200',
       onClick: () => onNavigate('orders'),
     },
     {
@@ -43,8 +44,8 @@ export default function AdminQuickActions({
       title: 'Restock Inventory',
       description: 'Audit quantities & SKU thresholds',
       icon: Package,
-      iconColor: 'text-amber-600',
-      iconBg: 'bg-amber-50',
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       onClick: () => onNavigate('inventory'),
     },
     {
@@ -52,8 +53,8 @@ export default function AdminQuickActions({
       title: 'Broadcast Announcement',
       description: 'Publish luxury top marquee ribbon',
       icon: Megaphone,
-      iconColor: 'text-amber-600',
-      iconBg: 'bg-amber-50',
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       onClick: () => onNavigate('broadcast'),
     },
     {
@@ -61,8 +62,8 @@ export default function AdminQuickActions({
       title: 'Adjust Shipping Fees',
       description: 'Pune radial distance tiers & limits',
       icon: Truck,
-      iconColor: 'text-blue-600',
-      iconBg: 'bg-blue-50',
+      iconColor: 'text-blue-700',
+      iconBg: 'bg-blue-50 border-blue-200',
       onClick: () => onNavigate('shipping'),
     },
     {
@@ -70,8 +71,8 @@ export default function AdminQuickActions({
       title: 'Store Filter Matrix',
       description: 'Configure bead sizes, chakras & intentions',
       icon: SlidersHorizontal,
-      iconColor: 'text-emerald-600',
-      iconBg: 'bg-emerald-50',
+      iconColor: 'text-emerald-700',
+      iconBg: 'bg-emerald-50 border-emerald-200',
       onClick: () => onNavigate('filters'),
     },
     {
@@ -79,17 +80,17 @@ export default function AdminQuickActions({
       title: '9 Sacred Modalities',
       description: 'Toggle Reiki, Aura & Tarot availability',
       icon: Sparkles,
-      iconColor: 'text-purple-600',
-      iconBg: 'bg-purple-50',
+      iconColor: 'text-pink-700',
+      iconBg: 'bg-pink-50 border-pink-200',
       onClick: () => onNavigate('services'),
     },
     {
-      id: 'view-patrons',
-      title: 'Patrons & Collectors',
-      description: 'View registered seeker directory',
+      id: 'view-customers',
+      title: 'Customer Directory',
+      description: 'View registered customer directory',
       icon: Users,
-      iconColor: 'text-indigo-600',
-      iconBg: 'bg-indigo-50',
+      iconColor: 'text-indigo-700',
+      iconBg: 'bg-indigo-50 border-indigo-200',
       onClick: () => onNavigate('customers'),
     },
   ];
@@ -97,10 +98,12 @@ export default function AdminQuickActions({
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-serif font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#D4AF37]" /> Quick Operational Shortcuts
-        </h3>
-        <span className="text-[10px] font-sans text-stone-400 font-medium">1-Click Launch</span>
+        <h2 className="text-sm font-serif font-bold text-slate-800 uppercase tracking-wider">
+          Founder Quick Command Shortcuts
+        </h2>
+        <span className="text-[11px] font-mono text-slate-400">
+          Instant Operations
+        </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
@@ -109,40 +112,52 @@ export default function AdminQuickActions({
 
           if (act.isPrimary) {
             return (
-              <button
+              <div
                 key={act.id}
-                type="button"
                 onClick={act.onClick}
-                className="p-4 rounded-2xl bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#5B21B6] text-white shadow-md shadow-purple-500/25 hover:brightness-105 hover:-translate-y-1 transition-all duration-300 text-left flex items-start gap-3 cursor-pointer group"
+                className={`p-5 rounded-2xl ${act.bgGradient} shadow-md shadow-amber-500/20 hover:brightness-105 transition-all duration-300 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between`}
               >
-                <div className="p-2.5 rounded-xl bg-white/20 group-hover:scale-110 transition-transform">
-                  <Icon className="w-5 h-5 text-white stroke-[2.5]" />
+                <div className="flex items-center justify-between">
+                  <div className="p-2.5 rounded-xl bg-white/20 backdrop-blur-md">
+                    <Icon className="w-5 h-5 text-white stroke-[2.5]" />
+                  </div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 font-bold">
+                    Primary
+                  </span>
                 </div>
-                <div>
-                  <div className="text-xs font-bold font-serif tracking-wide">{act.title}</div>
-                  <div className="text-[10px] text-white/80 mt-0.5 font-medium">{act.description}</div>
+                <div className="mt-4 space-y-1">
+                  <h3 className="font-serif font-bold text-sm tracking-wide">
+                    {act.title}
+                  </h3>
+                  <p className="text-xs text-white/90 font-medium">
+                    {act.description}
+                  </p>
                 </div>
-              </button>
+              </div>
             );
           }
 
           return (
-            <button
+            <div
               key={act.id}
-              type="button"
               onClick={act.onClick}
-              className="p-4 rounded-2xl bg-white/95 border border-stone-200/80 hover:border-purple-300 hover:shadow-md hover:-translate-y-1 transition-all duration-300 text-left flex items-start gap-3 cursor-pointer group shadow-xs"
+              className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-amber-300 hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between"
             >
-              <div className={`p-2.5 rounded-xl ${act.iconBg} border border-stone-200/50 group-hover:scale-110 transition-transform flex-shrink-0`}>
-                <Icon className={`w-4 h-4 ${act.iconColor}`} />
-              </div>
-              <div className="overflow-hidden">
-                <div className="text-xs font-bold text-stone-900 group-hover:text-purple-700 transition-colors truncate">
-                  {act.title}
+              <div className="flex items-center justify-between">
+                <div className={`p-2.5 rounded-xl border ${act.iconBg || 'bg-slate-50 border-slate-200'}`}>
+                  <Icon className={`w-5 h-5 ${act.iconColor}`} />
                 </div>
-                <div className="text-[10px] text-stone-500 mt-0.5 truncate">{act.description}</div>
+                <span className="text-[10px] font-mono text-slate-400 font-semibold">&rarr;</span>
               </div>
-            </button>
+              <div className="mt-4 space-y-1">
+                <h3 className="font-serif font-bold text-sm text-slate-900">
+                  {act.title}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {act.description}
+                </p>
+              </div>
+            </div>
           );
         })}
       </div>

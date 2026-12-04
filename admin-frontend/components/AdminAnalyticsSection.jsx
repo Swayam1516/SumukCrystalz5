@@ -5,10 +5,17 @@ import {
   TrendingUp,
   ShoppingBag,
   Package,
+  Layers,
   PieChart,
   BarChart3,
-  DollarSign,
+  Calendar,
   Sparkles,
+  Info,
+  DollarSign,
+  Users,
+  CheckCircle2,
+  Clock,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   computeRevenueTrend,
@@ -22,7 +29,7 @@ function RevenueLineChart({ data = [], range, setRange }) {
 
   const maxRevenue = useMemo(() => {
     const max = Math.max(...data.map((d) => d.revenue), 1000);
-    return Math.ceil(max * 1.15); // Add 15% head room
+    return Math.ceil(max * 1.15);
   }, [data]);
 
   const height = 240;
@@ -54,19 +61,17 @@ function RevenueLineChart({ data = [], range, setRange }) {
       {/* Chart Top Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-serif font-bold text-stone-900 flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-amber-50 text-amber-700">
-              <DollarSign className="w-4 h-4" />
-            </div>
+          <div className="text-xs font-serif font-bold text-slate-900 flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-amber-700" />
             Revenue &amp; Sales Velocity Trend
           </div>
-          <p className="text-[11px] text-stone-500">
-            Real-time aggregate revenue computed across all valid patron transactions.
+          <p className="text-[11px] text-slate-500">
+            Real-time aggregate revenue computed across all valid customer transactions.
           </p>
         </div>
 
         {/* Range Selector */}
-        <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
           {[
             { id: 'today', label: 'Today' },
             { id: '7d', label: '7D' },
@@ -78,10 +83,10 @@ function RevenueLineChart({ data = [], range, setRange }) {
               key={r.id}
               type="button"
               onClick={() => setRange(r.id)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-sans font-medium transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold transition-all cursor-pointer ${
                 range === r.id
-                  ? 'bg-purple-600 text-white shadow-xs font-semibold'
-                  : 'text-stone-600 hover:text-stone-900'
+                  ? 'bg-amber-600 text-white shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {r.label}
@@ -91,35 +96,41 @@ function RevenueLineChart({ data = [], range, setRange }) {
       </div>
 
       {/* SVG Chart Frame */}
-      <div className="relative w-full h-[260px] bg-stone-50/60 rounded-xl border border-stone-100 p-2 overflow-hidden shadow-inner">
+      <div className="relative w-full h-[260px] bg-slate-50 rounded-2xl border border-slate-200 p-2 overflow-hidden shadow-xs">
         {/* Y Axis Grid Lines */}
-        <div className="absolute inset-0 px-8 py-6 flex flex-col justify-between pointer-events-none opacity-20">
-          <div className="border-b border-stone-400 w-full" />
-          <div className="border-b border-stone-400 w-full" />
-          <div className="border-b border-stone-400 w-full" />
-          <div className="border-b border-stone-400 w-full" />
+        <div className="absolute inset-x-8 inset-y-6 flex flex-col justify-between pointer-events-none opacity-40">
+          <div className="border-b border-slate-300 w-full" />
+          <div className="border-b border-slate-300 w-full" />
+          <div className="border-b border-slate-300 w-full" />
+          <div className="border-b border-slate-300 w-full" />
         </div>
 
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full h-full overflow-visible"
+          preserveAspectRatio="none"
+        >
           <defs>
-            <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#9333EA" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#9333EA" stopOpacity="0.0" />
+            <linearGradient id="revenueLightGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
           {/* Area Fill */}
-          {areaString && <polygon points={areaString} fill="url(#revenueFill)" />}
+          {areaString && (
+            <polygon points={areaString} fill="url(#revenueLightGradient)" />
+          )}
 
-          {/* Line Stroke */}
+          {/* Path Line */}
           {pointsString && (
             <polyline
-              points={pointsString}
               fill="none"
-              stroke="#7C3AED"
+              stroke="#d97706"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
+              points={pointsString}
             />
           )}
 
@@ -130,27 +141,34 @@ function RevenueLineChart({ data = [], range, setRange }) {
             const isHovered = hoveredPoint === idx;
 
             return (
-              <g key={idx} className="cursor-pointer" onMouseEnter={() => setHoveredPoint(idx)} onMouseLeave={() => setHoveredPoint(null)}>
+              <g key={d.label || idx}>
                 <circle
                   cx={x}
                   cy={y}
-                  r={isHovered ? 6 : 3.5}
-                  className="fill-white stroke-purple-600 transition-all duration-200"
+                  r={isHovered ? 6 : 4}
+                  fill="#d97706"
+                  stroke="#ffffff"
                   strokeWidth="2"
+                  className="transition-all duration-150 cursor-pointer"
+                  onMouseEnter={() => setHoveredPoint(idx)}
+                  onMouseLeave={() => setHoveredPoint(null)}
                 />
               </g>
             );
           })}
         </svg>
 
-        {/* Hover Tooltip */}
+        {/* Floating Tooltip */}
         {hoveredPoint !== null && data[hoveredPoint] && (
-          <div
-            className="absolute top-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-md text-xs font-sans pointer-events-none"
-          >
-            <div className="text-stone-500 text-[10px]">{data[hoveredPoint].label}</div>
-            <div className="font-serif font-bold text-stone-900">
-              ₹{Number(data[hoveredPoint].revenue).toLocaleString('en-IN')}
+          <div className="absolute top-4 left-6 bg-white border border-amber-300 p-2.5 rounded-xl shadow-lg pointer-events-none text-xs space-y-0.5 animate-in fade-in">
+            <div className="text-[10px] font-mono text-slate-500 uppercase">
+              {data[hoveredPoint].label}
+            </div>
+            <div className="font-bold text-amber-800 text-sm">
+              ₹{Number(data[hoveredPoint].revenue || 0).toLocaleString('en-IN')}
+            </div>
+            <div className="text-[10px] text-slate-600">
+              {data[hoveredPoint].ordersCount || 0} customer orders
             </div>
           </div>
         )}
@@ -159,42 +177,40 @@ function RevenueLineChart({ data = [], range, setRange }) {
   );
 }
 
-// Donut Chart for Statuses
-function OrderStatusDonut({ statusDistribution = [] }) {
-  const total = statusDistribution.reduce((acc, s) => acc + s.count, 0);
-
+// Order Status Horizontal Stack
+function OrderStatusHorizontalStack({ distribution = [] }) {
   return (
-    <div className="p-5 rounded-2xl bg-white/95 border border-stone-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
+    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-serif font-bold text-stone-900 flex items-center gap-1.5">
-          <div className="p-1 rounded-lg bg-purple-50 text-purple-700">
-            <PieChart className="w-3.5 h-3.5" />
-          </div>
-          Order Status Breakdown
+        <h4 className="text-xs font-serif font-bold text-slate-900 flex items-center gap-1.5">
+          <PieChart className="w-4 h-4 text-amber-700" />
+          Fulfillment Status Distribution
         </h4>
-        <span className="text-[10px] font-sans text-stone-500">
-          {total} Total Orders
+        <span className="text-[10px] font-mono text-slate-500">
+          Live Breakdown
         </span>
       </div>
 
       <div className="space-y-3">
-        {statusDistribution.map((item) => {
-          const percent = total > 0 ? Math.round((item.count / total) * 100) : 0;
+        {distribution.map((item) => {
+          const total = distribution.reduce((sum, i) => sum + i.count, 0) || 1;
+          const percent = Math.round((item.count / total) * 100);
+
           return (
-            <div key={item.label} className="space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-stone-700 flex items-center gap-1.5 font-medium">
+            <div key={item.status} className="space-y-1.5 text-xs">
+              <div className="flex justify-between items-center text-[11px]">
+                <span className="font-semibold text-slate-700 capitalize flex items-center gap-1.5">
                   <span
-                    className="w-2.5 h-2.5 rounded-full"
+                    className="w-2 h-2 rounded-full"
                     style={{ backgroundColor: item.color }}
                   />
-                  {item.label}
+                  {item.status}
                 </span>
-                <span className="font-sans text-stone-500 text-[11px]">
-                  <strong className="text-stone-900">{item.count}</strong> ({percent}%)
+                <span className="font-mono text-slate-600">
+                  {item.count} orders ({percent}%)
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
@@ -214,42 +230,40 @@ function OrderStatusDonut({ statusDistribution = [] }) {
 // Category Performance Widget
 function CategoryPerformanceWidget({ categories = [] }) {
   return (
-    <div className="p-5 rounded-2xl bg-white/95 border border-stone-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
+    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-serif font-bold text-stone-900 flex items-center gap-1.5">
-          <div className="p-1 rounded-lg bg-amber-50 text-amber-700">
-            <BarChart3 className="w-3.5 h-3.5" />
-          </div>
+        <h4 className="text-xs font-serif font-bold text-slate-900 flex items-center gap-1.5">
+          <BarChart3 className="w-4 h-4 text-amber-700" />
           Category Distribution &amp; Sales
         </h4>
-        <span className="text-[10px] font-sans text-stone-500">
+        <span className="text-[10px] font-mono text-slate-500">
           {categories.length} Categories
         </span>
       </div>
 
-      <div className="space-y-2.5 max-h-64 overflow-y-auto scrollbar-thin scrollbar-thumb-stone-200 pr-1">
+      <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
         {categories.length === 0 ? (
-          <div className="text-xs text-stone-400 text-center py-4">
+          <div className="text-xs text-slate-400 text-center py-4">
             No category distribution available.
           </div>
         ) : (
           categories.map((cat) => (
             <div
               key={cat.name}
-              className="p-3 rounded-xl bg-stone-50/70 border border-stone-100 flex items-center justify-between gap-3 text-xs"
+              className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 text-xs shadow-xs"
             >
               <div>
-                <div className="font-semibold text-stone-900">{cat.name}</div>
-                <div className="text-[10px] font-sans text-stone-500">
+                <div className="font-semibold text-slate-900">{cat.name}</div>
+                <div className="text-[10px] font-mono text-slate-500">
                   {cat.productCount} specimens • {cat.totalStock} units in vault
                 </div>
               </div>
 
               <div className="text-right">
-                <div className="font-serif font-bold text-stone-900">
+                <div className="font-bold text-amber-800">
                   ₹{cat.revenue.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[10px] font-sans text-emerald-700 font-medium">
+                <div className="text-[10px] font-mono text-emerald-700 font-semibold">
                   {cat.salesCount} sold
                 </div>
               </div>
@@ -273,21 +287,19 @@ function InventoryHealthWidget({ metrics = {} }) {
   const outOfStockPct = Math.round((outOfStock / total) * 100) || 0;
 
   return (
-    <div className="p-5 rounded-2xl bg-white/95 border border-stone-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
+    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-serif font-bold text-stone-900 flex items-center gap-1.5">
-          <div className="p-1 rounded-lg bg-emerald-50 text-emerald-700">
-            <Package className="w-3.5 h-3.5" />
-          </div>
+        <h4 className="text-xs font-serif font-bold text-slate-900 flex items-center gap-1.5">
+          <Package className="w-4 h-4 text-amber-700" />
           Inventory Health Overview
         </h4>
-        <span className="text-[10px] font-sans text-emerald-700 font-semibold">
+        <span className="text-[10px] font-mono text-emerald-700 font-semibold">
           {inStockPct}% Optimal
         </span>
       </div>
 
       {/* Multi-segment Progress Bar */}
-      <div className="w-full h-3 bg-stone-100 rounded-full overflow-hidden flex gap-0.5 p-0.5 border border-stone-200">
+      <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden flex gap-0.5 p-0.5 border border-slate-200">
         <div
           style={{ width: `${Math.max(inStockPct, 5)}%` }}
           className="h-full bg-emerald-500 rounded-l-full"
@@ -295,7 +307,7 @@ function InventoryHealthWidget({ metrics = {} }) {
         />
         <div
           style={{ width: `${lowStockPct}%` }}
-          className="h-full bg-amber-400"
+          className="h-full bg-amber-500"
           title={`Low Stock: ${lowStock}`}
         />
         <div
@@ -306,17 +318,17 @@ function InventoryHealthWidget({ metrics = {} }) {
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1">
-        <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100">
-          <div className="text-[10px] font-sans text-emerald-700 font-medium">In Stock</div>
-          <div className="font-serif font-bold text-stone-900">{inStock - lowStock - outOfStock}</div>
+        <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div className="text-[10px] font-mono text-emerald-800 font-semibold">In Stock</div>
+          <div className="font-bold text-slate-900">{inStock - lowStock - outOfStock}</div>
         </div>
-        <div className="p-2 rounded-xl bg-amber-50 border border-amber-100">
-          <div className="text-[10px] font-sans text-amber-800 font-medium">Low Stock</div>
-          <div className="font-serif font-bold text-stone-900">{lowStock}</div>
+        <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
+          <div className="text-[10px] font-mono text-amber-800 font-semibold">Low Stock</div>
+          <div className="font-bold text-slate-900">{lowStock}</div>
         </div>
-        <div className="p-2 rounded-xl bg-rose-50 border border-rose-100">
-          <div className="text-[10px] font-sans text-rose-700 font-medium">Out of Stock</div>
-          <div className="font-serif font-bold text-stone-900">{outOfStock}</div>
+        <div className="p-2 rounded-xl bg-rose-50 border border-rose-200">
+          <div className="text-[10px] font-mono text-rose-800 font-semibold">Out of Stock</div>
+          <div className="font-bold text-slate-900">{outOfStock}</div>
         </div>
       </div>
     </div>
@@ -344,20 +356,36 @@ export default function AdminAnalyticsSection({
   }, [orders]);
 
   return (
-    <section className="space-y-6">
-      {/* Top Banner */}
-      <div className="p-6 rounded-2xl bg-white/95 border border-stone-200/80 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
-        <RevenueLineChart
-          data={revenueTrendData}
-          range={revenueRange}
-          setRange={setRevenueRange}
-        />
+    <section className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
+      {/* Top Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h3 className="text-base font-serif font-bold text-slate-900 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-amber-700" />
+            Executive Intelligence &amp; Real-Time Sales Metrics
+          </h3>
+          <p className="text-xs text-slate-500">
+            Computed dynamically from verified customer orders and product catalog inventory.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
+          <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+          <span>Real-Time Engine Active</span>
+        </div>
       </div>
 
-      {/* Grid of Specialized Analytics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <OrderStatusDonut statusDistribution={statusDistribution} />
+      {/* Main Interactive Chart Frame */}
+      <RevenueLineChart
+        data={revenueTrendData}
+        range={revenueRange}
+        setRange={setRevenueRange}
+      />
+
+      {/* 3-Column Auxiliary Analytics Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
         <CategoryPerformanceWidget categories={categoryPerformance} />
+        <OrderStatusHorizontalStack distribution={statusDistribution} />
         <InventoryHealthWidget metrics={metrics} />
       </div>
     </section>

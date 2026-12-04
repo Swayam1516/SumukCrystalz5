@@ -1,8 +1,16 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'Sumuk Crystalz 5 | Founder Sanctum Executive Portal',
-  description: 'Executive Performance Sanctum & Real-Time Key Performance Indicators for Sumuk Crystalz 5',
+  title: 'Sumuk Crystalz 5 | Founder Admin Sanctuary | Soumyaa Naveen',
+  description: 'Enterprise Vault Management & Order Fulfillment Sanctuary for Sumuk Crystalz 5',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '32x32' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/icon.svg',
+  },
   robots: {
     index: false,
     follow: false,
@@ -10,23 +18,23 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: '#F8F6F2',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function AdminRootLayout({ children }) {
   return (
-    <html lang="en" className="light">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#F8F6F2] text-[#29242D] font-sans antialiased selection:bg-[#EAE2F2] selection:text-[#79539B]">
+      <body className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased selection:bg-amber-500 selection:text-white">
         {children}
       </body>
     </html>

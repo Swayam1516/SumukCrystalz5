@@ -53,13 +53,14 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-razorpay-signature'],
 }));
 
-// Capture raw body for Razorpay webhook verification
+// Capture raw body for Razorpay webhook verification and allow generous payloads for crystal media
 app.use(express.json({
+  limit: '50mb',
   verify: (req, res, buf) => {
     req.rawBody = buf;
   }
 }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Global Rate Limiter
 app.use(generalLimiter);

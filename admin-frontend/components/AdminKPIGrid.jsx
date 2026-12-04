@@ -8,33 +8,32 @@ import {
   AlertTriangle,
   ShoppingBag,
   Clock,
+  Truck,
   CheckCircle2,
   XCircle,
-  Coins,
+  DollarSign,
   TrendingUp,
   Calendar,
   Users,
-  Layers,
+  Sparkles,
   ArrowUpRight,
-  ArrowRight,
+  Layers,
 } from 'lucide-react';
-import { CardCornerCrystal, MarblePedestalShowcase } from './CrystalArtwork';
 
-// Animated Number Counter Component
 function AnimatedCounter({ value, prefix = '', suffix = '', isCurrency = false }) {
   const [displayValue, setDisplayValue] = useState(0);
 
   useEffect(() => {
     const target = Number(value) || 0;
-    const duration = 700; // ms
+    const duration = 700;
     const frameRate = 1000 / 60;
-    const totalFrames = Math.max(1, Math.round(duration / frameRate));
+    const totalFrames = Math.round(duration / frameRate);
     let currentFrame = 0;
 
     const counter = setInterval(() => {
       currentFrame++;
       const progress = currentFrame / totalFrames;
-      const easeOut = 1 - Math.pow(1 - progress, 3);
+      const easeOut = 1 - (1 - progress) * (1 - progress);
       const current = Math.round(target * easeOut);
 
       setDisplayValue(current);
@@ -65,17 +64,16 @@ function AnimatedCounter({ value, prefix = '', suffix = '', isCurrency = false }
 
 export default function AdminKPIGrid({ metrics = {}, onNavigate }) {
   const cards = [
-    // ROW 1: 6 Cards
     {
       id: 'total-revenue',
       label: 'Total Revenue',
-      value: metrics.totalRevenue || 26771,
+      value: metrics.totalRevenue || 0,
       isCurrency: true,
       change: '+14.2%',
-      crystalType: 'citrine',
-      icon: Coins,
-      iconBg: 'bg-[#FEF3C7]/60 text-[#D97706]',
-      pillStyle: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      isPositive: true,
+      icon: DollarSign,
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       tabTarget: 'analytics',
     },
     {
@@ -84,10 +82,10 @@ export default function AdminKPIGrid({ metrics = {}, onNavigate }) {
       value: metrics.thisMonthRevenue || 0,
       isCurrency: true,
       change: 'Active Month',
-      crystalType: 'amethyst',
+      isPositive: true,
       icon: TrendingUp,
-      iconBg: 'bg-[#DCFCE7]/70 text-[#16A34A]',
-      pillStyle: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+      iconColor: 'text-emerald-700',
+      iconBg: 'bg-emerald-50 border-emerald-200',
       tabTarget: 'analytics',
     },
     {
@@ -96,96 +94,82 @@ export default function AdminKPIGrid({ metrics = {}, onNavigate }) {
       value: metrics.todayRevenue || 0,
       isCurrency: true,
       change: '24h Window',
-      crystalType: 'citrine',
+      isPositive: true,
       icon: Calendar,
-      iconBg: 'bg-[#FEF3C7]/60 text-[#D97706]',
-      pillStyle: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       tabTarget: 'analytics',
     },
     {
       id: 'total-orders',
       label: 'Total Orders',
-      value: metrics.totalOrders || 12,
+      value: metrics.totalOrders || 0,
       isCurrency: false,
       change: 'All Time',
-      crystalType: 'amethyst',
+      isPositive: true,
       icon: ShoppingBag,
-      iconBg: 'bg-[#F3E8FF] text-[#9333EA]',
-      pillStyle: 'bg-[#FAF5FF] text-[#7E22CE] border-[#E9D5FF]',
+      iconColor: 'text-purple-700',
+      iconBg: 'bg-purple-50 border-purple-200',
       tabTarget: 'orders',
     },
     {
       id: 'pending-orders',
       label: 'Pending Orders',
-      value: metrics.pendingOrders || 9,
+      value: metrics.pendingOrders || 0,
       isCurrency: false,
       change: 'Awaiting Action',
-      crystalType: 'citrine',
+      isPositive: metrics.pendingOrders === 0,
       icon: Clock,
-      iconBg: 'bg-[#FEF3C7]/60 text-[#D97706]',
-      pillStyle: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       tabTarget: 'orders',
     },
     {
       id: 'processing-orders',
       label: 'Processing Orders',
-      value: metrics.processingOrders || 3,
+      value: metrics.processingOrders || 0,
       isCurrency: false,
       change: 'In Progress',
-      crystalType: 'celestite',
+      isPositive: true,
       icon: Layers,
-      iconBg: 'bg-[#E0F2FE] text-[#0284C7]',
-      pillStyle: 'bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]',
+      iconColor: 'text-blue-700',
+      iconBg: 'bg-blue-50 border-blue-200',
       tabTarget: 'orders',
     },
-
-    // ROW 2: 6 Cards
     {
       id: 'delivered-orders',
       label: 'Delivered Orders',
       value: metrics.deliveredOrders || 0,
       isCurrency: false,
-      change: 'Completed',
-      crystalType: 'emerald',
+      change: 'Fulfilled',
+      isPositive: true,
       icon: CheckCircle2,
-      iconBg: 'bg-[#DCFCE7]/70 text-[#16A34A]',
-      pillStyle: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-      tabTarget: 'orders',
-    },
-    {
-      id: 'cancelled-orders',
-      label: 'Cancelled Orders',
-      value: metrics.cancelledOrders || 0,
-      isCurrency: false,
-      change: 'Voided',
-      crystalType: 'rose',
-      icon: XCircle,
-      iconBg: 'bg-[#FFE4E6] text-[#E11D48]',
-      pillStyle: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+      iconColor: 'text-emerald-700',
+      iconBg: 'bg-emerald-50 border-emerald-200',
       tabTarget: 'orders',
     },
     {
       id: 'total-products',
-      label: 'Total Products',
-      value: metrics.totalProducts || 4,
+      label: 'Crystal Specimens',
+      value: metrics.totalProducts || 0,
       isCurrency: false,
-      change: 'Masterworks',
-      crystalType: 'citrine',
+      change: 'In Catalog',
+      isPositive: true,
       icon: Package,
-      iconBg: 'bg-[#FEF3C7]/60 text-[#D97706]',
-      pillStyle: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       tabTarget: 'inventory',
     },
     {
       id: 'active-products',
-      label: 'Active Products',
-      value: metrics.activeProducts || 4,
+      label: 'Active & Consecrated',
+      value: metrics.activeProducts || 0,
       isCurrency: false,
-      change: 'Published',
-      crystalType: 'emerald',
+      change: 'Online Store',
+      isPositive: true,
       icon: PackageCheck,
-      iconBg: 'bg-[#DCFCE7]/70 text-[#16A34A]',
-      pillStyle: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+      iconColor: 'text-emerald-700',
+      iconBg: 'bg-emerald-50 border-emerald-200',
       tabTarget: 'inventory',
     },
     {
@@ -194,10 +178,10 @@ export default function AdminKPIGrid({ metrics = {}, onNavigate }) {
       value: metrics.lowStockCount || 0,
       isCurrency: false,
       change: '≤ 5 Units',
-      crystalType: 'citrine',
+      isPositive: metrics.lowStockCount === 0,
       icon: AlertTriangle,
-      iconBg: 'bg-[#FEF3C7]/60 text-[#D97706]',
-      pillStyle: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      iconColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 border-amber-200',
       tabTarget: 'action-center',
     },
     {
@@ -206,74 +190,41 @@ export default function AdminKPIGrid({ metrics = {}, onNavigate }) {
       value: metrics.outOfStockCount || 0,
       isCurrency: false,
       change: '0 Inventory',
-      crystalType: 'rose',
+      isPositive: metrics.outOfStockCount === 0,
       icon: PackageX,
-      iconBg: 'bg-[#FFE4E6] text-[#E11D48]',
-      pillStyle: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+      iconColor: 'text-rose-700',
+      iconBg: 'bg-rose-50 border-rose-200',
       tabTarget: 'action-center',
+    },
+    {
+      id: 'total-customers',
+      label: 'Total Customers',
+      value: metrics.totalCustomers || 0,
+      isCurrency: false,
+      change: 'Registered',
+      isPositive: true,
+      icon: Users,
+      iconColor: 'text-indigo-700',
+      iconBg: 'bg-indigo-50 border-indigo-200',
+      tabTarget: 'customers',
     },
   ];
 
-  // Card 13: Total Patrons (Row 3, Col 1)
-  const patronCard = {
-    id: 'total-customers',
-    label: 'Total Patrons',
-    value: metrics.totalCustomers || 16,
-    isCurrency: false,
-    change: 'Registered',
-    crystalType: 'amethyst',
-    icon: Users,
-    iconBg: 'bg-[#F3E8FF] text-[#9333EA]',
-    pillStyle: 'bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE]',
-    tabTarget: 'customers',
-  };
-
   return (
-    <section className="space-y-6 relative">
-      {/* Background Subtle Crystal Clusters and Ethereal Aura in Top-Right */}
-      <div className="absolute -top-10 right-0 sm:right-20 w-80 h-48 pointer-events-none opacity-30 select-none overflow-hidden">
-        <svg viewBox="0 0 240 160" className="w-full h-full text-purple-300 fill-current opacity-70">
-          <polygon points="120,160 145,40 170,70 155,160" opacity="0.6" />
-          <polygon points="145,40 170,70 185,160 165,160" opacity="0.8" />
-          <polygon points="90,160 115,70 135,95 125,160" opacity="0.5" />
-          <polygon points="150,160 180,85 205,110 190,160" opacity="0.4" />
-        </svg>
-      </div>
-
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 relative z-10">
-        <div>
-          {/* Subtitle with Gold Line */}
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[11px] font-sans font-semibold text-stone-500 tracking-[0.2em] uppercase">
-              EXECUTIVE OVERVIEW
-            </span>
-            <div className="w-12 h-[1.5px] bg-gradient-to-r from-[#C8A65E] via-[#C8A65E]/70 to-transparent" />
-          </div>
-
-          {/* Luxury Serif Title */}
-          <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-serif font-bold text-[#29242D] tracking-tight leading-tight">
+    <section className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+          <h2 className="text-sm font-serif font-bold text-slate-800 uppercase tracking-wider">
             Real-Time Key Performance Indicators
-          </h1>
+          </h2>
         </div>
-
-        {/* Status indicator on the right */}
-        <div className="flex items-center gap-2 text-xs text-[#29242D]/60 self-start sm:self-auto pb-1">
-          <span className="font-medium text-[#29242D]/80">Live Synced</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <button
-            type="button"
-            onClick={() => onNavigate && onNavigate('analytics')}
-            className="font-medium text-[#29242D] hover:text-[#79539B] flex items-center gap-1 transition-colors"
-          >
-            <span>13 Metrics</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <span className="text-[11px] font-mono text-slate-500">
+          Live Synced • 12 Metrics
+        </span>
       </div>
 
-      {/* Main 6-Column Grid for Rows 1 & 2 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 relative z-10">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
         {cards.map((card) => {
           const Icon = card.icon;
 
@@ -281,111 +232,38 @@ export default function AdminKPIGrid({ metrics = {}, onNavigate }) {
             <div
               key={card.id}
               onClick={() => onNavigate && onNavigate(card.tabTarget)}
-              className="group relative bg-white/85 backdrop-blur-md rounded-2xl border border-[#EAE2F2] hover:border-[#79539B]/40 shadow-[0_4px_20px_rgba(41,36,45,0.03)] hover:shadow-[0_10px_25px_rgba(121,83,155,0.08)] hover:-translate-y-1 transition-all duration-300 p-4 min-h-[148px] flex flex-col justify-between cursor-pointer overflow-hidden"
+              className="group p-4 rounded-2xl bg-white border border-slate-200 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 cursor-pointer flex flex-col justify-between"
             >
-              {/* Card Top: Icon & Trend Pill */}
-              <div className="flex items-center justify-between gap-1.5 relative z-10">
-                <div className={`p-2 rounded-xl ${card.iconBg} flex items-center justify-center transition-transform duration-300 group-hover:scale-105 shadow-sm`}>
-                  <Icon className="w-4 h-4 stroke-[2.2]" />
+              {/* Header: Icon & Trend Pill */}
+              <div className="flex items-center justify-between gap-2">
+                <div className={`p-2.5 rounded-xl border ${card.iconBg} group-hover:scale-105 transition-transform`}>
+                  <Icon className={`w-4 h-4 ${card.iconColor}`} />
                 </div>
 
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${card.pillStyle} flex items-center gap-0.5 tracking-tight whitespace-nowrap shadow-xs`}
-                >
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1">
                   {card.change}
-                  <ArrowUpRight className="w-2.5 h-2.5 opacity-80" />
+                  <ArrowUpRight className="w-2.5 h-2.5 opacity-60" />
                 </span>
               </div>
 
-              {/* Card Center: Label & Big Metric Value */}
-              <div className="mt-3 relative z-10">
-                <div className="text-[11px] font-medium text-[#29242D]/60 truncate">
+              {/* Body: Label & Value */}
+              <div className="mt-4 space-y-1">
+                <div className="text-[11px] font-medium text-slate-500 truncate">
                   {card.label}
                 </div>
-                <div className="text-xl sm:text-[22px] font-sans font-bold tabular-nums text-[#29242D] tracking-tight mt-0.5">
+                <div className="text-lg sm:text-xl font-serif font-bold text-slate-900 tracking-tight group-hover:text-amber-800 transition-colors">
                   <AnimatedCounter value={card.value} isCurrency={card.isCurrency} />
                 </div>
               </div>
 
-              {/* Card Bottom: View Details Link */}
-              <div className="mt-2 pt-2 border-t border-[#EAE2F2]/60 flex items-center gap-1 text-[10px] font-medium text-[#29242D]/50 group-hover:text-[#79539B] transition-colors relative z-10">
+              {/* Bottom Subtle Link */}
+              <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] font-mono text-slate-400 group-hover:text-amber-700">
                 <span>View Details</span>
-                <span className="transform group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+                <span>&rarr;</span>
               </div>
-
-              {/* Translucent Gemstone Artwork in bottom right corner */}
-              <CardCornerCrystal type={card.crystalType} />
             </div>
           );
         })}
-      </div>
-
-      {/* Row 3: Card 13 (Total Patrons) on the left + Pedestal Showcase on the right */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 relative z-10 items-end">
-        {/* Card 13: Total Patrons */}
-        <div
-          onClick={() => onNavigate && onNavigate(patronCard.tabTarget)}
-          className="group relative bg-white/85 backdrop-blur-md rounded-2xl border border-[#EAE2F2] hover:border-[#79539B]/40 shadow-[0_4px_20px_rgba(41,36,45,0.03)] hover:shadow-[0_10px_25px_rgba(121,83,155,0.08)] hover:-translate-y-1 transition-all duration-300 p-4 min-h-[148px] flex flex-col justify-between cursor-pointer overflow-hidden col-span-1"
-        >
-          {/* Top: Icon & Trend Pill */}
-          <div className="flex items-center justify-between gap-1.5 relative z-10">
-            <div className={`p-2 rounded-xl ${patronCard.iconBg} flex items-center justify-center transition-transform duration-300 group-hover:scale-105 shadow-sm`}>
-              <Users className="w-4 h-4 stroke-[2.2]" />
-            </div>
-
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${patronCard.pillStyle} flex items-center gap-0.5 tracking-tight whitespace-nowrap shadow-xs`}
-            >
-              {patronCard.change}
-              <ArrowUpRight className="w-2.5 h-2.5 opacity-80" />
-            </span>
-          </div>
-
-          {/* Center: Label & Big Metric Value */}
-          <div className="mt-3 relative z-10">
-            <div className="text-[11px] font-medium text-[#29242D]/60 truncate">
-              {patronCard.label}
-            </div>
-            <div className="text-xl sm:text-[22px] font-sans font-bold tabular-nums text-[#29242D] tracking-tight mt-0.5">
-              <AnimatedCounter value={patronCard.value} isCurrency={false} />
-            </div>
-          </div>
-
-          {/* Bottom: View Details Link */}
-          <div className="mt-2 pt-2 border-t border-[#EAE2F2]/60 flex items-center gap-1 text-[10px] font-medium text-[#29242D]/50 group-hover:text-[#79539B] transition-colors relative z-10">
-            <span>View Details</span>
-            <span className="transform group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-          </div>
-
-          {/* Corner Gemstone */}
-          <CardCornerCrystal type={patronCard.crystalType} />
-        </div>
-
-        {/* Showcase Area: 3D Marble Pedestal with Glowing Purple Amethyst Cluster */}
-        <div className="hidden lg:flex lg:col-span-5 items-end justify-end pr-8 overflow-visible relative">
-          {/* Gentle background ribbon curve */}
-          <div className="absolute bottom-6 right-20 w-[480px] h-[70px] pointer-events-none opacity-40">
-            <svg viewBox="0 0 480 70" fill="none" className="w-full h-full">
-              <path
-                d="M10 50 C120 10 240 65 470 15"
-                stroke="url(#ribbonGold)"
-                strokeWidth="1.5"
-                fill="none"
-              />
-              <defs>
-                <linearGradient id="ribbonGold" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#C8A65E" stopOpacity="0" />
-                  <stop offset="40%" stopColor="#C8A65E" stopOpacity="0.6" />
-                  <stop offset="80%" stopColor="#E5CB90" stopOpacity="0.8" />
-                  <stop offset="100%" stopColor="#C8A65E" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-
-          {/* 3D Pedestal Showcase */}
-          <MarblePedestalShowcase className="w-96 -mb-4" />
-        </div>
       </div>
     </section>
   );
