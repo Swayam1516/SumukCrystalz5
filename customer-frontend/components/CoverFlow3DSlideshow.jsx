@@ -200,18 +200,12 @@ export default function CoverFlow3DSlideshow({ className = '' }) {
                   )}
                 </div>
 
-                {/* Bottom Badges: 100% Natural + Floating 3D Gem Badge */}
-                <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between z-10 pointer-events-none">
+                {/* Bottom Badge: 100% Natural */}
+                <div className="absolute bottom-3 left-3 flex items-end justify-between z-10 pointer-events-none">
                   <div className="px-2.5 py-1 rounded-full bg-stone-900/85 backdrop-blur-md border border-amber-400/40 text-amber-300 text-[10px] font-mono font-semibold flex items-center gap-1 shadow-md">
                     <ShieldCheck className="w-3 h-3 text-amber-400" />
                     <span>100% NATURAL</span>
                   </div>
-
-                  {isCenter && !isInspecting3D && (
-                    <div className="pointer-events-auto" title="Interactive 3D Crystal Resonance">
-                      <CrystalShowcaseBadge3D productName={product.name} mode="badge" />
-                    </div>
-                  )}
                 </div>
               </div>
 

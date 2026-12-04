@@ -223,21 +223,21 @@ export default function Header() {
                       : 'bg-white border-[#EAE2F2] hover:border-[#D8CBE4] text-[#29242D]'
                   }`}
                   aria-expanded={userDropdownOpen}
-                  title="Patron Profile & Orders"
+                  title="Customer Profile & Orders"
                 >
                   {isCurrentAdmin ? (
                     <Crown className="w-3.5 h-3.5 text-[#C8A65E]" />
                   ) : (
                     <User className={`w-3.5 h-3.5 ${isHomepage ? 'text-[#D4AF37]' : 'text-[#79539B]'}`} />
                   )}
-                  <span className="max-w-[110px] truncate">{currentUser.name?.split(' ')[0] || 'Patron'}</span>
+                  <span className="max-w-[110px] truncate">{currentUser.name?.split(' ')[0] || 'Customer'}</span>
                   <ChevronDown className={`w-3 h-3 text-stone-400 transition-transform duration-200 ${userDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {userDropdownOpen && (
                   <div className="absolute right-0 top-full mt-3 w-64 py-2 bg-white/95 border border-[#EAE2F2] rounded-2xl shadow-xl z-50 text-xs font-sans space-y-1 backdrop-blur-xl animate-fade-in text-[#29242D]">
                     <div className="px-4 py-2.5 border-b border-[#EAE2F2]">
-                      <p className="font-bold text-[#29242D] truncate">{currentUser.name || 'Sacred Patron'}</p>
+                      <p className="font-bold text-[#29242D] truncate">{currentUser.name || 'Valued Customer'}</p>
                       <p className="text-[10px] text-stone-500 truncate">{currentUser.email}</p>
                     </div>
 
@@ -356,21 +356,6 @@ export default function Header() {
               >
                 {cartCount}
               </span>
-            </button>
-
-            {/* Vertical Divider */}
-            <div className={`h-6 w-px mx-1 hidden sm:block ${isHomepage ? 'bg-white/20' : 'bg-[#EAE2F2]'}`} />
-
-            {/* Menu toggle */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`p-1.5 sm:p-2 transition-colors cursor-pointer flex items-center justify-center ${
-                isHomepage ? 'text-white hover:text-[#D4AF37]' : 'text-[#29242D] hover:text-[#79539B]'
-              }`}
-              aria-label="Toggle Menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 stroke-[1.8]" />}
             </button>
           </div>
         </div>

@@ -330,11 +330,11 @@ export default function AdminDashboardPage() {
     const targetId = deletingProduct.id || deletingProduct.slug;
     setProducts((prev) => prev.filter((p) => p.id !== targetId && p.slug !== targetId));
 
-    if (deletingProduct.id) {
-      await deleteProductFromSupabase(deletingProduct.id);
+    if (deletingProduct.id || deletingProduct.slug) {
+      await deleteProductFromSupabase(deletingProduct.id || deletingProduct.slug, deletingProduct.slug || '');
     }
 
-    addToast(`🗑️ "${deletingProduct.name || deletingProduct.title}" removed from Supabase and catalog.`, 'info');
+    addToast(`🗑️ "${deletingProduct.name || deletingProduct.title}" removed from catalog.`, 'info');
     setDeletingProduct(null);
   };
 
@@ -355,7 +355,7 @@ export default function AdminDashboardPage() {
       setProducts((prev) => prev.filter((p) => !ids.includes(p.id || p.slug)));
       for (const id of ids) {
         const prod = products.find((p) => p.id === id || p.slug === id);
-        if (prod?.id) await deleteProductFromSupabase(prod.id);
+        if (prod?.id || prod?.slug) await deleteProductFromSupabase(prod.id || prod.slug, prod.slug || '');
       }
       addToast(`🗑️ Bulk deleted ${ids.length} specimens from Supabase.`, 'info');
     } else if (type === 'FEATURE') {
@@ -381,11 +381,15 @@ export default function AdminDashboardPage() {
         setDeliverySettings(res.settings);
         const isOn = res.settings.delivery_charges_enabled !== false;
         const codOn = Boolean(res.settings.cod_enabled);
-        addToast(
-          `✨ Checkout settings saved — Delivery: ${
-            isOn ? `ON (₹${Number(res.settings.delivery_charge_amount ?? 80)})` : 'FREE'
-          } • COD: ${codOn ? 'ENABLED' : 'OFF'}`
-        );
+        if (res.warning) {
+          addToast(res.warning, 'info');
+        } else {
+          addToast(
+            `✨ Checkout settings saved — Delivery: ${
+              isOn ? `ON (₹${Number(res.settings.delivery_charge_amount ?? 80)})` : 'FREE'
+            } • COD: ${codOn ? 'ENABLED' : 'OFF'}`
+          );
+        }
       } else {
         throw new Error(res.error || 'Failed to save shipping settings');
       }

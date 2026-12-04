@@ -392,22 +392,48 @@ export async function getSupabaseProductBySlug(slugOrId) {
 /**
  * Delete product and cascading variants / images from Supabase
  */
-export async function deleteProductFromSupabase(productId) {
+export async function deleteProductFromSupabase(productId, productSlug = '') {
   try {
-    if (!productId) throw new Error('Product ID is required.');
-    const { error } = await supabase.from('products').delete().eq('id', productId);
-    if (error) throw error;
+    if (!productId && !productSlug) throw new Error('Product ID is required.');
+    const idStr = String(productId || '').trim();
+    const slugStr = String(productSlug || '').trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr);
+
+    if (isUuid) {
+      // Remove child variants/images first to prevent foreign-key 400/409 errors
+      await Promise.allSettled([
+        supabase.from('product_variants').delete().eq('product_id', idStr),
+        supabase.from('product_images').delete().eq('product_id', idStr),
+      ]);
+
+      const { error } = await supabase.from('products').delete().eq('id', idStr);
+      if (error) {
+        // Fallback: if referenced by past orders/reviews, archive gracefully instead of throwing 400
+        if (error.code === '23503' || String(error.message || '').toLowerCase().includes('foreign key')) {
+          await supabase.from('products').update({ active: false, updated_at: new Date().toISOString() }).eq('id', idStr);
+        } else {
+          throw error;
+        }
+      }
+    } else if (slugStr || idStr) {
+      // Non-UUID local/catalog IDs cannot match UUID `id` column; match by `slug` only if present
+      const targetSlug = slugStr || idStr;
+      await supabase.from('products').delete().eq('slug', targetSlug);
+    }
+
     if (typeof window !== 'undefined') {
       try {
         const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-        const updated = stored.filter((p) => p.id !== productId && p.slug !== productId);
+        const updated = stored.filter(
+          (p) => p.id !== idStr && p.slug !== idStr && (!slugStr || (p.id !== slugStr && p.slug !== slugStr))
+        );
         localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
       } catch (_) {}
     }
     return { success: true, error: null };
   } catch (err) {
-    console.error('Delete product error:', err);
-    return { success: false, error: err.message || err };
+    console.warn('Delete product notice:', err?.message || err);
+    return { success: false, error: err?.message || String(err) };
   }
 }
 
@@ -416,19 +442,21 @@ export async function deleteProductFromSupabase(productId) {
  */
 export async function toggleProductStatusInSupabase(productId, active) {
   try {
+    const idStr = String(productId || '').trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr);
     const { data, error } = await supabase
       .from('products')
       .update({ active, updated_at: new Date().toISOString() })
-      .eq('id', productId)
+      .eq(isUuid ? 'id' : 'slug', idStr)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
-    const normalized = normalizeProduct(data);
+    const normalized = data ? normalizeProduct(data) : null;
     if (typeof window !== 'undefined') {
       try {
         const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-        const updated = stored.map((p) => (p.id === productId ? { ...p, active, isActive: active } : p));
+        const updated = stored.map((p) => (p.id === idStr || p.slug === idStr ? { ...p, active, isActive: active } : p));
         localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
       } catch (_) {}
     }
@@ -799,19 +827,33 @@ export async function updateSupabaseDeliverySettings(payload) {
   };
 
   let storeErr = null;
+  let schemaNeedsMigration = false;
   try {
     const { error } = await supabase
       .from('store_settings')
       .upsert(storeRecord, { onConflict: 'id' });
-    if (error) storeErr = error;
+    if (error) {
+      const msg = String(error.message || '');
+      if (msg.includes('cod_enabled') || error.code === 'PGRST204' || error.code === '42703') {
+        schemaNeedsMigration = true;
+        const { cod_enabled: _omit, ...storeWithoutCod } = storeRecord;
+        const retryRes = await supabase
+          .from('store_settings')
+          .upsert(storeWithoutCod, { onConflict: 'id' });
+        if (retryRes.error) storeErr = retryRes.error;
+      } else {
+        storeErr = error;
+      }
+    }
   } catch (err) {
     storeErr = err;
   }
 
   try {
+    const { cod_enabled: _omitDelivCod, ...deliveryBase } = deliveryRecord;
     await supabase
       .from('delivery_settings')
-      .upsert(deliveryRecord, { onConflict: 'id' });
+      .upsert(deliveryBase, { onConflict: 'id' });
   } catch (_) {}
 
   if (typeof window !== 'undefined') {
@@ -825,6 +867,15 @@ export async function updateSupabaseDeliverySettings(payload) {
       success: false,
       settings: combined,
       error: storeErr.message || 'Run supabase-admin-storefront-controls.sql to create store_settings table.',
+    };
+  }
+
+  if (schemaNeedsMigration) {
+    return {
+      success: true,
+      settings: combined,
+      warning: 'Delivery settings saved, but cod_enabled column is missing in Supabase. Re-run supabase-admin-storefront-controls.sql to sync COD.',
+      error: null,
     };
   }
 
