@@ -32,10 +32,10 @@ export async function POST(request) {
 
     const backendUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:4000';
 
-    // 1. Forward to Backend Payment Engine (Source of Truth)
+    // 1. Forward to Backend Payment Engine (/api/orders/create-razorpay-order)
     if (backendUrl) {
       try {
-        const res = await fetch(`${backendUrl}/api/payment/create-order`, {
+        const res = await fetch(`${backendUrl}/api/orders/create-razorpay-order`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
@@ -45,36 +45,69 @@ export async function POST(request) {
           return NextResponse.json(data, { status: res.status });
         }
       } catch (err) {
-        console.warn('Backend proxy create-order notice, calculating via Supabase product records:', err.message);
+        console.warn('Backend proxy create-order notice, computing securely from Supabase records:', err.message);
       }
     }
 
-    // 2. Standalone Zero-Trust Price Computation
+    // 2. Standalone Zero-Trust Price & Store Delivery Settings Computation
     let subtotal = 0;
-    const orderItems = items.map((line) => {
-      const rawPrice =
-        line.unitPrice !== undefined && line.unitPrice !== null && line.unitPrice !== ''
-          ? line.unitPrice
-          : line.price !== undefined && line.price !== null && line.price !== ''
-          ? line.price
-          : 699;
-      const unitPrice = !isNaN(Number(rawPrice)) ? Number(rawPrice) : 699;
+    const orderItems = [];
+    for (const line of items) {
       const qty = Math.max(1, parseInt(line.quantity, 10) || 1);
-      subtotal += unitPrice * qty;
+      let unitPrice = !isNaN(Number(line.unitPrice ?? line.price)) ? Number(line.unitPrice ?? line.price) : 0;
 
-      return {
+      // Verify item price against Supabase `services` or `products` table
+      try {
+        const targetId = String(line.serviceId || line.productId || line.slug || line.id || '').trim();
+        if (supabase && targetId) {
+          if (line.itemType === 'service') {
+            const { data: svc } = await supabase
+              .from('services')
+              .select('id, title, name, price')
+              .eq('id', targetId)
+              .maybeSingle();
+            if (svc && svc.price !== null && svc.price !== undefined) {
+              unitPrice = Number(svc.price);
+            }
+          } else {
+            const { data: prod } = await supabase
+              .from('products')
+              .select('id, name, selling_price, price, product_variants(*)')
+              .or(`id.eq.${targetId},slug.eq.${targetId}`)
+              .maybeSingle();
+
+            if (prod) {
+              unitPrice = Number(prod.selling_price ?? prod.price ?? unitPrice);
+              const variantLabel = line.variantLabel || line.variantName || line.beadSize;
+              if (variantLabel && Array.isArray(prod.product_variants)) {
+                const vMatch = prod.product_variants.find(
+                  (v) => v.variant_name === variantLabel || v.name === variantLabel
+                );
+                if (vMatch && vMatch.selling_price !== undefined && vMatch.selling_price !== null) {
+                  unitPrice = Number(vMatch.selling_price);
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+
+      subtotal += unitPrice * qty;
+      orderItems.push({
         productId: String(line.productId || line.id || `item_${Date.now()}`),
+        itemType: line.itemType || 'product',
         name: String(line.name || 'Sacred Crystal Specimen'),
         variantLabel: line.variantLabel || '8mm Regular',
         unitPrice,
         price: unitPrice,
         quantity: qty,
-      };
-    });
+      });
+    }
 
+    const hasPhysicalProduct = orderItems.some((it) => it.itemType !== 'service');
     const deliverySettings = await getSupabaseDeliverySettings().catch(() => null);
     const shippingCalc = await calculateDeliveryFee(shippingAddress.postalCode, subtotal, deliverySettings || undefined);
-    const shippingFee = shippingCalc.fee !== undefined ? Number(shippingCalc.fee) : (subtotal >= 5000 ? 0 : 150);
+    const shippingFee = hasPhysicalProduct && shippingCalc.fee !== undefined ? Number(shippingCalc.fee) : 0;
     const total = subtotal + shippingFee;
     const amountInPaise = Math.round(total * 100);
 

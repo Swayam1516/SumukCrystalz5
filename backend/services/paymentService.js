@@ -14,26 +14,69 @@ const activeCheckoutSessions = new Map();
 // Set for idempotent payment deduplication (prevents duplicate orders & double stock deduction)
 const processedPaymentIds = new Set();
 
-/**
- * Creates an official Razorpay Order for in-app Standard Checkout Popup.
- * ZERO-TRUST: Recalculates total price strictly on backend from stored DB records.
- * CRITICAL RULE: NO order record is created in the database before payment verification.
- */
-async function createRazorpayOrder({ items, shippingAddress, buyerName, buyerEmail, userId }) {
-  if (!items || !items.length) {
-    throw new AppError('Order must contain at least one crystal specimen.', 400);
-  }
+async function fetchMergedStoreSettings() {
+  let customSettings = {};
+  if (!supabase) return customSettings;
+  try {
+    const [{ data: deliveryData }, { data: storeData }] = await Promise.all([
+      supabase.from('delivery_settings').select('*').limit(1).maybeSingle(),
+      supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+    ]);
+    if (deliveryData) customSettings = { ...customSettings, ...deliveryData };
+    if (storeData) {
+      customSettings = {
+        ...customSettings,
+        ...storeData,
+        shipping_enabled: storeData.delivery_charges_enabled,
+        shipping_fee: storeData.delivery_charge_amount,
+        free_shipping_threshold: storeData.free_delivery_threshold,
+        is_free_shipping_enabled: storeData.free_threshold_enabled,
+        cod_enabled: Boolean(storeData.cod_enabled),
+      };
+    }
+  } catch (e) {}
+  return customSettings;
+}
 
-  if (!buyerName?.trim() || !buyerEmail?.trim() || !shippingAddress?.line1?.trim()) {
-    throw new AppError('Delivery name, email, and street address are required.', 400);
-  }
-
+async function validateOrderItemsFromDb(items) {
   let subtotal = 0;
   const verifiedOrderItems = [];
 
   for (const line of items) {
-    const product = await getSupabaseProductBySlugOrId(line.productId || line.slug || line.id);
     const requestedQty = Math.max(1, parseInt(line.quantity, 10) || 1);
+
+    // Handle Holistic Service Bookings cleanly from `services` table
+    if (line.itemType === 'service' && supabase) {
+      const svcId = String(line.serviceId || line.productId || line.id || '').trim();
+      const { data: svc } = await supabase
+        .from('services')
+        .select('*')
+        .eq('id', svcId)
+        .maybeSingle();
+
+      const unitPrice = Number(svc?.price ?? line.unitPrice ?? line.price ?? 0);
+      if (!unitPrice || unitPrice <= 0) {
+        throw new AppError(`Service "${svc?.title || line.name || 'Consultation'}" requires custom quote.`, 400);
+      }
+
+      subtotal += unitPrice * requestedQty;
+      verifiedOrderItems.push({
+        product_id: svc?.id || svcId,
+        productId: svc?.id || svcId,
+        id: svc?.id || svcId,
+        itemType: 'service',
+        name: svc?.title || svc?.name || line.name || 'Holistic Service Session',
+        image: svc?.image_url || line.image || '',
+        product_name: svc?.title || svc?.name || line.name || 'Holistic Service Session',
+        variantLabel: line.variantLabel || svc?.duration || 'Online Session',
+        price: unitPrice,
+        unitPrice,
+        quantity: requestedQty,
+      });
+      continue;
+    }
+
+    const product = await getSupabaseProductBySlugOrId(line.productId || line.slug || line.id);
 
     if (!product || product.active === false) {
       throw new AppError(
@@ -42,7 +85,6 @@ async function createRazorpayOrder({ items, shippingAddress, buyerName, buyerEma
       );
     }
 
-    // 1. Validate live inventory stock before creating checkout session
     const availableStock = product.stockCount !== undefined ? product.stockCount : (product.totalStock || 15);
     if (availableStock < requestedQty) {
       throw new AppError(
@@ -84,21 +126,34 @@ async function createRazorpayOrder({ items, shippingAddress, buyerName, buyerEma
     });
   }
 
-  // 1. Fetch live delivery settings if configured in Supabase
-  let customSettings = null;
-  if (supabase) {
-    try {
-      const { data: settingsData } = await supabase
-        .from('delivery_settings')
-        .select('*')
-        .maybeSingle();
-      if (settingsData) customSettings = settingsData;
-    } catch (e) {}
+  return { subtotal, verifiedOrderItems };
+}
+
+/**
+ * Creates an official Razorpay Order for in-app Standard Checkout Popup.
+ * ZERO-TRUST: Recalculates total price strictly on backend from stored DB records.
+ * CRITICAL RULE: NO order record is created in the database before payment verification.
+ */
+async function createRazorpayOrder({ items, shippingAddress, buyerName, buyerEmail, userId }) {
+  if (!items || !items.length) {
+    throw new AppError('Order must contain at least one crystal specimen.', 400);
   }
 
-  // 2. Calculate dynamic insured shipping fee based on verified delivery address pincode
+  if (!buyerName?.trim() || !buyerEmail?.trim() || !shippingAddress?.line1?.trim()) {
+    throw new AppError('Delivery name, email, and street address are required.', 400);
+  }
+
+  const { subtotal, verifiedOrderItems } = await validateOrderItemsFromDb(items);
+
+  // 1. Fetch live store/delivery settings from Supabase (store_settings is primary)
+  const customSettings = await fetchMergedStoreSettings();
+
+  // 2. Calculate dynamic insured shipping fee from verified server rules (₹0 for pure remote service bookings)
+  const hasPhysicalProduct = verifiedOrderItems.some((it) => it.itemType !== 'service');
   const targetPincode = shippingAddress.postalCode || shippingAddress.pincode || shippingAddress.zip || '';
-  const shippingFee = calculateServerDeliveryFee(targetPincode, subtotal, customSettings);
+  const shippingFee = hasPhysicalProduct
+    ? calculateServerDeliveryFee(targetPincode, subtotal, customSettings)
+    : 0;
   const total = subtotal + shippingFee;
   const amountInPaise = Math.round(total * 100);
 
@@ -242,7 +297,22 @@ async function verifyAndFulfillPayment({
   const confirmedOrderNumber = session?.orderNumber || orderId || `ORD-${Date.now().toString().slice(-8)}`;
   const orderItems = session?.items || items || [];
   const calculatedSubtotal = session?.subtotal || orderItems.reduce((s, it) => s + (Number(it.price || it.unitPrice || 0) * Number(it.quantity || 1)), 0);
-  const calculatedShippingFee = session?.shippingFee !== undefined ? session.shippingFee : (calculatedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DEFAULT_SHIPPING_FEE);
+  let calculatedShippingFee = session?.shippingFee;
+  if (calculatedShippingFee === undefined) {
+    let fallbackSettings = {};
+    if (supabase) {
+      try {
+        const [{ data: deliveryData }, { data: storeData }] = await Promise.all([
+          supabase.from('delivery_settings').select('*').limit(1).maybeSingle(),
+          supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+        ]);
+        if (deliveryData) fallbackSettings = { ...fallbackSettings, ...deliveryData };
+        if (storeData) fallbackSettings = { ...fallbackSettings, ...storeData };
+      } catch (e) {}
+    }
+    const targetPin = shippingAddress?.postalCode || shippingAddress?.pincode || '';
+    calculatedShippingFee = calculateServerDeliveryFee(targetPin, calculatedSubtotal, fallbackSettings);
+  }
   const calculatedTotal = session?.total || calculatedSubtotal + calculatedShippingFee;
 
   const orderPayload = {
@@ -400,8 +470,102 @@ async function processWebhookEvent(rawBuffer, signature) {
   return { received: true, event };
 }
 
+/**
+ * Creates a Cash on Delivery (COD) order when enabled by Admin (`store_settings.cod_enabled = true`).
+ */
+async function createCodOrder({ items, shippingAddress, buyerName, buyerEmail, userId }) {
+  if (!items || !items.length) {
+    throw new AppError('Order must contain at least one crystal specimen.', 400);
+  }
+  if (!buyerName?.trim() || !buyerEmail?.trim() || !shippingAddress?.line1?.trim()) {
+    throw new AppError('Delivery name, email, and street address are required.', 400);
+  }
+
+  const customSettings = await fetchMergedStoreSettings();
+  if (!customSettings.cod_enabled) {
+    throw new AppError('Cash on Delivery is currently disabled in Store Settings.', 403);
+  }
+
+  const { subtotal, verifiedOrderItems } = await validateOrderItemsFromDb(items);
+  const targetPincode = shippingAddress.postalCode || shippingAddress.pincode || shippingAddress.zip || '';
+  const shippingFee = calculateServerDeliveryFee(targetPincode, subtotal, customSettings);
+  const total = subtotal + shippingFee;
+  const orderNumber = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+  const nowIso = new Date().toISOString();
+
+  const orderPayload = {
+    order_number: orderNumber,
+    user_id: userId || null,
+    buyer_name: buyerName.trim(),
+    buyer_email: buyerEmail.toLowerCase().trim(),
+    buyer_phone: (shippingAddress.phone || '').trim(),
+    shipping_address: shippingAddress,
+    items: verifiedOrderItems,
+    subtotal,
+    shipping_fee: shippingFee,
+    total,
+    currency: 'INR',
+    payment_method: 'cod',
+    status: 'confirmed',
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  for (const item of verifiedOrderItems) {
+    if (supabase && item.id) {
+      try {
+        const { data: prod } = await supabase
+          .from('products')
+          .select('id, stock_count, total_stock')
+          .eq('id', item.id)
+          .maybeSingle();
+        if (prod) {
+          const currentStock = prod.stock_count !== undefined ? prod.stock_count : (prod.total_stock || 10);
+          const newStock = Math.max(0, currentStock - item.quantity);
+          await supabase
+            .from('products')
+            .update({ stock_count: newStock, total_stock: newStock, updated_at: nowIso })
+            .eq('id', item.id);
+        }
+      } catch (_) {}
+    }
+  }
+
+  let createdOrder = orderPayload;
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.from('orders').insert([orderPayload]).select().single();
+      if (!error && data) createdOrder = data;
+    } catch (_) {}
+  }
+
+  syncCustomerToSupabase({
+    name: orderPayload.buyer_name,
+    email: orderPayload.buyer_email,
+    phone: orderPayload.buyer_phone,
+    shippingAddress: orderPayload.shipping_address,
+    totalOrders: 1,
+    totalSpent: total,
+  }).catch(() => {});
+
+  sendOrderConfirmationNotification(createdOrder).catch(() => {});
+  notifyWhatsAppOrderConfirmed(createdOrder).catch(() => {});
+
+  return {
+    success: true,
+    orderId: orderNumber,
+    paymentMethod: 'cod',
+    status: 'confirmed',
+    subtotal,
+    shippingFee,
+    total,
+    order: createdOrder,
+  };
+}
+
 module.exports = {
   createRazorpayOrder,
+  createCodOrder,
   verifyAndFulfillPayment,
   processWebhookEvent,
 };

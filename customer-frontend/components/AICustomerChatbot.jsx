@@ -452,7 +452,7 @@ export default function AICustomerChatbot() {
     <>
       {/* 1. FLOATING LUXURY TRIGGER BUTTON (WHEN CLOSED) */}
       {!isOpen && !isDismissed && (
-        <div className="fixed bottom-20 right-3.5 md:bottom-6 md:right-6 z-40 animate-fade-in group flex items-center gap-2">
+        <div className="fixed bottom-24 right-6 z-40 animate-fade-in group flex items-center gap-2">
           <button
             type="button"
             onClick={() => {

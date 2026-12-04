@@ -670,6 +670,11 @@ export async function updateServiceStatusInSupabase(serviceId, status) {
 
 export const DEFAULT_DELIVERY_SETTINGS = {
   id: 'global',
+  delivery_charges_enabled: true,
+  delivery_charge_amount: 80,
+  free_delivery_threshold: 5000,
+  free_threshold_enabled: false,
+  cod_enabled: false,
   origin_city: 'Pune',
   origin_state: 'Maharashtra',
   origin_lat: 18.5204,
@@ -680,36 +685,48 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   tier_2_fee: 100,
   interstate_fee: 150,
   free_shipping_threshold: 5000,
-  is_free_shipping_enabled: true,
+  is_free_shipping_enabled: false,
 };
 
 /**
- * Fetch delivery configuration from Supabase
+ * Fetch delivery & store configuration from Supabase (`store_settings` + `delivery_settings`)
  */
 export async function getSupabaseDeliverySettings() {
+  let merged = { ...DEFAULT_DELIVERY_SETTINGS };
+
   try {
-    const { data, error } = await supabase
-      .from('delivery_settings')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data: storeData }, { data: deliveryData }] = await Promise.all([
+      supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('delivery_settings').select('*').order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
 
-    if (error) throw error;
-
-    if (data) {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('sumuk_delivery_settings', JSON.stringify(data));
-        } catch (_) {}
-      }
-      return { ...DEFAULT_DELIVERY_SETTINGS, ...data };
+    if (deliveryData) {
+      merged = { ...merged, ...deliveryData };
     }
-  } catch (err) {
-    // Fallback gracefully
-  }
+    if (storeData) {
+      merged = {
+        ...merged,
+        delivery_charges_enabled: Boolean(storeData.delivery_charges_enabled),
+        delivery_charge_amount: Number(storeData.delivery_charge_amount ?? merged.delivery_charge_amount ?? 80),
+        free_delivery_threshold: Number(storeData.free_delivery_threshold ?? merged.free_shipping_threshold ?? 5000),
+        free_threshold_enabled: Boolean(storeData.free_threshold_enabled),
+        cod_enabled: Boolean(storeData.cod_enabled),
+        shipping_enabled: Boolean(storeData.delivery_charges_enabled),
+        shipping_fee: Number(storeData.delivery_charge_amount ?? 80),
+        free_shipping_threshold: Number(storeData.free_delivery_threshold ?? 5000),
+        is_free_shipping_enabled: Boolean(storeData.free_threshold_enabled),
+        updated_at: storeData.updated_at || merged.updated_at,
+      };
+    }
 
-  // Defensive fallback from localStorage
+    if ((storeData || deliveryData) && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('sumuk_delivery_settings', JSON.stringify(merged));
+      } catch (_) {}
+      return merged;
+    }
+  } catch (_) {}
+
   if (typeof window !== 'undefined') {
     try {
       const cached = localStorage.getItem('sumuk_delivery_settings');
@@ -717,53 +734,101 @@ export async function getSupabaseDeliverySettings() {
     } catch (_) {}
   }
 
-  return DEFAULT_DELIVERY_SETTINGS;
+  return merged;
 }
 
 /**
- * Update delivery configuration in Supabase
+ * Update delivery & store configuration in Supabase (`store_settings` & `delivery_settings`)
  */
 export async function updateSupabaseDeliverySettings(payload) {
-  const record = {
+  const now = new Date().toISOString();
+  const enabled = payload.delivery_charges_enabled !== undefined
+    ? Boolean(payload.delivery_charges_enabled)
+    : payload.shipping_enabled !== undefined
+    ? Boolean(payload.shipping_enabled)
+    : true;
+  const amount = Number(
+    payload.delivery_charge_amount !== undefined
+      ? payload.delivery_charge_amount
+      : payload.shipping_fee !== undefined
+      ? payload.shipping_fee
+      : 80
+  );
+  const threshold = Number(
+    payload.free_delivery_threshold ?? payload.free_shipping_threshold ?? 5000
+  );
+  const thresholdEnabled = Boolean(
+    payload.free_threshold_enabled !== undefined
+      ? payload.free_threshold_enabled
+      : payload.is_free_shipping_enabled
+  );
+  const codEnabled = Boolean(payload.cod_enabled);
+
+  const storeRecord = {
+    id: 1,
+    delivery_charges_enabled: enabled,
+    delivery_charge_amount: amount,
+    free_delivery_threshold: threshold,
+    free_threshold_enabled: thresholdEnabled,
+    cod_enabled: codEnabled,
+    updated_at: now,
+  };
+
+  const deliveryRecord = {
     id: 'global',
     origin_city: payload.origin_city || 'Pune',
     origin_state: payload.origin_state || 'Maharashtra',
     origin_lat: Number(payload.origin_lat || 18.5204),
     origin_lng: Number(payload.origin_lng || 73.8567),
     tier_1_max_km: Number(payload.tier_1_max_km || 50),
-    tier_1_fee: Number(payload.tier_1_fee || 50),
+    tier_1_fee: Number(payload.tier_1_fee ?? 50),
     tier_2_max_km: Number(payload.tier_2_max_km || 150),
-    tier_2_fee: Number(payload.tier_2_fee || 100),
-    interstate_fee: Number(payload.interstate_fee || 150),
-    free_shipping_threshold: Number(payload.free_shipping_threshold || 5000),
-    is_free_shipping_enabled: Boolean(payload.is_free_shipping_enabled),
-    updated_at: new Date().toISOString(),
+    tier_2_fee: Number(payload.tier_2_fee ?? 100),
+    interstate_fee: Number(payload.interstate_fee ?? 150),
+    free_shipping_threshold: threshold,
+    is_free_shipping_enabled: thresholdEnabled,
+    cod_enabled: codEnabled,
+    updated_at: now,
   };
 
+  const combined = {
+    ...deliveryRecord,
+    ...storeRecord,
+    shipping_enabled: enabled,
+    shipping_fee: amount,
+  };
+
+  let storeErr = null;
   try {
-    const { data, error } = await supabase
-      .from('delivery_settings')
-      .upsert(record, { onConflict: 'id' })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_delivery_settings', JSON.stringify(data || record));
-      } catch (_) {}
-    }
-
-    return { success: true, settings: data || record, error: null };
+    const { error } = await supabase
+      .from('store_settings')
+      .upsert(storeRecord, { onConflict: 'id' });
+    if (error) storeErr = error;
   } catch (err) {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_delivery_settings', JSON.stringify(record));
-      } catch (_) {}
-    }
-    return { success: true, settings: record, error: null };
+    storeErr = err;
   }
+
+  try {
+    await supabase
+      .from('delivery_settings')
+      .upsert(deliveryRecord, { onConflict: 'id' });
+  } catch (_) {}
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem('sumuk_delivery_settings', JSON.stringify(combined));
+    } catch (_) {}
+  }
+
+  if (storeErr) {
+    return {
+      success: false,
+      settings: combined,
+      error: storeErr.message || 'Run supabase-admin-storefront-controls.sql to create store_settings table.',
+    };
+  }
+
+  return { success: true, settings: combined, error: null };
 }
 
 /**
@@ -959,5 +1024,286 @@ export async function saveSupabaseStoreFilters(filters) {
  */
 export async function resetDefaultStoreFilters() {
   return saveSupabaseStoreFilters(DEFAULT_STORE_FILTERS);
+}
+
+/**
+ * ============================================================================
+ * 1. EVENT BANNERS MANAGEMENT (`event_banners`)
+ * ============================================================================
+ */
+export async function getAdminEventBanners() {
+  const { data, error } = await supabase
+    .from('event_banners')
+    .select('*')
+    .order('display_order', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveAdminEventBanner(banner) {
+  const payload = {
+    event_name: (banner.event_name || '').trim(),
+    title: (banner.title || '').trim(),
+    subtitle: (banner.subtitle || '').trim(),
+    cta_label: (banner.cta_label || 'Explore Collection').trim(),
+    cta_link: (banner.cta_link || '/shop').trim(),
+    image_url: (banner.image_url || '').trim(),
+    is_active: Boolean(banner.is_active),
+    display_order: Number(banner.display_order || 0),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (banner.id) {
+    const { data, error } = await supabase
+      .from('event_banners')
+      .update(payload)
+      .eq('id', banner.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  const { data, error } = await supabase
+    .from('event_banners')
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleAdminEventBanner(id, isActive) {
+  const { data, error } = await supabase
+    .from('event_banners')
+    .update({ is_active: Boolean(isActive), updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminEventBanner(id) {
+  const { error } = await supabase
+    .from('event_banners')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * ============================================================================
+ * 2. DYNAMIC SERVICES MANAGEMENT (`services`)
+ * ============================================================================
+ */
+export async function getAdminServicesFull() {
+  const { data, error } = await supabase
+    .from('services')
+    .select('*')
+    .order('display_order', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    ...row,
+    title: row.title || row.name || '',
+    is_active: row.is_active !== undefined ? Boolean(row.is_active) : row.status !== 'currently unavailable',
+  }));
+}
+
+export async function saveAdminService(service) {
+  const title = (service.title || service.name || '').trim();
+  const isActive = service.is_active !== false;
+  const priceValue =
+    service.contact_for_pricing || service.price === '' || service.price === null || service.price === undefined
+      ? null
+      : Number(service.price);
+
+  const payload = {
+    name: title,
+    title,
+    short_title: title.slice(0, 40),
+    description: (service.description || '').trim(),
+    tagline: (service.description || '').trim().slice(0, 140),
+    price: priceValue !== null && !Number.isNaN(priceValue) ? priceValue : null,
+    duration: (service.duration || '45 mins • Online/In-Person').trim(),
+    format: (service.duration || 'Online / In-Person').trim(),
+    image_url: (service.image_url || '').trim(),
+    is_active: isActive,
+    status: isActive ? 'available' : 'currently unavailable',
+    category: (service.category || 'holistic').trim(),
+    display_order: Number(service.display_order || 0),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (service.id) {
+    const { data, error } = await supabase
+      .from('services')
+      .update(payload)
+      .eq('id', service.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  const slugId =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 48) +
+    '-' +
+    Date.now().toString(36);
+
+  const { data, error } = await supabase
+    .from('services')
+    .insert({ id: slugId, ...payload })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleAdminService(id, isActive) {
+  const active = Boolean(isActive);
+  const { data, error } = await supabase
+    .from('services')
+    .update({
+      is_active: active,
+      status: active ? 'available' : 'currently unavailable',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminService(id) {
+  const { error } = await supabase
+    .from('services')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * ============================================================================
+ * 3. CUSTOMER TESTIMONIALS MANAGER (`testimonials`)
+ * ============================================================================
+ */
+export async function getAdminTestimonials() {
+  const { data, error } = await supabase
+    .from('testimonials')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveAdminTestimonial(item) {
+  const payload = {
+    customer_name: (item.customer_name || '').trim(),
+    category: (item.category || 'Product').trim(),
+    description: (item.description || '').trim(),
+    rating: Math.min(5, Math.max(1, Number(item.rating || 5))),
+    photo_url: (item.photo_url || '').trim(),
+    is_visible: item.is_visible !== false,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (item.id) {
+    const { data, error } = await supabase
+      .from('testimonials')
+      .update(payload)
+      .eq('id', item.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  const { data, error } = await supabase
+    .from('testimonials')
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleAdminTestimonial(id, isVisible) {
+  const { data, error } = await supabase
+    .from('testimonials')
+    .update({ is_visible: Boolean(isVisible), updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminTestimonial(id) {
+  const { error } = await supabase
+    .from('testimonials')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * ============================================================================
+ * 5. BRAND STORY EDITOR (`brand_story`)
+ * ============================================================================
+ */
+export const DEFAULT_BRAND_STORY = {
+  id: 1,
+  heading: 'Where Beauty Meets Sacred Intention.',
+  subtitle: 'The Story Behind Sumuk Crystalz 5',
+  body_content:
+    'Discover the passion, holistic healing mastery, and conscious energy alignment behind Sumuk Crystalz 5 and founder Soumyaa Naveen.\n\nEach mineral specimen at Sumuk Crystalz 5 is hand-selected for natural geological purity, vibrant aura resonance, and energetic clarity. Before leaving our sanctuary in Pune, every crystal undergoes gentle cleansing and Vedic mantra consecration so it arrives ready to support your space and daily intention.\n\nWhether you are welcoming an amethyst geode for quiet contemplation, a pyrite cluster for abundance focus, or a personalized healing consultation, our commitment remains rooted in authenticity, transparency, and heartfelt care for every customer.',
+  founder_note:
+    'Crystals are silent companions along your spiritual and everyday path. When chosen with clarity and consecrated with gratitude, they remind us of the steadiness already living within us. — Soumyaa Naveen',
+  hero_image_url: '/images/soumya-profile.jpeg',
+};
+
+export async function getAdminBrandStory() {
+  const { data, error } = await supabase
+    .from('brand_story')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? { ...DEFAULT_BRAND_STORY, ...data } : DEFAULT_BRAND_STORY;
+}
+
+export async function saveAdminBrandStory(story) {
+  const payload = {
+    id: 1,
+    heading: (story.heading || DEFAULT_BRAND_STORY.heading).trim(),
+    subtitle: (story.subtitle || DEFAULT_BRAND_STORY.subtitle).trim(),
+    body_content: (story.body_content || DEFAULT_BRAND_STORY.body_content).trim(),
+    founder_note: (story.founder_note || DEFAULT_BRAND_STORY.founder_note).trim(),
+    hero_image_url: (story.hero_image_url || DEFAULT_BRAND_STORY.hero_image_url).trim(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from('brand_story')
+    .upsert(payload, { onConflict: 'id' })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
 }
 

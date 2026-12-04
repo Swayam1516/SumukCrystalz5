@@ -124,9 +124,18 @@ export default function CheckoutPage() {
   });
 
   const [status, setStatus] = useState('idle'); // 'idle' | 'processing' | 'verifying' | 'error'
+  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'cod'
   const [errorMessage, setErrorMessage] = useState('');
   const [agreedUnboxingPolicy, setAgreedUnboxingPolicy] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  const isCodEnabled = Boolean(deliverySettings?.cod_enabled);
+
+  useEffect(() => {
+    if (!isCodEnabled && paymentMethod === 'cod') {
+      setPaymentMethod('razorpay');
+    }
+  }, [isCodEnabled, paymentMethod]);
 
   useEffect(() => {
     setMounted(true);
@@ -210,16 +219,28 @@ export default function CheckoutPage() {
     };
   }, [formData.postalCode, subtotal, deliverySettings]);
 
+  const isDeliveryChargesEnabled =
+    deliverySettings.delivery_charges_enabled !== false &&
+    deliverySettings.shipping_enabled !== false;
+
   const isFreeByThreshold =
-    Boolean(deliverySettings.is_free_shipping_enabled) &&
-    subtotal >= Number(deliverySettings.free_shipping_threshold || 5000);
+    Boolean(deliverySettings.free_threshold_enabled ?? deliverySettings.is_free_shipping_enabled) &&
+    subtotal >= Number(deliverySettings.free_delivery_threshold ?? deliverySettings.free_shipping_threshold ?? 5000);
 
   const shippingFee =
-    subtotal === 0 || deliverySettings.shipping_enabled === false
+    subtotal === 0 || !isDeliveryChargesEnabled
       ? 0
       : isFreeByThreshold || shippingCalculation.isFree
       ? 0
-      : Number(shippingCalculation.fee ?? deliverySettings.shipping_fee ?? 80);
+      : Math.max(
+          0,
+          Number(
+            shippingCalculation.fee ??
+              deliverySettings.delivery_charge_amount ??
+              deliverySettings.shipping_fee ??
+              80
+          )
+        );
 
   const total = subtotal + shippingFee;
 
@@ -289,6 +310,28 @@ export default function CheckoutPage() {
           country: formData.country || 'India',
         },
       };
+
+      // Cash on Delivery Flow (when enabled by Admin Store Settings)
+      if (paymentMethod === 'cod') {
+        if (!isCodEnabled) {
+          throw new Error('Cash on Delivery is currently disabled by store administration.');
+        }
+
+        const codRes = await fetch('/api/checkout/cod-order', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify(orderPayload),
+        });
+        const codData = await codRes.json();
+
+        if (!codRes.ok || !codData.success) {
+          throw new Error(codData.error || codData.message || 'Unable to place COD order.');
+        }
+
+        clearCart();
+        router.push(`/order-success/${codData.orderId}`);
+        return;
+      }
 
       // 1. Create Verified Razorpay Order from server-side engine
       const createRes = await fetch('/api/checkout/create-order', {
@@ -534,13 +577,13 @@ export default function CheckoutPage() {
               </div>
               <div className="space-y-0.5">
                 <div className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>Patron Authentication Required</span>
+                  <span>Customer Authentication Required</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#F5DEB3] uppercase">
                     Guest Checkout Disabled
                   </span>
                 </div>
                 <p className="text-xs text-purple-200/90 leading-relaxed">
-                  Sign in or register to link this consecrated acquisition to your authentic patron provenance and unlock Sacred Checkout.
+                  Sign in or register to link this consecrated acquisition to your authentic customer provenance and unlock Sacred Checkout.
                 </p>
               </div>
             </div>
@@ -622,13 +665,23 @@ export default function CheckoutPage() {
 
             {/* Payment Options Stack */}
             <div className="space-y-4">
-              {/* Option 1: Official Razorpay Gateway (Selected) */}
-              <div className="p-4 sm:p-5 rounded-2xl border-2 border-purple-400/90 bg-[#F9F6FE] shadow-sm relative space-y-3 cursor-pointer ring-1 ring-purple-300/50">
+              {/* Option 1: Official Razorpay Gateway */}
+              <div
+                onClick={() => setPaymentMethod('razorpay')}
+                className={`p-4 sm:p-5 rounded-2xl border-2 relative space-y-3 cursor-pointer transition-all ${
+                  paymentMethod === 'razorpay'
+                    ? 'border-purple-400/90 bg-[#F9F6FE] shadow-sm ring-1 ring-purple-300/50'
+                    : 'border-neutral-200 bg-white hover:border-purple-200'
+                }`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    {/* Radio Button Active */}
-                    <div className="w-5 h-5 rounded-full border-2 border-purple-600 flex items-center justify-center bg-white flex-shrink-0">
-                      <div className="w-2.5 h-2.5 rounded-full bg-purple-600" />
+                    <div
+                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center bg-white flex-shrink-0 ${
+                        paymentMethod === 'razorpay' ? 'border-purple-600' : 'border-neutral-300'
+                      }`}
+                    >
+                      {paymentMethod === 'razorpay' && <div className="w-2.5 h-2.5 rounded-full bg-purple-600" />}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -654,32 +707,59 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Option 2: Cash on Delivery (Disabled) */}
+              {/* Option 2: Cash on Delivery (Controlled Live from Admin Dashboard) */}
               <div
-                className="p-4 sm:p-5 rounded-2xl border border-neutral-200/80 bg-neutral-50/60 opacity-60 cursor-not-allowed select-none space-y-2"
-                aria-disabled="true"
+                onClick={() => isCodEnabled && setPaymentMethod('cod')}
+                aria-disabled={!isCodEnabled}
+                className={`p-4 sm:p-5 rounded-2xl border-2 space-y-2 transition-all ${
+                  !isCodEnabled
+                    ? 'border-neutral-200/80 bg-neutral-50/60 opacity-60 cursor-not-allowed select-none'
+                    : paymentMethod === 'cod'
+                    ? 'border-emerald-500 bg-emerald-50/50 shadow-sm ring-1 ring-emerald-300/60 cursor-pointer'
+                    : 'border-neutral-200 bg-white hover:border-emerald-300 cursor-pointer'
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    {/* Radio Button Inactive */}
-                    <div className="w-5 h-5 rounded-full border-2 border-neutral-300 flex items-center justify-center bg-white flex-shrink-0" />
+                    <div
+                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center bg-white flex-shrink-0 ${
+                        paymentMethod === 'cod' && isCodEnabled ? 'border-emerald-600' : 'border-neutral-300'
+                      }`}
+                    >
+                      {paymentMethod === 'cod' && isCodEnabled && (
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-2">
-                      <Banknote className="w-4 h-4 text-neutral-500" />
-                      <span className="text-xs sm:text-sm font-semibold text-neutral-600">
+                      <Banknote className={`w-4 h-4 ${isCodEnabled ? 'text-emerald-700' : 'text-neutral-500'}`} />
+                      <span
+                        className={`text-xs sm:text-sm font-semibold ${
+                          isCodEnabled ? 'text-[#1E1B4B] font-bold' : 'text-neutral-600'
+                        }`}
+                      >
                         Cash on Delivery (COD)
                       </span>
                     </div>
                   </div>
 
-                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold border border-rose-300 flex items-center gap-1">
-                    <Ban className="w-3 h-3 text-rose-600" />
-                    <span>NOT AVAILABLE</span>
-                  </span>
+                  {isCodEnabled ? (
+                    <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 flex items-center gap-1">
+                      <Check className="w-3 h-3 text-emerald-700" />
+                      <span>AVAILABLE</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold border border-rose-300 flex items-center gap-1">
+                      <Ban className="w-3 h-3 text-rose-600" />
+                      <span>NOT AVAILABLE</span>
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-[11px] text-neutral-500 leading-relaxed pl-8">
-                  Cash on Delivery is unavailable. We exclusively process secure prepaid orders (UPI, Cards, NetBanking) for armored insured transit &amp; sacred consecration.
+                  {isCodEnabled
+                    ? 'Pay in cash or UPI upon delivery of your consecrated crystal parcel.'
+                    : 'Cash on Delivery is unavailable. We exclusively process secure prepaid orders (UPI, Cards, NetBanking) for armored insured transit & sacred consecration.'}
                 </p>
               </div>
             </div>
@@ -788,9 +868,11 @@ export default function CheckoutPage() {
                 </div>
                 <span className="font-mono font-bold text-[#1E1B4B]">
                   {shippingFee === 0 ? (
-                    <span className="text-emerald-600">Complimentary (₹0)</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px]">
+                      Free Delivery (₹0)
+                    </span>
                   ) : (
-                    `₹${shippingFee}`
+                    `₹${shippingFee.toLocaleString('en-IN')}`
                   )}
                 </span>
               </div>
@@ -868,7 +950,11 @@ export default function CheckoutPage() {
                 </span>
               ) : (
                 <>
-                  <span>CONFIRM &amp; PAY ₹{Number(total || 0).toLocaleString('en-IN')}</span>
+                  <span>
+                    {paymentMethod === 'cod'
+                      ? `CONFIRM COD ORDER • ₹${Number(total || 0).toLocaleString('en-IN')}`
+                      : `CONFIRM & PAY ₹${Number(total || 0).toLocaleString('en-IN')}`}
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

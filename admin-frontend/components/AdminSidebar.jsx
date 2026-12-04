@@ -22,6 +22,8 @@ import {
   Bot,
   FileText,
   Star,
+  Image as ImageIcon,
+  BookOpen,
 } from 'lucide-react';
 
 export default function AdminSidebar({
@@ -90,19 +92,35 @@ export default function AdminSidebar({
       section: 'MANAGEMENT',
     },
     {
+      id: 'banners',
+      label: 'Banners / Events',
+      icon: ImageIcon,
+      badge: 'Hero',
+      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
+      section: 'SANCTUARY',
+    },
+    {
       id: 'reviews',
-      label: '8. Testimonials & Reviews',
+      label: 'Testimonials & Reviews',
       icon: Star,
-      badge: 'Verified',
+      badge: 'Photo',
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       section: 'SANCTUARY',
     },
     {
       id: 'services',
-      label: 'Modalities & Services',
+      label: 'Services Manager',
       icon: Sparkles,
-      badge: '9 Active',
+      badge: 'CRUD',
       badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
+      section: 'SANCTUARY',
+    },
+    {
+      id: 'brand-story',
+      label: 'Brand Story ("Our Story")',
+      icon: BookOpen,
+      badge: 'Live',
+      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
       section: 'SANCTUARY',
     },
     {
@@ -122,9 +140,9 @@ export default function AdminSidebar({
     },
     {
       id: 'shipping',
-      label: 'Shipping & Logistics',
+      label: 'Store Settings & Delivery',
       icon: Truck,
-      badge: 'Hub',
+      badge: 'Fee',
       badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
       section: 'SANCTUARY',
     },

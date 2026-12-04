@@ -33,6 +33,7 @@ export default function CartDrawer() {
   const [deliverySettings, setDeliverySettings] = useState(DEFAULT_DELIVERY_SETTINGS);
 
   useEffect(() => {
+    if (!isDrawerOpen) return;
     let isMounted = true;
     getSupabaseDeliverySettings()
       .then((settings) => {
@@ -42,11 +43,24 @@ export default function CartDrawer() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isDrawerOpen]);
 
   if (!isDrawerOpen) return null;
 
   const subtotal = getTotalPrice();
+  const isDeliveryEnabled =
+    deliverySettings.delivery_charges_enabled !== false &&
+    deliverySettings.shipping_enabled !== false;
+  const thresholdEnabled = Boolean(
+    deliverySettings.free_threshold_enabled ?? deliverySettings.is_free_shipping_enabled
+  );
+  const freeThreshold = Number(
+    deliverySettings.free_delivery_threshold ?? deliverySettings.free_shipping_threshold ?? 5000
+  );
+  const isFreeDelivery = !isDeliveryEnabled || (thresholdEnabled && subtotal >= freeThreshold);
+  const deliveryCharge = isFreeDelivery
+    ? 0
+    : Math.max(0, Number(deliverySettings.delivery_charge_amount ?? deliverySettings.shipping_fee ?? 80));
 
   const totalSpecimens = items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
 
@@ -104,7 +118,7 @@ export default function CartDrawer() {
             </div>
           </div>
 
-          {/* 2. Patron Session Strip Card */}
+          {/* 2. Customer Session Strip Card */}
           <div className="px-5 py-3 relative z-10">
             <div className="p-3.5 rounded-2xl bg-white/90 border border-[#EAE2F2] shadow-xs flex items-center justify-between text-xs">
               {user ? (
@@ -268,11 +282,26 @@ export default function CartDrawer() {
           {/* 5. Bottom Subtotal & Checkout Card */}
           {items.length > 0 && (
             <div className="p-5 sm:p-6 border-t border-[#EAE2F2] bg-white/95 backdrop-blur-xl shadow-xl space-y-4 relative z-20">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-[#29242D]">Total Subtotal</span>
-                <span className="text-2xl font-bold text-[#29242D] font-sans tabular-nums tracking-tight">
-                  ₹{Number(subtotal || 0).toLocaleString('en-IN')}
-                </span>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-[#29242D]/75 font-sans">
+                  <span>Delivery Charges</span>
+                  {isFreeDelivery ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px]">
+                      Free Delivery (₹0)
+                    </span>
+                  ) : (
+                    <span className="font-bold text-[#29242D] tabular-nums">
+                      ₹{deliveryCharge.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-[#EAE2F2]/70">
+                  <span className="text-sm font-semibold text-[#29242D]">Estimated Total</span>
+                  <span className="text-2xl font-bold text-[#29242D] font-sans tabular-nums tracking-tight">
+                    ₹{Number((subtotal || 0) + deliveryCharge).toLocaleString('en-IN')}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-1.5">

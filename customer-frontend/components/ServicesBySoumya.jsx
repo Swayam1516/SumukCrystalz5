@@ -235,8 +235,18 @@ export default function ServicesBySoumya({ showHeader = true, activeFilter = 'al
                 !isAvailable ? 'opacity-90 hover:opacity-100' : ''
               }`}
             >
-              {/* Top Section: Status Pill + Pricing Pill */}
+              {/* Top Section: Image + Status Pill + Pricing Pill */}
               <div className="relative z-10 space-y-4">
+                {service.image_url && (
+                  <div className="relative w-full h-44 rounded-2xl overflow-hidden border border-[#c6c1b6] bg-white/60">
+                    <img
+                      src={service.image_url}
+                      alt={service.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   {/* Status Indicator Pill */}
                   {isAvailable && (
@@ -261,7 +271,11 @@ export default function ServicesBySoumya({ showHeader = true, activeFilter = 'al
                   {/* Prominent Price Tag Highlight */}
                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-mono font-bold tracking-wider bg-[#11100e] text-[#f6d78a] shadow-sm">
                     <Tag className="w-3 h-3 text-gold-400" />
-                    <span>{service.priceDisplay || `₹${service.price}`}</span>
+                    <span>
+                      {service.price === null || service.price === undefined
+                        ? 'Contact for Pricing'
+                        : service.priceDisplay || `₹${Number(service.price).toLocaleString('en-IN')}`}
+                    </span>
                   </span>
                 </div>
 

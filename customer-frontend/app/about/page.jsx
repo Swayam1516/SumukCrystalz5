@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -22,8 +22,28 @@ import {
 } from 'lucide-react';
 import ServicesBySoumya from '../../components/ServicesBySoumya';
 import ProvenanceTrustCards from '../../components/ProvenanceTrustCards';
+import { DEFAULT_BRAND_STORY, getSupabaseBrandStory } from '../../lib/supabase';
 
 export default function AboutPage() {
+  const [brandStory, setBrandStory] = useState(DEFAULT_BRAND_STORY);
+
+  useEffect(() => {
+    let mounted = true;
+    getSupabaseBrandStory()
+      .then((data) => {
+        if (mounted && data) setBrandStory(data);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const storyParagraphs = (brandStory.body_content || DEFAULT_BRAND_STORY.body_content)
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
   const offerings = [
     {
       title: 'Rare Display Geodes',
@@ -56,17 +76,17 @@ export default function AboutPage() {
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-900 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-600" />
             <span className="text-[11px] font-mono tracking-widest uppercase font-bold">
-              The Story Behind Sumuk Crystalz 5
+              {brandStory.subtitle || 'The Story Behind Sumuk Crystalz 5'}
             </span>
           </div>
 
           <h1 className="font-editorial text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#1F1A15] max-w-4xl mx-auto leading-[1.15]">
-            Where Beauty Meets <br />
-            <span className="text-[#B45309]">Sacred Intention.</span>
+            {brandStory.heading || 'Where Beauty Meets Sacred Intention.'}
           </h1>
 
           <p className="text-sm sm:text-base text-[#5C5245] leading-relaxed max-w-2xl mx-auto font-sans-ui">
-            Discover the passion, holistic healing mastery, and conscious energy alignment behind <strong className="text-[#1F1A15] font-semibold">Sumuk Crystalz 5</strong> and founder <strong className="text-[#1F1A15] font-semibold">Soumyaa Naveen</strong>.
+            {storyParagraphs[0] ||
+              'Discover the passion, holistic healing mastery, and conscious energy alignment behind Sumuk Crystalz 5 and founder Soumyaa Naveen.'}
           </p>
 
           <div className="flex flex-wrap justify-center items-center gap-4 pt-3">
@@ -109,13 +129,10 @@ export default function AboutPage() {
             {/* Left: Founder Photo & Badge */}
             <div className="lg:col-span-5 flex flex-col items-center">
               <div className="relative w-full max-w-md aspect-[4/5] rounded-2xl overflow-hidden border-2 border-[#D4AF37]/50 shadow-2xl group">
-                <Image
-                  src="/images/soumya-profile.jpeg"
+                <img
+                  src={brandStory.hero_image_url || '/images/soumya-profile.jpeg'}
                   alt="Soumyaa Naveen - Founder of Sumuk Crystalz 5"
-                  fill
-                  sizes="(max-width: 768px) 100vw, 450px"
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                  priority
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
 
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-6">
@@ -160,24 +177,24 @@ export default function AboutPage() {
                 className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-snug tracking-tight drop-shadow-md"
                 style={{ color: '#FFFFFF' }}
               >
-                &ldquo;Every crystal tells an ancient story—mined from the Earth, chosen with intention.&rdquo;
+                {brandStory.heading || 'Every crystal tells an ancient story—mined from the Earth, chosen with intention.'}
               </h2>
 
               <div className="space-y-4 text-base sm:text-[17px] text-stone-100 leading-relaxed font-normal" style={{ color: '#F5F5F4' }}>
-                <p className="text-stone-100" style={{ color: '#F5F5F4' }}>
-                  <strong className="text-white font-bold" style={{ color: '#FFFFFF' }}>Welcome to Sumuk Crystalz 5.</strong> I’m <strong className="text-[#FDE047] font-bold" style={{ color: '#FDE047' }}>Soumyaa Naveen</strong>, an Usui Reiki Master, Aura Analyst, Numerologist, and intuitive practitioner dedicated to natural crystals and conscious energetic alignment.
-                </p>
+                {storyParagraphs.map((para, idx) => (
+                  <p key={idx} className="text-stone-100" style={{ color: '#F5F5F4' }}>
+                    {para}
+                  </p>
+                ))}
 
-                <p className="text-stone-100" style={{ color: '#F5F5F4' }}>
-                  Every crystal tells an ancient story—from the tranquil, intuitive depths of raw <strong className="text-[#D8B4FE] font-bold" style={{ color: '#D8B4FE' }}>Amethyst</strong> to the bold, protective warmth of <strong className="text-[#FDE68A] font-bold" style={{ color: '#FDE68A' }}>Tiger’s Eye</strong> and the gentle, heart-centered compassion of <strong className="text-[#FBCFE8] font-bold" style={{ color: '#FBCFE8' }}>Rose Quartz</strong>. What started as a personal passion for authentic minerals evolved into <strong className="text-[#FDE047] font-bold" style={{ color: '#FDE047' }}>@sumukcrystalz5</strong>, a sanctuary connecting collectors and seekers to genuine high-vibrational earth treasures and holistic healing modalities.
-                </p>
-
-                <div
-                  className="p-5 sm:p-6 rounded-2xl bg-[#241733] border border-[#D4AF37]/60 shadow-[inset_0_2px_8px_rgba(0,0,0,0.4)] text-[#FFF9E6] font-medium italic leading-relaxed"
-                  style={{ backgroundColor: '#241733', color: '#FFF9E6' }}
-                >
-                  &ldquo;At Sumuk Crystalz 5, every piece is hand-selected with intention and sacredly consecrated. Beyond curating crystals, I offer private sessions in Reiki, Aura Scanning, Tarot, Numerology, Psychic Surgery, and Bespoke Crystal Creations to help you realign your energetic sovereign flow.&rdquo;
-                </div>
+                {brandStory.founder_note && (
+                  <div
+                    className="p-5 sm:p-6 rounded-2xl bg-[#241733] border border-[#D4AF37]/60 shadow-[inset_0_2px_8px_rgba(0,0,0,0.4)] text-[#FFF9E6] font-medium italic leading-relaxed"
+                    style={{ backgroundColor: '#241733', color: '#FFF9E6' }}
+                  >
+                    &ldquo;{brandStory.founder_note}&rdquo;
+                  </div>
+                )}
               </div>
 
               <div className="pt-4 flex flex-wrap gap-4 items-center">

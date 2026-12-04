@@ -12,6 +12,10 @@
 
 export const DEFAULT_DELIVERY_SETTINGS = {
   id: 'global',
+  delivery_charges_enabled: true,
+  delivery_charge_amount: 80,
+  free_delivery_threshold: 5000,
+  free_threshold_enabled: false,
   shipping_enabled: true,
   shipping_fee: 80,
   currency: 'INR',
@@ -207,7 +211,12 @@ export async function calculateDeliveryFee(
   const settings = { ...DEFAULT_DELIVERY_SETTINGS, ...customSettings };
 
   // Master Shipping Switch: When delivery charges are OFF, free shipping everywhere
-  if (settings.shipping_enabled === false || settings.shipping_enabled === 'false' || settings.delivery_charges_enabled === false) {
+  if (
+    settings.delivery_charges_enabled === false ||
+    settings.delivery_charges_enabled === 'false' ||
+    settings.shipping_enabled === false ||
+    settings.shipping_enabled === 'false'
+  ) {
     return {
       valid: true,
       pincode: pincode || '',
@@ -215,7 +224,7 @@ export async function calculateDeliveryFee(
       state: 'India',
       distanceKm: 0,
       isInterstate: false,
-      tierName: 'Free Delivery Sanctuary Promo',
+      tierName: 'Free Delivery',
       estimatedDays: '3-5 Working Days',
       baseFee: 0,
       fee: 0,
@@ -224,9 +233,16 @@ export async function calculateDeliveryFee(
     };
   }
 
-  // When delivery charges are ON with configured shipping fee
-  if (settings.shipping_fee !== undefined && settings.shipping_fee !== null) {
-    const configuredFee = Number(settings.shipping_fee);
+  // Optional Free Delivery Threshold
+  const thresholdEnabled = Boolean(
+    settings.free_threshold_enabled !== undefined
+      ? settings.free_threshold_enabled
+      : settings.is_free_shipping_enabled
+  );
+  const freeThreshold = Number(
+    settings.free_delivery_threshold ?? settings.free_shipping_threshold ?? 5000
+  );
+  if (thresholdEnabled && Number(subtotal) >= freeThreshold) {
     return {
       valid: true,
       pincode: pincode || '',
@@ -234,12 +250,35 @@ export async function calculateDeliveryFee(
       state: 'India',
       distanceKm: 0,
       isInterstate: false,
-      tierName: 'Insured Sanctuary Courier Delivery',
+      tierName: `Free Delivery (Orders ≥ ₹${freeThreshold.toLocaleString('en-IN')})`,
+      estimatedDays: '3-5 Working Days',
+      baseFee: 0,
+      fee: 0,
+      isFree: true,
+      freeThreshold,
+    };
+  }
+
+  // When delivery charges are ON with configured standard charge amount
+  const configuredFeeRaw =
+    settings.delivery_charge_amount !== undefined && settings.delivery_charge_amount !== null
+      ? settings.delivery_charge_amount
+      : settings.shipping_fee;
+  if (configuredFeeRaw !== undefined && configuredFeeRaw !== null) {
+    const configuredFee = Math.max(0, Number(configuredFeeRaw));
+    return {
+      valid: true,
+      pincode: pincode || '',
+      city: 'Sanctuary Destination',
+      state: 'India',
+      distanceKm: 0,
+      isInterstate: false,
+      tierName: 'Standard Insured Delivery',
       estimatedDays: '3-5 Working Days',
       baseFee: configuredFee,
       fee: configuredFee,
       isFree: configuredFee === 0,
-      freeThreshold: Number(settings.free_shipping_threshold || 5000),
+      freeThreshold,
     };
   }
 

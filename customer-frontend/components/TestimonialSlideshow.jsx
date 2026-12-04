@@ -12,9 +12,9 @@ import {
   ArrowRight,
   Heart,
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, getSupabaseTestimonials } from '../lib/supabase';
 
-// Curated authentic patron experiences with verified sacred purchases & consultations
+// Curated authentic customer experiences with verified sacred purchases & consultations
 const CURATED_TESTIMONIALS = [
   {
     id: 't-1',
@@ -38,7 +38,7 @@ const CURATED_TESTIMONIALS = [
     category: 'Home & Spatial Harmony',
     rating: 5,
     quote:
-      'We anchored the Amethyst geode in our studio’s North-East corner following Soumyaa’s spatial guidance. The shift was perceptible within hours — meetings feel calmer, creative blocks dissolved, and patrons remark on the serene air.',
+      'We anchored the Amethyst geode in our studio’s North-East corner following Soumyaa’s spatial guidance. The shift was perceptible within hours — meetings feel calmer, creative blocks dissolved, and visitors remark on the serene air.',
     date: 'February 2026',
     verified: true,
   },
@@ -103,39 +103,73 @@ export default function TestimonialSlideshow() {
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
 
-  // Attempt to fetch any user-submitted approved reviews from Supabase
+  // Fetch live visible customer testimonials (`testimonials` table) + reviews
   useEffect(() => {
     let isSubscribed = true;
     async function fetchLiveReviews() {
       try {
-        if (!supabase) return;
-        const { data, error } = await supabase
-          .from('reviews')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(10);
+        const liveItems = [];
 
-        if (!error && data && data.length > 0 && isSubscribed) {
-          const formatted = data.map((r, idx) => ({
-            id: r.id || `live-${idx}`,
-            name: r.user_name || r.name || 'Sacred Patron',
-            city: r.city || 'Verified Buyer',
-            role: r.title || 'Crystal Patron',
-            offering: r.product_name || 'Sumuk Masterwork',
-            category: 'Patron Review',
-            rating: Number(r.rating || 5),
-            quote: r.comment || r.content || r.review_text || '',
-            date: r.created_at ? new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Verified',
-            verified: true,
-          })).filter((item) => item.quote && item.quote.length > 10);
+        const adminTestimonials = await getSupabaseTestimonials();
+        if (Array.isArray(adminTestimonials) && adminTestimonials.length > 0) {
+          adminTestimonials.forEach((t, idx) => {
+            if (t.description && t.customer_name) {
+              liveItems.push({
+                id: t.id || `tm-${idx}`,
+                name: t.customer_name,
+                city: 'Verified Customer',
+                role: t.category || 'Product',
+                offering: t.category || 'Verified Experience',
+                category: t.category || 'Customer Story',
+                rating: Number(t.rating || 5),
+                quote: t.description,
+                photo_url: t.photo_url || '',
+                date: t.created_at
+                  ? new Date(t.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+                  : 'Verified',
+                verified: true,
+              });
+            }
+          });
+        }
 
-          if (formatted.length > 0) {
-            // Prepend live reviews to curated showcase
-            setTestimonials([...formatted, ...CURATED_TESTIMONIALS]);
+        if (supabase) {
+          const { data, error } = await supabase
+            .from('reviews')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(10);
+
+          if (!error && data && data.length > 0) {
+            data.forEach((r, idx) => {
+              const q = r.comment || r.content || r.review_text || '';
+              if (q && q.length > 10) {
+                liveItems.push({
+                  id: r.id || `live-${idx}`,
+                  name: r.user_name || r.name || 'Valued Customer',
+                  city: r.city || 'Verified Buyer',
+                  role: r.title || 'Crystal Customer',
+                  offering: r.product_name || 'Sumuk Masterwork',
+                  category: 'Customer Review',
+                  rating: Number(r.rating || 5),
+                  quote: q,
+                  photo_url: r.photo_url || '',
+                  date: r.created_at
+                    ? new Date(r.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+                    : 'Verified',
+                  verified: true,
+                });
+              }
+            });
           }
         }
+
+        if (isSubscribed && liveItems.length > 0) {
+          setTestimonials([...liveItems, ...CURATED_TESTIMONIALS]);
+          setCurrentIndex(0);
+        }
       } catch (err) {
-        // Fallback peacefully to curated patron stories
+        // Fallback cleanly to curated customer stories
       }
     }
 
@@ -185,7 +219,7 @@ export default function TestimonialSlideshow() {
   return (
     <section
       className="relative z-20 my-12 sm:my-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 select-none"
-      aria-label="Patron Testimonials & Stories"
+      aria-label="Customer Testimonials & Stories"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -199,13 +233,13 @@ export default function TestimonialSlideshow() {
         <div>
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-sans uppercase tracking-widest text-[#792CA7] bg-[#F5EEFB] border border-[#E8D4F5] mb-3">
             <Sparkles className="w-3.5 h-3.5 text-[#B8860B]" />
-            <span>Patron Experiences &amp; Sacred Stories</span>
+            <span>Customer Experiences &amp; Sacred Stories</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1A1224] tracking-tight">
             Echoes of Transformation
           </h2>
           <p className="text-xs sm:text-sm text-[#554761] font-sans mt-1 max-w-2xl">
-            Real experiences from cherished patrons whose homes, healing practices, and personal vibrations have been elevated by our consecrated crystals.
+            Real experiences from cherished customers whose homes, healing practices, and personal vibrations have been elevated by our consecrated crystals.
           </p>
         </div>
 
@@ -259,27 +293,37 @@ export default function TestimonialSlideshow() {
                       }`}
                     />
                   ))}
-                  <span className="text-xs font-sans font-bold text-[#8C6D1F] ml-1">5.0</span>
+                  <span className="text-xs font-sans font-bold text-[#8C6D1F] ml-1">
+                    {Number(activeItem.rating || 5).toFixed(1)}
+                  </span>
                 </div>
               </div>
 
-              {/* The Patron Quote */}
+              {/* Customer Quote */}
               <blockquote className="font-serif text-xl sm:text-2xl md:text-3xl text-[#181124] leading-relaxed tracking-tight mb-6">
                 &ldquo;{activeItem.quote}&rdquo;
               </blockquote>
             </div>
 
-            {/* Patron Metadata & Offering Tag */}
+            {/* Customer Metadata & Offering Tag */}
             <div className="pt-6 border-t border-[#EADBBA]/70 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                {/* Patron Avatar Monogram */}
-                <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#681997] to-[#9D44CF] text-[#FFF9E6] font-serif font-bold text-lg flex items-center justify-center shadow-sm border-2 border-white">
-                  {activeItem.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')
-                    .slice(0, 2)}
-                </div>
+                {/* Customer Photo or Avatar Monogram */}
+                {activeItem.photo_url ? (
+                  <img
+                    src={activeItem.photo_url}
+                    alt={activeItem.name}
+                    className="w-12 h-12 rounded-full object-cover shadow-sm border-2 border-white flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#681997] to-[#9D44CF] text-[#FFF9E6] font-serif font-bold text-lg flex items-center justify-center shadow-sm border-2 border-white">
+                    {activeItem.name
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')
+                      .slice(0, 2)}
+                  </div>
+                )}
 
                 <div>
                   <div className="flex items-center gap-1.5">
@@ -289,7 +333,7 @@ export default function TestimonialSlideshow() {
                     {activeItem.verified && (
                       <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-sans font-semibold">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Verified Patron</span>
+                        <span>Verified Customer</span>
                       </span>
                     )}
                   </div>
@@ -299,10 +343,10 @@ export default function TestimonialSlideshow() {
                 </div>
               </div>
 
-              {/* Consecrated Item / Offering Pill */}
+              {/* Category / Offering Pill */}
               <div className="bg-white/80 backdrop-blur-xs px-3.5 py-1.5 rounded-xl border border-[#EADBBA] text-right">
                 <span className="text-[10px] font-sans uppercase font-bold tracking-wider text-[#8C6D1F] block">
-                  Consecrated Selection
+                  {activeItem.category || 'Consecrated Selection'}
                 </span>
                 <span className="text-xs font-serif font-semibold text-[#181124]">
                   {activeItem.offering}
@@ -311,22 +355,38 @@ export default function TestimonialSlideshow() {
             </div>
           </div>
 
-          {/* Right Column: Trust Card & Quick Action (4 Cols) */}
+          {/* Right Column: Uploaded Customer Proof Photo OR Sumuk Promise Card (4 Cols) */}
           <div className="lg:col-span-4 rounded-2xl bg-white/90 border border-[#EADBBA] p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <Sparkles className="w-4 h-4 text-[#B8860B]" />
-                <span className="text-xs font-sans font-bold tracking-wider uppercase text-[#792CA7]">
-                  The Sumuk Promise
-                </span>
+            {activeItem.photo_url ? (
+              <div className="space-y-3">
+                <div className="w-full h-56 rounded-xl overflow-hidden border border-[#EADBBA] bg-[#FAF6EE]">
+                  <img
+                    src={activeItem.photo_url}
+                    alt={`${activeItem.name} customer photo`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-sans text-[#554761]">
+                  <span className="font-semibold text-[#792CA7]">{activeItem.category || 'Customer Proof'}</span>
+                  <span>{activeItem.date || 'Verified'}</span>
+                </div>
               </div>
-              <h3 className="font-serif text-lg font-bold text-[#1A1224] leading-snug">
-                Every Crystal Individually Blessed
-              </h3>
-              <p className="text-xs text-[#554761] font-sans mt-2 leading-relaxed">
-                Before any crystal departs Sus Gaon, it undergoes traditional salt bath cleansing and 432Hz Vedic sound vibration attunement guided by Founder Soumyaa Naveen.
-              </p>
-            </div>
+            ) : (
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Sparkles className="w-4 h-4 text-[#B8860B]" />
+                  <span className="text-xs font-sans font-bold tracking-wider uppercase text-[#792CA7]">
+                    The Sumuk Promise
+                  </span>
+                </div>
+                <h3 className="font-serif text-lg font-bold text-[#1A1224] leading-snug">
+                  Every Crystal Individually Blessed
+                </h3>
+                <p className="text-xs text-[#554761] font-sans mt-2 leading-relaxed">
+                  Before any crystal departs Sus Gaon, it undergoes traditional salt bath cleansing and 432Hz Vedic sound vibration attunement guided by Founder Soumyaa Naveen.
+                </p>
+              </div>
+            )}
 
             <div className="pt-3 border-t border-stone-100 flex flex-col gap-2">
               <Link

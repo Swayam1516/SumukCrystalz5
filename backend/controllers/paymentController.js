@@ -80,8 +80,32 @@ async function handleWebhook(req, res, next) {
   }
 }
 
+/**
+ * POST /api/orders/create-cod-order (or /api/payment/create-cod-order)
+ * Creates a server-verified Cash on Delivery order when `store_settings.cod_enabled` is true.
+ */
+async function createCodOrder(req, res, next) {
+  try {
+    const { items, shippingAddress, buyerName, buyerEmail } = req.body;
+    const userId = req.user?.id;
+
+    const result = await paymentService.createCodOrder({
+      items,
+      shippingAddress,
+      buyerName,
+      buyerEmail,
+      userId,
+    });
+
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   createOrder,
+  createCodOrder,
   verifyPayment,
   handleWebhook,
 };

@@ -9,6 +9,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     persistSession: true,
     autoRefreshToken: true,
   },
+  global: {
+    fetch: (url, options = {}) => fetch(url, { ...options, cache: 'no-store' }),
+  },
 });
 
 // Offline & DNS failure circuit breaker to prevent console spam and slow rendering
@@ -1159,15 +1162,19 @@ export { CANONICAL_SERVICES_DEFAULT, normalizeService, SERVICE_CATEGORIES };
  * Fetch all service availability statuses and full rich descriptions
  */
 export async function getSupabaseServices() {
-  // 1. Try Supabase
+  // 1. Fetch live active services from Supabase
   try {
     const { data, error } = await supabase
       .from('services')
       .select('*')
-      .order('id', { ascending: true });
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: false });
 
-    if (!error && data && data.length > 0) {
-      const normalizedList = data.map(normalizeService);
+    if (!error && Array.isArray(data)) {
+      const activeRows = data.filter(
+        (s) => s.is_active !== false && s.status !== 'currently unavailable'
+      );
+      const normalizedList = activeRows.map(normalizeService);
 
       if (typeof window !== 'undefined') {
         try {
@@ -1363,6 +1370,13 @@ export async function resetServicesToDefault() {
 
 export const DEFAULT_DELIVERY_SETTINGS = {
   id: 'global',
+  delivery_charges_enabled: true,
+  delivery_charge_amount: 80,
+  free_delivery_threshold: 5000,
+  free_threshold_enabled: false,
+  cod_enabled: false,
+  shipping_enabled: true,
+  shipping_fee: 80,
   origin_city: 'Pune',
   origin_state: 'Maharashtra',
   origin_lat: 18.5204,
@@ -1373,29 +1387,44 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   tier_2_fee: 100,
   interstate_fee: 150,
   free_shipping_threshold: 5000,
-  is_free_shipping_enabled: true,
+  is_free_shipping_enabled: false,
 };
 
 /**
- * Fetch delivery configuration from Supabase
+ * Fetch delivery & store configuration from Supabase (`store_settings` + `delivery_settings`)
  */
 export async function getSupabaseDeliverySettings() {
   if (!isSupabaseOfflineState()) {
     try {
-      const { data, error } = await supabase
-        .from('delivery_settings')
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const [{ data: storeData }, { data: deliveryData }] = await Promise.all([
+        supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+        supabase.from('delivery_settings').select('*').order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+      ]);
 
-      if (!error && data) {
+      let merged = { ...DEFAULT_DELIVERY_SETTINGS };
+      if (deliveryData) merged = { ...merged, ...deliveryData };
+      if (storeData) {
+        merged = {
+          ...merged,
+          delivery_charges_enabled: Boolean(storeData.delivery_charges_enabled),
+          delivery_charge_amount: Number(storeData.delivery_charge_amount ?? 80),
+          free_delivery_threshold: Number(storeData.free_delivery_threshold ?? 5000),
+          free_threshold_enabled: Boolean(storeData.free_threshold_enabled),
+          cod_enabled: Boolean(storeData.cod_enabled),
+          shipping_enabled: Boolean(storeData.delivery_charges_enabled),
+          shipping_fee: Number(storeData.delivery_charge_amount ?? 80),
+          free_shipping_threshold: Number(storeData.free_delivery_threshold ?? 5000),
+          is_free_shipping_enabled: Boolean(storeData.free_threshold_enabled),
+        };
+      }
+
+      if (storeData || deliveryData) {
         if (typeof window !== 'undefined') {
           try {
-            localStorage.setItem('sumuk_delivery_settings', JSON.stringify(data));
+            localStorage.setItem('sumuk_delivery_settings', JSON.stringify(merged));
           } catch (_) {}
         }
-        return { ...DEFAULT_DELIVERY_SETTINGS, ...data };
+        return merged;
       }
     } catch (err) {
       markSupabaseOffline();
@@ -1836,5 +1865,68 @@ export async function getSupabaseShippingSettings() {
   }
 
   return DEFAULT_SHIPPING_SETTINGS;
+}
+
+/**
+ * =========================================================================
+ * DYNAMIC STOREFRONT CONTROLS: BANNERS, TESTIMONIALS & BRAND STORY
+ * =========================================================================
+ */
+
+export async function getSupabaseEventBanners() {
+  try {
+    const { data, error } = await supabase
+      .from('event_banners')
+      .select('*')
+      .eq('is_active', true)
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data;
+    }
+  } catch (_) {}
+  return [];
+}
+
+export async function getSupabaseTestimonials() {
+  try {
+    const { data, error } = await supabase
+      .from('testimonials')
+      .select('*')
+      .eq('is_visible', true)
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data;
+    }
+  } catch (_) {}
+  return [];
+}
+
+export const DEFAULT_BRAND_STORY = {
+  id: 1,
+  heading: 'Where Beauty Meets Sacred Intention.',
+  subtitle: 'The Story Behind Sumuk Crystalz 5',
+  body_content:
+    'Discover the passion, holistic healing mastery, and conscious energy alignment behind Sumuk Crystalz 5 and founder Soumyaa Naveen.\n\nEach mineral specimen at Sumuk Crystalz 5 is hand-selected for natural geological purity, vibrant aura resonance, and energetic clarity. Before leaving our sanctuary in Pune, every crystal undergoes gentle cleansing and Vedic mantra consecration so it arrives ready to support your space and daily intention.\n\nWhether you are welcoming an amethyst geode for quiet contemplation, a pyrite cluster for abundance focus, or a personalized healing consultation, our commitment remains rooted in authenticity, transparency, and heartfelt care for every customer.',
+  founder_note:
+    'Crystals are silent companions along your spiritual and everyday path. When chosen with clarity and consecrated with gratitude, they remind us of the steadiness already living within us. — Soumyaa Naveen',
+  hero_image_url: '/images/soumya-profile.jpeg',
+};
+
+export async function getSupabaseBrandStory() {
+  try {
+    const { data, error } = await supabase
+      .from('brand_story')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (!error && data) {
+      return { ...DEFAULT_BRAND_STORY, ...data };
+    }
+  } catch (_) {}
+  return DEFAULT_BRAND_STORY;
 }
 

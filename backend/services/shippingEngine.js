@@ -4,6 +4,10 @@
  */
 
 const DEFAULT_DELIVERY_SETTINGS = {
+  delivery_charges_enabled: true,
+  delivery_charge_amount: 80,
+  shipping_enabled: true,
+  shipping_fee: 80,
   origin_city: 'Pune',
   origin_state: 'Maharashtra',
   origin_lat: 18.5204,
@@ -14,7 +18,9 @@ const DEFAULT_DELIVERY_SETTINGS = {
   tier_2_fee: 100,
   interstate_fee: 150,
   free_shipping_threshold: 5000,
-  is_free_shipping_enabled: true,
+  free_delivery_threshold: 5000,
+  free_threshold_enabled: false,
+  is_free_shipping_enabled: false,
 };
 
 // Known coordinates reference points for major Indian postal zones
@@ -67,12 +73,39 @@ function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
 function calculateServerDeliveryFee(pincode, subtotal = 0, customSettings = null) {
   const settings = { ...DEFAULT_DELIVERY_SETTINGS, ...(customSettings || {}) };
 
-  // Free shipping check
+  // Master Delivery Charges Switch: when OFF, delivery is strictly ₹0
   if (
-    Boolean(settings.is_free_shipping_enabled) &&
-    Number(subtotal) >= Number(settings.free_shipping_threshold || 5000)
+    settings.delivery_charges_enabled === false ||
+    settings.delivery_charges_enabled === 'false' ||
+    settings.shipping_enabled === false ||
+    settings.shipping_enabled === 'false'
   ) {
     return 0;
+  }
+
+  // Optional free delivery threshold check
+  const thresholdEnabled = Boolean(
+    settings.free_threshold_enabled !== undefined
+      ? settings.free_threshold_enabled
+      : settings.is_free_shipping_enabled
+  );
+  const freeThreshold = Number(
+    settings.free_delivery_threshold ?? settings.free_shipping_threshold ?? 5000
+  );
+  if (thresholdEnabled && Number(subtotal) >= freeThreshold) {
+    return 0;
+  }
+
+  // Standard configured delivery charge amount (from store_settings / delivery_settings)
+  const flatAmount =
+    settings.delivery_charge_amount !== undefined && settings.delivery_charge_amount !== null
+      ? Number(settings.delivery_charge_amount)
+      : settings.shipping_fee !== undefined && settings.shipping_fee !== null
+      ? Number(settings.shipping_fee)
+      : null;
+
+  if (flatAmount !== null && !Number.isNaN(flatAmount)) {
+    return Math.max(0, flatAmount);
   }
 
   const cleanPin = String(pincode || '').replace(/\D/g, '').slice(0, 6);

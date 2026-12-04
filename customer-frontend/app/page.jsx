@@ -3,11 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import Cinematic3DCrystalHero from '../components/Cinematic3DCrystalHero';
-import DualTierFilterTicker from '../components/DualTierFilterTicker';
 import CoverFlow3DSlideshow from '../components/CoverFlow3DSlideshow';
 import Services3DCoverFlow from '../components/Services3DCoverFlow';
 import TestimonialSlideshow from '../components/TestimonialSlideshow';
 import LuxuryCategorySliders from '../components/LuxuryCategorySliders';
+import BrandStoryPreview from '../components/BrandStoryPreview';
 
 import {
   ArrowRight,
@@ -23,14 +23,6 @@ export default function HomePage() {
           Static, clean 4K artwork with fully interactive actions
          ══════════════════════════════════════════════════════════ */}
       <Cinematic3DCrystalHero />
-
-      {/* ══════════════════════════════════════════════════════════
-          1B. DUAL TIER INTENTION & ENERGY FILTER REGISTER (IMAGE 2)
-          Directs directly to shop with active intention / modality filter
-         ══════════════════════════════════════════════════════════ */}
-      <section className="relative z-30 w-full shadow-md">
-        <DualTierFilterTicker />
-      </section>
 
       {/* ══════════════════════════════════════════════════════════
           2. CRYSTAL SANCTUARY MASTERWORKS (CRYSTALS SLIDESHOW)
@@ -72,13 +64,18 @@ export default function HomePage() {
       </section>
 
       {/* ══════════════════════════════════════════════════════════
-          4. PATRON TESTIMONY SLIDESHOW
+          4. CUSTOMER TESTIMONY SLIDESHOW
           Comes THIRD (below services slideshow): Echoes of Transformation
          ══════════════════════════════════════════════════════════ */}
       <TestimonialSlideshow />
 
       {/* ══════════════════════════════════════════════════════════
-          5. LUXURY CATEGORY SHOWCASE & TOUCH-FRIENDLY SLIDERS
+          5. EDITABLE BRAND STORY PREVIEW ("OUR STORY")
+         ══════════════════════════════════════════════════════════ */}
+      <BrandStoryPreview />
+
+      {/* ══════════════════════════════════════════════════════════
+          6. LUXURY CATEGORY SHOWCASE & TOUCH-FRIENDLY SLIDERS
          ══════════════════════════════════════════════════════════ */}
       <LuxuryCategorySliders />
 

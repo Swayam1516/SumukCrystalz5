@@ -41,6 +41,11 @@ import AdminChatbotManager from '@/components/AdminChatbotManager';
 import CustomerManagement from '@/components/CustomerManagement';
 import OrderManagement from '@/components/OrderManagement';
 import CustomerReports from '@/components/CustomerReports';
+import AdminEventBannersManager from '@/components/AdminEventBannersManager';
+import AdminServicesManager from '@/components/AdminServicesManager';
+import AdminTestimonialsManager from '@/components/AdminTestimonialsManager';
+import AdminDeliverySettingsManager from '@/components/AdminDeliverySettingsManager';
+import AdminBrandStoryManager from '@/components/AdminBrandStoryManager';
 
 // Lucide Icons
 import {
@@ -362,19 +367,30 @@ export default function AdminDashboardPage() {
   };
 
   // Save Delivery Settings
-  const handleSaveDeliverySettings = async (e) => {
-    if (e) e.preventDefault();
+  const handleSaveDeliverySettings = async (overrideOrEvent) => {
+    if (overrideOrEvent?.preventDefault) overrideOrEvent.preventDefault();
+    const targetSettings =
+      overrideOrEvent && !overrideOrEvent.preventDefault && overrideOrEvent.delivery_charges_enabled !== undefined
+        ? overrideOrEvent
+        : deliverySettings;
+
     setSavingDeliverySettings(true);
     try {
-      const res = await updateSupabaseDeliverySettings(deliverySettings);
+      const res = await updateSupabaseDeliverySettings(targetSettings);
       if (res.success) {
         setDeliverySettings(res.settings);
-        addToast('✨ Delivery fees & shipping rules synchronized with Supabase!');
+        const isOn = res.settings.delivery_charges_enabled !== false;
+        const codOn = Boolean(res.settings.cod_enabled);
+        addToast(
+          `✨ Checkout settings saved — Delivery: ${
+            isOn ? `ON (₹${Number(res.settings.delivery_charge_amount ?? 80)})` : 'FREE'
+          } • COD: ${codOn ? 'ENABLED' : 'OFF'}`
+        );
       } else {
         throw new Error(res.error || 'Failed to save shipping settings');
       }
     } catch (err) {
-      addToast(`Error saving shipping rules: ${err.message}`, 'error');
+      addToast(`Error saving delivery settings: ${err.message}`, 'error');
     } finally {
       setSavingDeliverySettings(false);
     }
@@ -794,132 +810,27 @@ export default function AdminDashboardPage() {
             />
           )}
 
-          {/* TAB 8: CUSTOMER TESTIMONIALS & VERIFIED REVIEWS */}
-          {activeTab === 'reviews' && (
-            <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-serif font-bold text-slate-900 flex items-center gap-2">
-                    <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
-                    Customer Testimonials &amp; Verified Reviews
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Seeker testimonials, crystal attunement ratings, and verified review moderation.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-10 rounded-3xl bg-white border border-slate-200 shadow-sm text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mx-auto">
-                  <Star className="w-6 h-6 fill-amber-500 text-amber-500" />
-                </div>
-                <h3 className="font-serif font-bold text-base text-slate-900">
-                  Verified Customer Testimonials &amp; Reviews Hub
-                </h3>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Customer reviews submitted via storefront checkout &amp; product detail pages are moderated directly through Supabase.
-                </p>
-                <div className="pt-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Live Database Synchronization Active
-                  </span>
-                </div>
-              </div>
-            </div>
+          {/* TAB: EVENT-BASED DYNAMIC BANNERS */}
+          {activeTab === 'banners' && (
+            <AdminEventBannersManager onToast={addToast} />
           )}
 
-          {/* TAB 7: 9 METAPHYSICAL SERVICES */}
+          {/* TAB 8: CUSTOMER TESTIMONIALS MANAGER */}
+          {activeTab === 'reviews' && (
+            <AdminTestimonialsManager onToast={addToast} />
+          )}
+
+          {/* TAB 7: DYNAMIC SERVICES MANAGER */}
           {activeTab === 'services' && (
-            <div className="space-y-6 animate-in fade-in duration-200">
-              <div>
-                <h2 className="text-xl font-serif font-bold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-amber-600" />
-                  9 Sacred Modalities &amp; Energy Healing Services
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Control live booking status and availability badges for all modalities channeled by Founder Soumyaa Naveen.
-                </p>
-              </div>
+            <AdminServicesManager
+              onToast={addToast}
+              onServicesUpdated={(list) => setServicesList(list)}
+            />
+          )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {servicesList.map((service) => {
-                  const currentStatus = service.status || 'available';
-                  const isUpdating = updatingServiceId === service.id;
-
-                  return (
-                    <div
-                      key={service.id}
-                      className={`p-6 rounded-3xl border transition-all duration-300 flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md bg-white ${
-                        currentStatus === 'available'
-                          ? 'border-emerald-200'
-                          : currentStatus === 'currently unavailable'
-                          ? 'border-rose-200'
-                          : 'border-purple-200'
-                      }`}
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
-                            {service.id}
-                          </span>
-                          {isUpdating && (
-                            <div className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-                          )}
-                        </div>
-                        <h4 className="text-sm font-serif font-bold text-slate-900 leading-snug">
-                          {service.name || service.title}
-                        </h4>
-                        <p className="text-xs text-slate-600 line-clamp-2">
-                          {service.tagline || service.description || 'Vedic energy attunement session.'}
-                        </p>
-                      </div>
-
-                      {/* 3-State Switcher */}
-                      <div className="space-y-1.5 pt-3 border-t border-slate-100">
-                        <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block font-semibold">
-                          Current Availability:
-                        </span>
-                        <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200">
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateServiceStatus(service.id, 'available')}
-                            className={`py-1.5 px-2 rounded-xl text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${
-                              currentStatus === 'available'
-                                ? 'bg-emerald-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            Active
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateServiceStatus(service.id, 'currently unavailable')}
-                            className={`py-1.5 px-2 rounded-xl text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${
-                              currentStatus === 'currently unavailable'
-                                ? 'bg-rose-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            Paused
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateServiceStatus(service.id, 'coming soon')}
-                            className={`py-1.5 px-2 rounded-xl text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${
-                              currentStatus === 'coming soon'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            Soon
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          {/* TAB: BRAND STORY EDITOR */}
+          {activeTab === 'brand-story' && (
+            <AdminBrandStoryManager onToast={addToast} />
           )}
 
           {/* TAB 8: BROADCAST ANNOUNCEMENT */}
@@ -994,150 +905,18 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 9: SHIPPING & DISTANCE LOGISTICS */}
+          {/* TAB 9: STORE SETTINGS & GLOBAL DELIVERY CHARGES */}
           {activeTab === 'shipping' && (
-            <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 space-y-6 shadow-sm">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-                  <div>
-                    <h2 className="text-xl font-serif font-bold text-slate-900 flex items-center gap-2">
-                      <Truck className="w-5 h-5 text-amber-600" />
-                      Radial Delivery Tiers &amp; Distance Engine
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Configure radial distance thresholds originating from Pune for automatic delivery fee computation.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveDeliverySettings}
-                    disabled={savingDeliverySettings}
-                    className="px-6 py-2.5 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white font-semibold text-xs uppercase tracking-wider rounded-xl hover:brightness-105 shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {savingDeliverySettings ? 'Saving...' : 'Save Shipping Rules'}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {/* Origin Dispatch */}
-                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
-                    <span className="font-mono uppercase text-amber-700 font-bold block">
-                      Origin Dispatch Hub
-                    </span>
-                    <div>
-                      <label className="text-slate-600 block mb-1">City</label>
-                      <input
-                        type="text"
-                        value={deliverySettings.origin_city || 'Pune'}
-                        onChange={(e) => setDeliverySettings((s) => ({ ...s, origin_city: e.target.value }))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-slate-600 block mb-1">State</label>
-                      <input
-                        type="text"
-                        value={deliverySettings.origin_state || 'Maharashtra'}
-                        onChange={(e) => setDeliverySettings((s) => ({ ...s, origin_state: e.target.value }))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Tier 1 */}
-                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
-                    <span className="font-mono uppercase text-amber-700 font-bold block">
-                      Tier 1: Pune Local (&le; 50km)
-                    </span>
-                    <div>
-                      <label className="text-slate-600 block mb-1">Max Km</label>
-                      <input
-                        type="number"
-                        value={deliverySettings.tier_1_max_km || 50}
-                        onChange={(e) => setDeliverySettings((s) => ({ ...s, tier_1_max_km: Number(e.target.value) }))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-mono focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-slate-600 block mb-1">Fee (₹)</label>
-                      <input
-                        type="number"
-                        value={deliverySettings.tier_1_fee !== undefined ? deliverySettings.tier_1_fee : 50}
-                        onChange={(e) => setDeliverySettings((s) => ({ ...s, tier_1_fee: Number(e.target.value) }))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-amber-700 font-mono font-bold focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Tier 2 */}
-                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
-                    <span className="font-mono uppercase text-purple-700 font-bold block">
-                      Tier 2: Maharashtra Regional (51-150km)
-                    </span>
-                    <div>
-                      <label className="text-slate-600 block mb-1">Max Km</label>
-                      <input
-                        type="number"
-                        value={deliverySettings.tier_2_max_km || 150}
-                        onChange={(e) => setDeliverySettings((s) => ({ ...s, tier_2_max_km: Number(e.target.value) }))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-mono focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-slate-600 block mb-1">Fee (₹)</label>
-                      <input
-                        type="number"
-                        value={deliverySettings.tier_2_fee !== undefined ? deliverySettings.tier_2_fee : 100}
-                        onChange={(e) => setDeliverySettings((s) => ({ ...s, tier_2_fee: Number(e.target.value) }))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-amber-700 font-mono font-bold focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Interactive Pincode Simulator */}
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <span className="text-xs font-mono uppercase text-amber-700 font-bold block">
-                    Interactive Pincode Rate Calculator
-                  </span>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={testPincode}
-                      onChange={(e) => setTestPincode(e.target.value)}
-                      placeholder="Enter 6-digit Indian PIN (e.g. 411001, 400001, 560001)..."
-                      className="flex-1 bg-white border border-slate-300 rounded-xl px-4 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-amber-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleTestPincode}
-                      className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white transition-all cursor-pointer shadow-sm"
-                    >
-                      Calculate Fee
-                    </button>
-                  </div>
-
-                  {testResult && (
-                    <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs flex justify-between items-center shadow-sm">
-                      {testResult.error ? (
-                        <span className="text-rose-600 font-medium">{testResult.error}</span>
-                      ) : (
-                        <>
-                          <div>
-                            <span className="font-bold text-slate-900">{testResult.region}</span> • {testResult.tier} ({testResult.distanceKm} km)
-                          </div>
-                          <div className="font-bold text-amber-700 text-sm font-mono">
-                            ₹{testResult.calculatedFee} Delivery
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <AdminDeliverySettingsManager
+              deliverySettings={deliverySettings}
+              setDeliverySettings={setDeliverySettings}
+              savingDeliverySettings={savingDeliverySettings}
+              onSaveDeliverySettings={handleSaveDeliverySettings}
+              testPincode={testPincode}
+              setTestPincode={setTestPincode}
+              onTestPincode={handleTestPincode}
+              testResult={testResult}
+            />
           )}
 
           {/* TAB 10: DYNAMIC FILTER MATRIX */}
