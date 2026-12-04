@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { generateNextOrderNumber } from './orderNumber.js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://cmsiounkoqpwjccczebk.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_ylcqcDVWnCBJ9EhGPeEMKQ_P7-nnoVP';
@@ -22,6 +23,36 @@ export function isSupabaseOfflineState() {
 export function markSupabaseOffline() {
   isSupabaseOffline = true;
   lastOfflineCheck = Date.now();
+}
+
+/**
+ * =========================================================================
+ * PRODUCT ID GENERATION & SEQUENCE SYSTEM (SUMUK CRYSTALZ 5)
+ * =========================================================================
+ */
+export const CANONICAL_PRODUCT_CATEGORIES = [
+  { category: 'Bracelet', prefix: 'BR', description: 'Sacred wrist adornments & energy bands' },
+  { category: 'Mala', prefix: 'MA', description: '108 bead prayer & meditation malas' },
+  { category: 'Home Decor', prefix: 'HO', description: 'Geodes, clusters, spheres & altar decor' },
+  { category: 'Other', prefix: 'OT', description: 'Curated specimens, wands & miscellaneous masterworks' },
+];
+
+export function deriveCategoryPrefix(categoryName) {
+  if (!categoryName || typeof categoryName !== 'string') return 'OT';
+  const clean = categoryName.trim().toUpperCase().replace(/[^A-Z0-9\s]/g, '');
+  if (clean === 'BRACELET' || clean.startsWith('BRACELET') || clean === 'ENERGY BANDS') return 'BR';
+  if (clean === 'MALA' || clean.startsWith('MALA') || clean === 'SACRED MALAS') return 'MA';
+  if (clean === 'HOME DECOR' || clean.startsWith('HOME DECOR') || clean === 'RAW GEODES' || clean === 'TUMBLE STONES') return 'HO';
+  if (clean === 'OTHER') return 'OT';
+  if (clean === 'CRYSTAL TREES') return 'CT';
+  if (clean === 'RAW CRYSTALS') return 'RA';
+  if (clean === 'GIFT SETS') return 'GI';
+
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase().slice(0, 2);
+  }
+  return (words[0] || 'OT').toUpperCase().slice(0, 2).padEnd(2, 'X');
 }
 
 /**
@@ -64,9 +95,15 @@ export function normalizeProduct(raw) {
     ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
     : Number(raw.discount_percentage || 0);
 
+  const rawCat = raw.category || 'Bracelet';
+  const explicitProductId = (raw.product_id || raw.productId || '').trim();
+  const resolvedProductId = explicitProductId || `${deriveCategoryPrefix(rawCat)}001`;
+
   return {
     ...raw,
     id: raw.id,
+    product_id: resolvedProductId,
+    productId: resolvedProductId,
     slug: raw.slug || (raw.name ? raw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `specimen-${raw.id}`),
     name: raw.name || raw.title || 'Sacred Crystal Specimen',
     title: raw.name || raw.title || 'Sacred Crystal Specimen',
@@ -84,8 +121,8 @@ export function normalizeProduct(raw) {
     healing_benefits: raw.healing_benefits || '',
     careInstructions: raw.care_instructions || '',
     care_instructions: raw.care_instructions || '',
-    authenticityInfo: raw.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
-    authenticity_info: raw.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
+    authenticityInfo: raw.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
+    authenticity_info: raw.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
     price: sellingPrice,
     sellingPrice,
     selling_price: sellingPrice,
@@ -108,8 +145,181 @@ export function normalizeProduct(raw) {
     product_variants: variantsList,
     product_images: imagesList.map((url, idx) => ({ image_url: url, display_order: idx + 1 })),
     stockCount: variantsList.length > 0 ? variantsList.reduce((sum, v) => sum + (v.stock || 0), 0) : 50,
-    assigned_filters: raw.assigned_filters || raw.assignedFilters || raw.tags || [],
-    assignedFilters: raw.assigned_filters || raw.assignedFilters || raw.tags || [],
+    assigned_filters: (() => {
+      let list = [];
+      if (Array.isArray(raw.assigned_filters)) list = raw.assigned_filters;
+      else if (typeof raw.assigned_filters === 'string') {
+        try { list = JSON.parse(raw.assigned_filters); } catch (_) { list = [raw.assigned_filters]; }
+      } else if (Array.isArray(raw.assignedFilters)) list = raw.assignedFilters;
+      else if (Array.isArray(raw.tags)) list = raw.tags;
+
+      const inferred = [...list];
+      const catLower = (raw.category || '').toLowerCase();
+      const nameLower = (raw.name || raw.title || '').toLowerCase();
+      const shortDescLower = (raw.short_description || raw.subtitle || '').toLowerCase();
+      const descLower = (raw.description || '').toLowerCase();
+      const chakraLower = (raw.chakra || '').toLowerCase();
+      const zodiacLower = (raw.zodiac || '').toLowerCase();
+
+      // 1. Jewellery
+      if ((catLower.includes('bracelet') || catLower.includes('bands') || nameLower.includes('bracelet') || nameLower.includes('bracelete')) && !nameLower.includes('mala')) {
+        if (!inferred.includes('jewellery:bracelets')) inferred.push('jewellery:bracelets');
+      }
+      if (catLower.includes('mala') || nameLower.includes('mala')) {
+        if (!inferred.includes('jewellery:malas')) inferred.push('jewellery:malas');
+      }
+      if (catLower.includes('necklace') || nameLower.includes('necklace')) {
+        if (!inferred.includes('jewellery:necklaces')) inferred.push('jewellery:necklaces');
+      }
+      if (catLower.includes('pendant') || nameLower.includes('pendant')) {
+        if (!inferred.includes('jewellery:pendants')) inferred.push('jewellery:pendants');
+      }
+
+      // 2. Crystal Specimen
+      if (catLower.includes('tree') || nameLower.includes('tree')) {
+        if (!inferred.includes('home:crystal-trees')) inferred.push('home:crystal-trees');
+        if (!inferred.includes('specimen:crystal-trees')) inferred.push('specimen:crystal-trees');
+      }
+      if (catLower.includes('raw') || catLower.includes('geode') || nameLower.includes('raw') || nameLower.includes('geode') || nameLower.includes('pyrite')) {
+        if (!inferred.includes('specimen:raw-stones')) inferred.push('specimen:raw-stones');
+        if (!inferred.includes('specimen:clusters-geodes')) inferred.push('specimen:clusters-geodes');
+      }
+      if (catLower.includes('tower') || nameLower.includes('tower') || nameLower.includes('point')) {
+        if (!inferred.includes('specimen:towers-points')) inferred.push('specimen:towers-points');
+      }
+      if (catLower.includes('pyramid') || nameLower.includes('pyramid')) {
+        if (!inferred.includes('specimen:pyramids')) inferred.push('specimen:pyramids');
+      }
+
+      // Crystal identities
+      if (raw.crystal_type) {
+        const cKey = `crystal:${raw.crystal_type.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        if (!inferred.includes(cKey)) inferred.push(cKey);
+      }
+      if (nameLower.includes('amethyst') || nameLower.includes('amethyts') || descLower.includes('amethyst')) {
+        if (!inferred.includes('crystal:amethyst')) inferred.push('crystal:amethyst');
+      }
+      if (nameLower.includes('rose quartz') || descLower.includes('rose quartz')) {
+        if (!inferred.includes('crystal:rose-quartz')) inferred.push('crystal:rose-quartz');
+      }
+      if (nameLower.includes('fluorite') || descLower.includes('fluorite')) {
+        if (!inferred.includes('crystal:fluorite')) inferred.push('crystal:fluorite');
+      }
+      if (nameLower.includes('pyrite') || descLower.includes('pyrite')) {
+        if (!inferred.includes('crystal:pyrite')) inferred.push('crystal:pyrite');
+      }
+
+      // 3. Purpose
+      if (descLower.includes('money') || descLower.includes('wealth') || descLower.includes('abundance') || shortDescLower.includes('wealth') || nameLower.includes('pyrite')) {
+        if (!inferred.includes('purpose:money-abundance')) inferred.push('purpose:money-abundance');
+      }
+      if (descLower.includes('love') || shortDescLower.includes('love') || shortDescLower.includes('relationship') || nameLower.includes('rose quartz')) {
+        if (!inferred.includes('purpose:love-relationships')) inferred.push('purpose:love-relationships');
+      }
+      if (descLower.includes('protect') || descLower.includes('shield') || descLower.includes('negativity')) {
+        if (!inferred.includes('purpose:protection')) inferred.push('purpose:protection');
+      }
+      if (descLower.includes('calm') || shortDescLower.includes('calm') || nameLower.includes('amethyst') || nameLower.includes('amethyts')) {
+        if (!inferred.includes('purpose:peace-relaxation')) inferred.push('purpose:peace-relaxation');
+      }
+      if (descLower.includes('confidence') || descLower.includes('power')) {
+        if (!inferred.includes('purpose:confidence')) inferred.push('purpose:confidence');
+      }
+      if (descLower.includes('heal') || descLower.includes('wellness') || nameLower.includes('fluorite')) {
+        if (!inferred.includes('purpose:healing-wellness')) inferred.push('purpose:healing-wellness');
+      }
+      if (descLower.includes('business') || descLower.includes('career')) {
+        if (!inferred.includes('purpose:career-business')) inferred.push('purpose:career-business');
+      }
+
+      // 4. Energy System
+      if (chakraLower.includes('heart') || descLower.includes('heart chakra')) {
+        if (!inferred.includes('energy:heart-chakra')) inferred.push('energy:heart-chakra');
+      }
+      if (chakraLower.includes('third eye') || descLower.includes('third eye')) {
+        if (!inferred.includes('energy:third-eye-chakra')) inferred.push('energy:third-eye-chakra');
+      }
+      if (chakraLower.includes('crown') || descLower.includes('crown chakra')) {
+        if (!inferred.includes('energy:crown-chakra')) inferred.push('energy:crown-chakra');
+      }
+      if (chakraLower.includes('root') || descLower.includes('root chakra')) {
+        if (!inferred.includes('energy:root-chakra')) inferred.push('energy:root-chakra');
+      }
+      if (chakraLower.includes('solar plexus') || descLower.includes('solar plexus')) {
+        if (!inferred.includes('energy:solar-plexus-chakra')) inferred.push('energy:solar-plexus-chakra');
+      }
+
+      // 5. Bead sizes from variants or name
+      if (nameLower.includes('10mm') || nameLower.includes('10 mm')) {
+        if (!inferred.includes('bead:10mm')) inferred.push('bead:10mm');
+      }
+      if (nameLower.includes('8mm') || nameLower.includes('8 mm') || (nameLower.includes('fluorite') && nameLower.includes('bracelet'))) {
+        if (!inferred.includes('bead:8mm')) inferred.push('bead:8mm');
+      }
+      if (nameLower.includes('6mm') || nameLower.includes('6 mm')) {
+        if (!inferred.includes('bead:6mm')) inferred.push('bead:6mm');
+      }
+      if (nameLower.includes('4mm') || nameLower.includes('4 mm')) {
+        if (!inferred.includes('bead:4mm')) inferred.push('bead:4mm');
+      }
+
+      variantsList.forEach((v) => {
+        const bs = (v.bead_size || v.beadSize || v.variant_name || v.name || '').toLowerCase();
+        if (bs.includes('4mm') && !inferred.includes('bead:4mm')) inferred.push('bead:4mm');
+        if (bs.includes('6mm') && !inferred.includes('bead:6mm')) inferred.push('bead:6mm');
+        if (bs.includes('8mm') && !inferred.includes('bead:8mm')) inferred.push('bead:8mm');
+        if (bs.includes('10mm') && !inferred.includes('bead:10mm')) inferred.push('bead:10mm');
+        if ((bs.includes('12mm') || bs.includes('14mm')) && !inferred.includes('bead:12mm-plus')) inferred.push('bead:12mm-plus');
+      });
+      return inferred;
+    })(),
+    assignedFilters: (() => {
+      let list = [];
+      if (Array.isArray(raw.assigned_filters)) list = raw.assigned_filters;
+      else if (typeof raw.assigned_filters === 'string') {
+        try { list = JSON.parse(raw.assigned_filters); } catch (_) { list = [raw.assigned_filters]; }
+      } else if (Array.isArray(raw.assignedFilters)) list = raw.assignedFilters;
+      else if (Array.isArray(raw.tags)) list = raw.tags;
+
+      const inferred = [...list];
+      const catLower = (raw.category || '').toLowerCase();
+      const nameLower = (raw.name || raw.title || '').toLowerCase();
+      const shortDescLower = (raw.short_description || raw.subtitle || '').toLowerCase();
+      const descLower = (raw.description || '').toLowerCase();
+      const chakraLower = (raw.chakra || '').toLowerCase();
+
+      if ((catLower.includes('bracelet') || catLower.includes('bands') || nameLower.includes('bracelet') || nameLower.includes('bracelete')) && !nameLower.includes('mala')) {
+        if (!inferred.includes('jewellery:bracelets')) inferred.push('jewellery:bracelets');
+      }
+      if (catLower.includes('mala') || nameLower.includes('mala')) {
+        if (!inferred.includes('jewellery:malas')) inferred.push('jewellery:malas');
+      }
+      if (catLower.includes('raw') || catLower.includes('geode') || nameLower.includes('raw') || nameLower.includes('geode') || nameLower.includes('pyrite')) {
+        if (!inferred.includes('specimen:raw-stones')) inferred.push('specimen:raw-stones');
+      }
+      if (nameLower.includes('amethyst') || nameLower.includes('amethyts')) {
+        if (!inferred.includes('crystal:amethyst')) inferred.push('crystal:amethyst');
+      }
+      if (nameLower.includes('rose quartz')) {
+        if (!inferred.includes('crystal:rose-quartz')) inferred.push('crystal:rose-quartz');
+      }
+      if (nameLower.includes('fluorite')) {
+        if (!inferred.includes('crystal:fluorite')) inferred.push('crystal:fluorite');
+      }
+      if (nameLower.includes('pyrite')) {
+        if (!inferred.includes('crystal:pyrite')) inferred.push('crystal:pyrite');
+      }
+      if (descLower.includes('money') || descLower.includes('wealth') || shortDescLower.includes('wealth') || nameLower.includes('pyrite')) {
+        if (!inferred.includes('purpose:money-abundance')) inferred.push('purpose:money-abundance');
+      }
+      if (nameLower.includes('10mm') || nameLower.includes('10 mm')) {
+        if (!inferred.includes('bead:10mm')) inferred.push('bead:10mm');
+      }
+      if (nameLower.includes('8mm') || nameLower.includes('8 mm') || (nameLower.includes('fluorite') && nameLower.includes('bracelet'))) {
+        if (!inferred.includes('bead:8mm')) inferred.push('bead:8mm');
+      }
+      return inferred;
+    })(),
     tags: raw.assigned_filters || raw.assignedFilters || raw.tags || [],
   };
 }
@@ -152,7 +362,7 @@ export async function saveProductToSupabase(productPayload) {
       description: productPayload.description || '',
       healing_benefits: productPayload.healingBenefits || productPayload.healing_benefits || (Array.isArray(productPayload.vedicBenefits) ? productPayload.vedicBenefits.join('\n') : ''),
       care_instructions: productPayload.careInstructions || productPayload.care_instructions || '',
-      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
+      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
       selling_price: sellingPrice,
       original_price: originalPrice,
       discount_percentage: discountPercent,
@@ -169,7 +379,7 @@ export async function saveProductToSupabase(productPayload) {
     let savedProduct = null;
     let isCloudSaved = false;
 
-    // 1. Try to persist into Supabase with intelligent schema adaptation
+    // 1. Try to upsert into Supabase if not flagged offline
     if (!isSupabaseOfflineState()) {
       try {
         const isExistingUuid = typeof productPayload.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productPayload.id);
@@ -177,44 +387,11 @@ export async function saveProductToSupabase(productPayload) {
           productRecord.id = productPayload.id;
         }
 
-        // Check if specimen already exists by UUID or Slug to avoid on_conflict constraint clashes
-        let existingId = null;
-        if (isExistingUuid) {
-          const { data: existingData } = await supabase.from('products').select('id').eq('id', productPayload.id).maybeSingle().catch(() => ({ data: null }));
-          if (existingData?.id) existingId = existingData.id;
-        }
-        if (!existingId && slug) {
-          const { data: existingData } = await supabase.from('products').select('id').eq('slug', slug).maybeSingle().catch(() => ({ data: null }));
-          if (existingData?.id) existingId = existingData.id;
-        }
-
-        // Attempt direct save (update or insert)
-        let saveRes = null;
-        if (existingId) {
-          saveRes = await supabase.from('products').update(productRecord).eq('id', existingId).select().maybeSingle();
-        } else {
-          saveRes = await supabase.from('products').upsert(productRecord, { onConflict: isExistingUuid ? 'id' : 'slug' }).select().maybeSingle();
-          if (saveRes.error) {
-            saveRes = await supabase.from('products').insert([productRecord]).select().maybeSingle();
-          }
-        }
-
-        // If error is schema cache mismatch (e.g. column missing), auto-prune missing column and retry
-        if (saveRes?.error && typeof saveRes.error.message === 'string') {
-          const colMatch = saveRes.error.message.match(/Could not find the '([^']+)' column/i);
-          if (colMatch && colMatch[1]) {
-            const badCol = colMatch[1];
-            delete productRecord[badCol];
-            if (existingId) {
-              saveRes = await supabase.from('products').update(productRecord).eq('id', existingId).select().maybeSingle();
-            } else {
-              saveRes = await supabase.from('products').insert([productRecord]).select().maybeSingle();
-            }
-          }
-        }
-
-        const data = saveRes?.data;
-        const prodErr = saveRes?.error;
+        const { data, error: prodErr } = await supabase
+          .from('products')
+          .upsert(productRecord, { onConflict: isExistingUuid ? 'id' : 'slug' })
+          .select()
+          .single();
 
         if (!prodErr && data) {
           savedProduct = data;
@@ -256,10 +433,12 @@ export async function saveProductToSupabase(productPayload) {
             await supabase.from('product_images').insert(imagesToInsert).catch(() => {});
           }
         } else if (prodErr) {
-          console.warn('Supabase product sync notice (saved to local sanctuary):', prodErr.message);
+          console.warn('Supabase product save warning:', prodErr.message);
+          markSupabaseOffline();
         }
       } catch (cloudErr) {
-        console.warn('Supabase network notice, saved to local sanctuary:', cloudErr.message);
+        console.warn('Supabase network error, saving to local vault:', cloudErr.message);
+        markSupabaseOffline();
       }
     }
 
@@ -304,114 +483,12 @@ export async function saveProductToSupabase(productPayload) {
   }
 }
 
-import { ENERGY_STONES_CATALOG } from '../data/energyStones';
-
 /**
  * Normalizes an Energy Stone catalog record to full product format
  */
 export function getFallbackEnergyStones() {
-  return ENERGY_STONES_CATALOG.map((raw) => {
-    const filters = [];
-    if (raw.purpose === 'wealth') {
-      filters.push('purpose:money-abundance', 'purpose:career-business', 'energy:chakra-solar-plexus');
-    } else if (raw.purpose === 'love') {
-      filters.push('purpose:love-relationships', 'purpose:healing-wellness', 'energy:chakra-heart');
-    } else if (raw.purpose === 'protection') {
-      filters.push('purpose:protection', 'energy:aura-energy', 'energy:chakra-root');
-    } else if (raw.purpose === 'peace') {
-      filters.push('purpose:peace-relaxation', 'purpose:spiritual-growth', 'energy:chakra-crown');
-    } else if (raw.purpose === 'career') {
-      filters.push('purpose:focus-studies', 'purpose:career-business', 'energy:chakra-third-eye');
-    }
-
-    if (raw.id.includes('mala') || raw.beadType === 'Rudraksha') {
-      filters.push('jewellery:malas');
-    } else if (raw.id.includes('plate') || raw.id.includes('cluster') || raw.id.includes('geode')) {
-      filters.push('specimen:clusters-geodes', 'home_space:altar-pooja');
-    } else {
-      filters.push('jewellery:bracelets');
-    }
-
-    if (raw.beadSize) {
-      if (raw.beadSize.includes('8mm')) filters.push('bead_size:8mm');
-      if (raw.beadSize.includes('6mm')) filters.push('bead_size:6mm');
-      if (raw.beadSize.includes('10mm')) filters.push('bead_size:10mm');
-    }
-
-    const imagesList = Array.isArray(raw.images) && raw.images.length > 0
-      ? raw.images
-      : ['/images/products/pyrite.jpg'];
-
-    const sellingPrice = Number(raw.price || 699);
-    const originalPrice = Number(raw.originalPrice || Math.round(sellingPrice * 1.5));
-    const discountPercent = Number(raw.discountPercent || Math.round(((originalPrice - sellingPrice) / originalPrice) * 100));
-
-    return {
-      ...raw,
-      id: raw.id,
-      slug: raw.slug || raw.id,
-      name: raw.name,
-      title: raw.name,
-      subtitle: raw.subtitle || raw.shortDescription,
-      shortDescription: raw.shortDescription || raw.subtitle,
-      short_description: raw.shortDescription || raw.subtitle,
-      description: raw.description,
-      category: raw.category || (raw.id.includes('plate') || raw.id.includes('cluster') ? 'Collector Geodes' : 'Energy Bands'),
-      collection: raw.collection || 'Masterworks Collection',
-      crystalType: raw.beadType || 'Pyrite',
-      crystal_type: raw.beadType || 'Pyrite',
-      chakra: Array.isArray(raw.chakra) ? raw.chakra.join(', ') : (raw.chakra || 'Crown & Solar Plexus'),
-      price: sellingPrice,
-      sellingPrice,
-      selling_price: sellingPrice,
-      originalPrice,
-      original_price: originalPrice,
-      discountPercent,
-      discount_percentage: discountPercent,
-      badge: raw.badge || 'BESTSELLER',
-      badgeColor: raw.badgeColor || 'bg-amber-600 text-white',
-      rating: raw.rating || 5.0,
-      reviewsCount: raw.reviewsCount || 120,
-      active: true,
-      isActive: true,
-      inStock: true,
-      heroImage: imagesList[0],
-      hero_image: imagesList[0],
-      image: imagesList[0],
-      images: imagesList,
-      variants: [
-        {
-          id: `${raw.id}-var-8mm`,
-          name: raw.beadSize ? `${raw.beadSize} Regular` : '8mm Regular Standard',
-          variant_name: raw.beadSize ? `${raw.beadSize} Regular` : '8mm Regular Standard',
-          beadSize: raw.beadSize || '8mm',
-          braceletSize: 'Standard (6.5" - 7.5")',
-          price: sellingPrice,
-          selling_price: sellingPrice,
-          originalPrice: originalPrice,
-          original_price: originalPrice,
-          stock: raw.stockCount || 25,
-          available: true,
-        },
-        {
-          id: `${raw.id}-var-10mm`,
-          name: '10mm Bold Masterwork',
-          variant_name: '10mm Bold Masterwork',
-          beadSize: '10mm',
-          braceletSize: 'Medium-Large (7.5" - 8.5")',
-          price: sellingPrice + 200,
-          selling_price: sellingPrice + 200,
-          originalPrice: originalPrice + 300,
-          original_price: originalPrice + 300,
-          stock: 15,
-          available: true,
-        },
-      ],
-      assigned_filters: filters,
-      assignedFilters: filters,
-      tags: filters,
-    };
-  });
+  // Strictly return empty array. No mock products allowed on customer frontend!
+  return [];
 }
 
 /**
@@ -430,7 +507,7 @@ export async function getSupabaseProducts(onlyActive = false) {
       }
 
       const { data, error } = await query;
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data.map(normalizeProduct);
       }
     }
@@ -438,8 +515,9 @@ export async function getSupabaseProducts(onlyActive = false) {
     markSupabaseOffline();
   }
 
-  // Canonical fallback ensuring perfect 1-to-1 sync across Slideshow, Shop & Assistant
-  return getFallbackEnergyStones();
+  // Strictly return empty array if no products found in Supabase or on offline.
+  // Never show hardcoded fallback products!
+  return [];
 }
 
 /**
@@ -471,15 +549,7 @@ export async function getSupabaseProductBySlug(slugOrId) {
     markSupabaseOffline();
   }
 
-  // Fallback search in master catalog
-  const fallbackList = getFallbackEnergyStones();
-  const matched = fallbackList.find(
-    (p) =>
-      p.slug === slugOrId ||
-      p.id === slugOrId ||
-      p.slug.toLowerCase() === String(slugOrId).toLowerCase()
-  );
-  return matched || null;
+  return null;
 }
 
 /**
@@ -554,10 +624,14 @@ export async function saveCustomerToSupabase(customer) {
  */
 export async function saveOrderToSupabase(order) {
   try {
-    const orderNumber = order.orderId || order._id || order.orderNumber || `ORD-${Date.now()}`;
+    let orderNumber = order.orderId || order._id || order.orderNumber;
+    if (!orderNumber || !orderNumber.startsWith('SC5-')) {
+      orderNumber = await generateNextOrderNumber(supabase);
+    }
     const buyerEmail = order.buyerEmail?.toLowerCase().trim() || '';
     const buyerName = order.buyerName || order.shippingAddress?.fullName || 'Collector';
     const totalAmount = Number(order.total || order.total_amount || 0);
+    const nowIso = new Date().toISOString();
 
     const payload = {
       order_number: orderNumber,
@@ -565,28 +639,134 @@ export async function saveOrderToSupabase(order) {
       buyer_name: buyerName,
       buyer_email: buyerEmail,
       buyer_phone: order.buyerPhone || order.shippingAddress?.phone || '',
-      shipping_address: order.shippingAddress || {},
+      shipping_address: {
+        ...(typeof order.shippingAddress === 'object' ? order.shippingAddress : { address_text: order.shippingAddress || '' }),
+        _tracking: {
+          current_stage: 'order_confirmed',
+          order_status: 'confirmed',
+          payment_status: 'verified',
+          last_updated: nowIso,
+        },
+      },
       items: order.items || [],
       subtotal: Number(order.subtotal || 0),
       shipping_fee: Number(order.shippingFee || 0),
+      shipping_charge: Number(order.shippingFee || 0),
       total: totalAmount,
       total_amount: totalAmount,
       currency: order.currency || 'INR',
       razorpay_order_id: order.razorpayOrderId || '',
       razorpay_payment_id: order.razorpayPaymentId || '',
-      status: order.status || 'paid',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      payment_method: order.payment_method || 'razorpay',
+      payment_status: order.payment_status || 'verified',
+      status: order.status || 'confirmed',
+      order_status: order.order_status || 'confirmed',
+      current_stage: 'order_confirmed',
+      confirmed_at: nowIso,
+      created_at: nowIso,
+      updated_at: nowIso,
     };
 
-    // 1. Insert into Supabase 'orders' table
-    const { data: orderResult, error: orderError } = await supabase
-      .from('orders')
-      .insert([payload])
-      .select()
-      .single();
+    // 1. Insert into Supabase 'orders' table (with fallback for schema versions)
+    let orderResult = null;
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .insert([payload])
+        .select()
+        .single();
+
+      if (error) {
+        // Core columns fallback
+        const safePayload = {
+          order_number: payload.order_number,
+          buyer_name: payload.buyer_name,
+          buyer_email: payload.buyer_email,
+          buyer_phone: payload.buyer_phone,
+          shipping_address: payload.shipping_address,
+          items: payload.items,
+          subtotal: payload.subtotal,
+          shipping_fee: payload.shipping_fee,
+          total: payload.total,
+          total_amount: payload.total_amount,
+          currency: payload.currency,
+          razorpay_order_id: payload.razorpay_order_id,
+          razorpay_payment_id: payload.razorpay_payment_id,
+          status: payload.status,
+          created_at: payload.created_at,
+          updated_at: payload.updated_at,
+        };
+        const fallbackRes = await supabase.from('orders').insert([safePayload]).select().single();
+        orderResult = fallbackRes.data;
+      } else {
+        orderResult = data;
+      }
+    } catch (_) {}
 
     const createdOrderId = orderResult?.id || payload.order_number;
+
+    // 1b. Initialize 6-Stage Tracking Events in order_tracking_events
+    try {
+      const initialMilestones = [
+        {
+          order_id: createdOrderId,
+          milestone_key: 'order_confirmed',
+          stage_number: 1,
+          title: 'Order Confirmed & Payment Verified',
+          description: 'Your order has been placed securely on Sumuk Crystalz5 Sanctum. Your order is confirmed, and our sanctuary team will prepare your crystal selection.',
+          location: 'Pune Sanctuary',
+          status: 'completed',
+          completed_at: nowIso,
+        },
+        {
+          order_id: createdOrderId,
+          milestone_key: 'vedic_cleansing',
+          stage_number: 2,
+          title: 'Vedic Sound Cleansing & 432Hz Attunement',
+          description: 'Your crystal selection is being personally inspected, vibrationally cleansed with traditional sound vibrations, and prepared by Soumyaa Naveen.',
+          location: 'Sanctuary Studio, Sus Gaon',
+          status: 'pending',
+        },
+        {
+          order_id: createdOrderId,
+          milestone_key: 'vault_packaging',
+          stage_number: 3,
+          title: 'Insured Secure Packaging & Dispatch',
+          description: 'Your specimen is carefully padded with protective packaging and sealed with its authentication label before dispatch.',
+          status: 'pending',
+        },
+        {
+          order_id: createdOrderId,
+          milestone_key: 'in_transit',
+          stage_number: 4,
+          title: 'In Transit — En Route to Patron Sanctuary Hub',
+          description: "Your package is on its way through the assigned delivery partner's courier network.",
+          status: 'pending',
+        },
+        {
+          order_id: createdOrderId,
+          milestone_key: 'out_for_delivery',
+          stage_number: 5,
+          title: 'Out for Delivery',
+          description: 'Your crystal selection is on its final journey to your doorstep. The delivery partner may contact you before arrival.',
+          status: 'pending',
+        },
+        {
+          order_id: createdOrderId,
+          milestone_key: 'delivered',
+          stage_number: 6,
+          title: 'Delivered to Patron Sanctuary',
+          description: 'Your Sumuk Crystalz5 selection has been delivered. We recommend recording a continuous 360-degree unboxing video when opening your package for documentation in case of transit damage.',
+          status: 'pending',
+        },
+      ];
+
+      await supabase.from('order_tracking_events').upsert(initialMilestones, {
+        onConflict: 'order_id,milestone_key',
+      });
+    } catch (milestoneErr) {
+      console.warn('Notice saving order_tracking_events:', milestoneErr.message);
+    }
 
     // 2. Insert line items into 'order_items' table if items array exists
     if (order.items && Array.isArray(order.items) && order.items.length > 0 && orderResult?.id) {
@@ -629,10 +809,33 @@ export async function saveOrderToSupabase(order) {
 }
 
 /**
+ * Normalizes an order from Supabase or fallback tracking payload
+ */
+export function normalizeOrder(raw) {
+  if (!raw) return raw;
+  const tracking = raw.shipping_address?._tracking || {};
+  return {
+    ...raw,
+    current_stage: raw.current_stage || tracking.current_stage || raw.status || 'order_placed',
+    order_status: raw.order_status || tracking.order_status || raw.status || 'Confirmed',
+    payment_status: raw.payment_status || tracking.payment_status || 'Paid',
+    delivery_partner_id: raw.delivery_partner_id || tracking.delivery_partner_id || null,
+    delivery_partner_name: raw.delivery_partner_name || tracking.delivery_partner_name || raw.carrier || null,
+    tracking_url: raw.tracking_url || tracking.tracking_url || null,
+    estimated_delivery_at: raw.estimated_delivery_at || tracking.estimated_delivery_at || null,
+    estimated_delivery_text: raw.estimated_delivery_text || tracking.estimated_delivery_text || null,
+    carrier: raw.carrier || tracking.delivery_partner_name || null,
+    tracking_number: raw.tracking_number || tracking.tracking_number || null,
+    items: raw.items || raw.order_items || [],
+  };
+}
+
+/**
  * Query orders from Supabase with joined order items
  */
 export async function getSupabaseOrders() {
   try {
+    let orders = [];
     const { data, error } = await supabase
       .from('orders')
       .select(`
@@ -650,8 +853,17 @@ export async function getSupabaseOrders() {
       `)
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    return data || [];
+    if (error) {
+      // Fallback query without join
+      const { data: rawOrders } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+      orders = rawOrders || [];
+    } else {
+      orders = data || [];
+    }
+    return orders.map(normalizeOrder);
   } catch (err) {
     console.warn('Supabase fetch orders notice:', err.message);
     return [];
@@ -688,9 +900,19 @@ export async function getSupabaseOrdersByUser(userId, email) {
       return [];
     }
 
-    const { data, error } = await query;
-    if (error) throw error;
-    return data || [];
+    let { data, error } = await query;
+    if (error) {
+      // Fallback query without relation join
+      let fallbackQuery = supabase.from('orders').select('*').order('created_at', { ascending: false });
+      if (userId) {
+        fallbackQuery = fallbackQuery.eq('user_id', userId);
+      } else {
+        fallbackQuery = fallbackQuery.eq('buyer_email', email.toLowerCase().trim());
+      }
+      const fallbackRes = await fallbackQuery;
+      data = fallbackRes.data || [];
+    }
+    return (data || []).map(normalizeOrder);
   } catch (err) {
     console.warn('Supabase fetch user orders notice:', err.message);
     return [];
@@ -828,51 +1050,151 @@ export async function updateSupabaseAnnouncement({ message, is_active }) {
 
 /**
  * ==========================================
+ * OCCASION & FESTIVAL SALE BANNER MANAGEMENT
+ * ==========================================
+ */
+
+export const DEFAULT_OCCASION_BANNER = {
+  id: 'occasion_sale_banner',
+  occasion_name: 'Diwali',
+  title: 'BIG SPIRITUAL DIWALI',
+  subtitle: 'SALE STARTS 28TH OCT',
+  discount_badge: 'FESTIVE SALE',
+  link_url: '/shop?sale=diwali',
+  image_url: '/images/diwali-sale-banner.jpg',
+  gradient_theme: 'diwali',
+  is_active: true,
+  updated_at: new Date().toISOString(),
+};
+
+/**
+ * Fetch dynamic occasion sale banner
+ */
+export async function getSupabaseOccasionBanner() {
+  if (!isSupabaseOfflineState()) {
+    try {
+      const { data, error } = await supabase
+        .from('site_announcements')
+        .select('*')
+        .eq('id', 'occasion_sale_banner')
+        .maybeSingle();
+
+      if (!error && data && data.message) {
+        try {
+          const parsed = JSON.parse(data.message);
+          if (parsed && typeof parsed === 'object') {
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('sumuk_occasion_banner', JSON.stringify(parsed));
+            }
+            return parsed;
+          }
+        } catch (_) {}
+      }
+    } catch (err) {
+      // ignore
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem('sumuk_occasion_banner');
+      if (cached) return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  return DEFAULT_OCCASION_BANNER;
+}
+
+/**
+ * Save/update dynamic occasion sale banner
+ */
+export async function updateSupabaseOccasionBanner(bannerPayload) {
+  const merged = {
+    ...DEFAULT_OCCASION_BANNER,
+    ...bannerPayload,
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sumuk_occasion_banner', JSON.stringify(merged));
+      window.dispatchEvent(new CustomEvent('sumuk_occasion_banner_updated', { detail: merged }));
+    }
+
+    if (!isSupabaseOfflineState()) {
+      await supabase
+        .from('site_announcements')
+        .upsert({
+          id: 'occasion_sale_banner',
+          message: JSON.stringify(merged),
+          is_active: Boolean(merged.is_active),
+          updated_at: merged.updated_at,
+        }, { onConflict: 'id' })
+        .catch(() => {});
+    }
+
+    return { success: true, banner: merged };
+  } catch (err) {
+    console.warn('Update banner warning:', err);
+    return { success: true, banner: merged };
+  }
+}
+
+/**
+ * ==========================================
  * SERVICE AVAILABILITY MANAGEMENT
  * ==========================================
  */
 
-export const CANONICAL_SERVICES_DEFAULT = [
-  { id: 'reiki-master', name: 'Reiki Mastership & Energy Attunement', status: 'available' },
-  { id: 'aura-checking', name: 'Aura Checking & Biofield Scanning', status: 'available' },
-  { id: 'numerology', name: 'Sacred Numerology & Destiny Blueprint', status: 'available' },
-  { id: 'tarot-readings', name: 'Intuitive Tarot Readings & Guidance', status: 'available' },
-  { id: 'crystal-therapy', name: 'Crystal Therapy & Resonant Attunement', status: 'available' },
-  { id: 'psychic-surgery', name: 'Psychic Surgery & Etheric Cord Cutting', status: 'available' },
-  { id: 'energy-healing', name: 'Energy Healing & Blockage Removal', status: 'available' },
-  { id: 'reiki-infused-products', name: 'Reiki-Infused Crystal Products', status: 'available' },
-  { id: 'customized-crystal-orders', name: 'Customized Crystal Orders & Bespoke Curation', status: 'available' },
-];
+import { CANONICAL_SERVICES_DEFAULT, normalizeService, SERVICE_CATEGORIES } from '../data/servicesData';
+export { CANONICAL_SERVICES_DEFAULT, normalizeService, SERVICE_CATEGORIES };
 
 /**
- * Fetch all service availability statuses
+ * ==========================================
+ * SERVICE AVAILABILITY & MODALITIES MANAGEMENT
+ * ==========================================
+ */
+
+/**
+ * Fetch all service availability statuses and full rich descriptions
  */
 export async function getSupabaseServices() {
+  // 1. Try Supabase
   try {
     const { data, error } = await supabase
       .from('services')
       .select('*')
       .order('id', { ascending: true });
 
-    if (error) throw error;
+    if (!error && data && data.length > 0) {
+      const normalizedList = data.map(normalizeService);
 
-    if (data && data.length > 0) {
       if (typeof window !== 'undefined') {
         try {
           const map = {};
-          data.forEach((s) => { map[s.id] = s.status || 'available'; });
+          normalizedList.forEach((s) => { map[s.id] = s.status || 'available'; });
           localStorage.setItem('sumuk_services_status_map', JSON.stringify(map));
+          localStorage.setItem('sumuk_custom_services_list', JSON.stringify(normalizedList));
         } catch (_) {}
       }
-      return data;
+      return normalizedList;
     }
   } catch (err) {
-    // Gracefully fallback if table does not exist in schema cache
+    // Gracefully fallback
   }
 
-  // Defensive fallback from localStorage map
+  // 2. Check localStorage custom services list
   if (typeof window !== 'undefined') {
     try {
+      const cachedCustom = localStorage.getItem('sumuk_custom_services_list');
+      if (cachedCustom) {
+        const parsed = JSON.parse(cachedCustom);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(normalizeService);
+        }
+      }
+
+      // Check status map fallback
       const cachedRaw = localStorage.getItem('sumuk_services_status_map');
       if (cachedRaw) {
         const cachedMap = JSON.parse(cachedRaw);
@@ -884,6 +1206,7 @@ export async function getSupabaseServices() {
     } catch (_) {}
   }
 
+  // 3. Fallback to canonical 9 modalities
   return CANONICAL_SERVICES_DEFAULT;
 }
 
@@ -910,22 +1233,126 @@ export async function updateServiceStatusInSupabase(serviceId, status) {
         const cachedMap = cachedRaw ? JSON.parse(cachedRaw) : {};
         cachedMap[serviceId] = validStatus;
         localStorage.setItem('sumuk_services_status_map', JSON.stringify(cachedMap));
+
+        const cachedCustom = localStorage.getItem('sumuk_custom_services_list');
+        if (cachedCustom) {
+          const list = JSON.parse(cachedCustom);
+          const idx = list.findIndex((s) => s.id === serviceId);
+          if (idx >= 0) {
+            list[idx].status = validStatus;
+            localStorage.setItem('sumuk_custom_services_list', JSON.stringify(list));
+          }
+        }
       } catch (_) {}
     }
 
     return { success: true, serviceId, status: validStatus, error: null };
   } catch (err) {
-    console.warn('Supabase service update warning:', err.message);
     if (typeof window !== 'undefined') {
       try {
         const cachedRaw = localStorage.getItem('sumuk_services_status_map');
         const cachedMap = cachedRaw ? JSON.parse(cachedRaw) : {};
         cachedMap[serviceId] = validStatus;
         localStorage.setItem('sumuk_services_status_map', JSON.stringify(cachedMap));
+
+        const cachedCustom = localStorage.getItem('sumuk_custom_services_list');
+        if (cachedCustom) {
+          const list = JSON.parse(cachedCustom);
+          const idx = list.findIndex((s) => s.id === serviceId);
+          if (idx >= 0) {
+            list[idx].status = validStatus;
+            localStorage.setItem('sumuk_custom_services_list', JSON.stringify(list));
+          }
+        }
       } catch (_) {}
     }
     return { success: true, serviceId, status: validStatus, error: null };
   }
+}
+
+/**
+ * Save complete service object (Broad description, pricing, tiers, keywords, requirements)
+ */
+export async function saveServiceToSupabase(serviceData) {
+  const normalized = normalizeService(serviceData);
+  if (!normalized || !normalized.id) {
+    return { success: false, error: 'Service ID is required' };
+  }
+
+  // 1. Cache locally immediately
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem('sumuk_custom_services_list');
+      let list = cached ? JSON.parse(cached) : [...CANONICAL_SERVICES_DEFAULT];
+      const idx = list.findIndex((s) => s.id === normalized.id);
+      if (idx >= 0) {
+        list[idx] = normalized;
+      } else {
+        list.push(normalized);
+      }
+      localStorage.setItem('sumuk_custom_services_list', JSON.stringify(list));
+
+      const statusMapRaw = localStorage.getItem('sumuk_services_status_map');
+      const statusMap = statusMapRaw ? JSON.parse(statusMapRaw) : {};
+      statusMap[normalized.id] = normalized.status || 'available';
+      localStorage.setItem('sumuk_services_status_map', JSON.stringify(statusMap));
+    } catch (_) {}
+  }
+
+  // 2. Persist to Supabase
+  try {
+    const payload = {
+      id: normalized.id,
+      name: normalized.name || normalized.title,
+      title: normalized.title || normalized.name,
+      short_title: normalized.shortTitle || normalized.name,
+      category: normalized.category || 'readings',
+      price: Number(normalized.price || 0),
+      status: normalized.status || 'available',
+      duration: normalized.duration || '',
+      format: normalized.format || '',
+      tagline: normalized.tagline || '',
+      description: normalized.description || '',
+      benefits: {
+        badge: normalized.badge,
+        priceDisplay: normalized.priceDisplay,
+        broadDescription: normalized.broadDescription,
+        keywords: normalized.keywords,
+        pricingTiers: normalized.pricingTiers,
+        whatWeAnalyse: normalized.whatWeAnalyse,
+        howItWorks: normalized.howItWorks,
+        detailsRequired: normalized.detailsRequired,
+        importantNote: normalized.importantNote,
+      },
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from('services')
+      .upsert(payload, { onConflict: 'id' })
+      .select();
+
+    if (error) {
+      console.warn('Supabase service upsert error:', error.message);
+    }
+    return { success: true, service: normalized, error: null };
+  } catch (err) {
+    console.warn('Supabase service upsert exception:', err.message);
+    return { success: true, service: normalized, error: null };
+  }
+}
+
+/**
+ * Reset all services to default canonical seed data
+ */
+export async function resetServicesToDefault() {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem('sumuk_custom_services_list');
+      localStorage.removeItem('sumuk_services_status_map');
+    } catch (_) {}
+  }
+  return CANONICAL_SERVICES_DEFAULT;
 }
 
 /**
@@ -1224,5 +1651,190 @@ export async function saveSupabaseStoreFilters(filters) {
  */
 export async function resetDefaultStoreFilters() {
   return saveSupabaseStoreFilters(DEFAULT_STORE_FILTERS);
+}
+
+/**
+ * ============================================================================
+ * SUMUK CRYSTALZ 5 — LIVE ORDER TRACKING (6 STAGES) & REALTIME SUBSCRIPTION
+ * ============================================================================
+ */
+export const STAGE_CONFIGS = [
+  {
+    key: 'order_confirmed',
+    stageNumber: 1,
+    title: 'Order Confirmed & Payment Verified',
+    description: 'Your order has been placed securely on Sumuk Crystalz5 Sanctum. Your order is confirmed, and our sanctuary team will prepare your crystal selection.',
+    location: 'Pune Sanctuary',
+  },
+  {
+    key: 'vedic_cleansing',
+    stageNumber: 2,
+    title: 'Vedic Sound Cleansing & 432Hz Attunement',
+    description: 'Your crystal selection is being personally inspected, vibrationally cleansed with traditional sound vibrations, and prepared by Soumyaa Naveen.',
+    location: 'Sanctuary Studio, Sus Gaon',
+  },
+  {
+    key: 'vault_packaging',
+    stageNumber: 3,
+    title: 'Insured Secure Packaging & Dispatch',
+    description: 'Your specimen is carefully padded with protective packaging and sealed with its authentication label before dispatch.',
+    location: 'Pune Facility',
+  },
+  {
+    key: 'in_transit',
+    stageNumber: 4,
+    title: 'In Transit — En Route to Patron Sanctuary Hub',
+    description: "Your package is on its way through the assigned delivery partner's courier network.",
+    location: 'National Transit Network',
+  },
+  {
+    key: 'out_for_delivery',
+    stageNumber: 5,
+    title: 'Out for Delivery',
+    description: 'Your crystal selection is on its final journey to your doorstep. The delivery partner may contact you before arrival.',
+    location: 'Local Delivery Hub',
+  },
+  {
+    key: 'delivered',
+    stageNumber: 6,
+    title: 'Delivered to Patron Sanctuary',
+    description: 'Your Sumuk Crystalz5 selection has been delivered. We recommend recording a continuous 360-degree unboxing video when opening your package for documentation in case of transit damage.',
+    location: 'Patron Doorstep',
+  },
+];
+
+export async function getSupabaseOrderTracking(orderId) {
+  if (!orderId) return [];
+
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
+
+  if (isUuid && !isSupabaseOfflineState()) {
+    try {
+      const { data, error } = await supabase
+        .from('order_tracking_events')
+        .select('*')
+        .eq('order_id', orderId)
+        .order('stage_number', { ascending: true });
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return data;
+      }
+    } catch (err) {
+      console.warn('Notice querying order_tracking_events:', err.message);
+    }
+  }
+
+  // Resilient fallback based on STAGE_CONFIGS
+  return STAGE_CONFIGS.map((cfg) => ({
+    order_id: orderId,
+    milestone_key: cfg.key,
+    stage_number: cfg.stageNumber,
+    title: cfg.title,
+    description: cfg.description,
+    location: cfg.location,
+    status: cfg.key === 'order_confirmed' ? 'completed' : 'pending',
+    completed_at: cfg.key === 'order_confirmed' ? new Date().toISOString() : null,
+    admin_remarks: '',
+  }));
+}
+
+/**
+ * Subscribes to Supabase Realtime changes for live tracking updates
+ */
+export function subscribeToOrderTracking(orderId, onUpdate) {
+  if (!supabase || !orderId || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  try {
+    const channel = supabase
+      .channel(`order-tracking-${orderId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'order_tracking_events',
+          filter: `order_id=eq.${orderId}`,
+        },
+        (payload) => {
+          if (onUpdate) onUpdate(payload);
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'orders',
+          filter: `id=eq.${orderId}`,
+        },
+        (payload) => {
+          if (onUpdate) onUpdate(payload);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  } catch (err) {
+    console.warn('Realtime subscription notice:', err.message);
+    return () => {};
+  }
+}
+
+export const DEFAULT_SHIPPING_SETTINGS = {
+  id: 'global',
+  shipping_enabled: true,
+  shipping_fee: 80,
+  free_shipping_threshold: 50000,
+  is_free_shipping_enabled: false,
+  origin_city: 'Pune',
+  origin_state: 'Maharashtra',
+};
+
+export async function getSupabaseShippingSettings() {
+  try {
+    const { data, error } = await supabase
+      .from('shipping_settings')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!error && data) {
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('sumuk_shipping_settings', JSON.stringify(data));
+        } catch (_) {}
+      }
+      return { ...DEFAULT_SHIPPING_SETTINGS, ...data };
+    }
+  } catch (err) {
+    try {
+      const { data: dData } = await supabase
+        .from('delivery_settings')
+        .select('*')
+        .limit(1)
+        .maybeSingle();
+      if (dData) {
+        return {
+          ...DEFAULT_SHIPPING_SETTINGS,
+          shipping_enabled: dData.shipping_enabled !== undefined ? dData.shipping_enabled : true,
+          shipping_fee: dData.shipping_fee !== undefined ? dData.shipping_fee : (dData.tier_1_fee || 80),
+        };
+      }
+    } catch (_) {}
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem('sumuk_shipping_settings');
+      if (cached) return { ...DEFAULT_SHIPPING_SETTINGS, ...JSON.parse(cached) };
+    } catch (_) {}
+  }
+
+  return DEFAULT_SHIPPING_SETTINGS;
 }
 

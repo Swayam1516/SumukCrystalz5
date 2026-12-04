@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCartStore } from '../store/useCart';
 import { getSupabaseProducts } from '../lib/supabase';
-import { ENERGY_STONES_CATALOG } from '../data/energyStones';
 import { formatProductMultiTags } from '../lib/discoveryTaxonomy';
 import { crystalAudio } from '../utils/harmonicResonance';
 import {
@@ -24,7 +23,7 @@ import {
 } from 'lucide-react';
 
 export default function LiveProductSlideshow({ className = '' }) {
-  const [products, setProducts] = useState(ENERGY_STONES_CATALOG);
+  const [products, setProducts] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
@@ -118,6 +117,10 @@ export default function LiveProductSlideshow({ className = '' }) {
     openDrawer();
   };
 
+  if (!products || products.length === 0) {
+    return null;
+  }
+
   return (
     <div
       className={`w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 ${className}`}
@@ -138,7 +141,7 @@ export default function LiveProductSlideshow({ className = '' }) {
           </h2>
 
           <p className="text-xs sm:text-sm text-neutral-400 max-w-xl font-sans-ui">
-            Handcrafted natural gemstones, Vedic energy bands, and rare collector geodes sliding live from our consecrated sanctuary vault.
+            Handcrafted natural gemstones, Vedic energy bands, and rare collector geodes sliding live from our consecrated sanctuary collection.
           </p>
         </div>
 
@@ -246,7 +249,7 @@ export default function LiveProductSlideshow({ className = '' }) {
                       {quickAddedId === prodId ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-black" />
-                          <span>Added to Vault!</span>
+                          <span>Added to Your Cart!</span>
                         </>
                       ) : (
                         <>

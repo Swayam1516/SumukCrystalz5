@@ -11,9 +11,10 @@ import {
   getSupabaseCustomers,
   updateOrderStatusInSupabase,
   updateProductAvailabilityInSupabase,
-  saveProductToSupabase,
 } from '@/lib/supabase';
 import AdminFilterManager from '@/components/AdminFilterManager';
+import AdminOccasionBannerManager from '@/components/AdminOccasionBannerManager';
+import AdminServicesSlideshowManager from '@/components/AdminServicesSlideshowManager';
 import {
   ShieldCheck,
   Lock,
@@ -137,7 +138,7 @@ export default function AdminPage() {
     consecrationEnabled: true,
     consecrationFee: 100,
     announcementActive: true,
-    announcementText: '✨ Holy Navaratri Blessing: Complimentary Vedic 432Hz Sound Attunement on All Crystal Vault Orders with Code SUMUK108',
+    announcementText: '✨ Holy Navaratri Blessing: Complimentary Vedic 432Hz Sound Attunement on All Crystal Orders with Code SUMUK108',
     promoCode: 'SUMUK108',
     freeShippingThreshold: 5000,
     shippingFee: 150,
@@ -581,18 +582,8 @@ export default function AdminPage() {
     if (!editingProduct) return;
     const targetId = editingProduct.id || editingProduct._id;
 
-    // 1. Sync to Supabase & local storage directly
     try {
-      await saveProductToSupabase(editingProduct);
-    } catch (supaErr) {
-      console.warn('Supabase product sync notice:', supaErr);
-    }
-
-    // 2. Sync to Backend API
-    try {
-      const isUuid = typeof targetId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
-      const safeId = isUuid ? targetId : (editingProduct.slug || targetId);
-      const res = await fetch(`${API_BASE}/api/admin/products/${safeId}`, {
+      await fetch(`${API_BASE}/api/admin/products/${targetId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -600,17 +591,6 @@ export default function AdminPage() {
         },
         body: JSON.stringify(editingProduct),
       });
-
-      if (res && res.status === 404) {
-        await fetch(`${API_BASE}/api/admin/products`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify(editingProduct),
-        });
-      }
     } catch (err) {
       console.warn('Backend product update failed:', err);
     }
@@ -632,14 +612,6 @@ export default function AdminPage() {
       reviewsCount: 0,
     };
 
-    // 1. Sync to Supabase & local storage
-    try {
-      await saveProductToSupabase(createdItem);
-    } catch (supaErr) {
-      console.warn('Supabase create notice:', supaErr);
-    }
-
-    // 2. Sync to Backend API
     try {
       const res = await fetch(`${API_BASE}/api/admin/products`, {
         method: 'POST',
@@ -748,53 +720,53 @@ export default function AdminPage() {
   // -------------------------------------------------------------------------
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
-        {/* Ambient Subtle Glow */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-200/20 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-96 h-96 bg-amber-100/30 rounded-full blur-[120px] pointer-events-none" />
+      <div className="min-h-screen bg-[#07050d] text-zinc-100 flex items-center justify-center p-4 relative overflow-hidden selection:bg-amber-500 selection:text-black">
+        {/* Ambient Glows */}
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-500/10 rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
 
         {/* Toast Banner Container */}
         <div className="fixed bottom-6 right-6 z-50 space-y-2 pointer-events-none">
           {toasts.map((toast) => (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-mono font-bold backdrop-blur-xl animate-slide-up ${
+              className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border text-xs font-mono font-bold backdrop-blur-xl animate-slide-up ${
                 toast.type === 'error'
-                  ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
                   : toast.type === 'info'
-                  ? 'bg-slate-900 border-slate-800 text-white'
-                  : 'bg-white border-amber-300 text-slate-800 shadow-sm'
+                  ? 'bg-purple-950/90 border-purple-500/50 text-purple-200'
+                  : 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200'
               }`}
             >
-              <Sparkles className="w-4 h-4 flex-shrink-0 text-amber-600" />
+              <Sparkles className="w-4 h-4 flex-shrink-0 text-amber-400" />
               <span>{toast.message}</span>
             </div>
           ))}
         </div>
 
-        <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-3xl p-8 shadow-xl relative z-10 space-y-6">
+        <div className="w-full max-w-md bg-[#100b1d]/90 border border-amber-500/30 rounded-3xl p-8 backdrop-blur-2xl shadow-2xl relative z-10 space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mx-auto shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-600/10 border-2 border-amber-400/40 flex items-center justify-center text-amber-300 mx-auto shadow-lg shadow-amber-500/10">
               <Crown className="w-8 h-8" />
             </div>
-            <h1 className="text-2xl font-serif font-bold text-slate-900 tracking-wide">
-              Founder Sanctuary Vault
+            <h1 className="text-2xl font-serif font-bold text-white tracking-wide">
+              Founder Sanctuary Sanctum
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-400">
               Sumuk Crystalz 5 &bull; Master Administrator & Storefront Control
             </p>
           </div>
 
           {loginError && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-600" />
+            <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
               <span>{loginError}</span>
             </div>
           )}
 
           <form onSubmit={handleAdminLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-zinc-300">
                 Founder Administrator Email
               </label>
               <input
@@ -803,19 +775,19 @@ export default function AdminPage() {
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="sumukcrystalz5@gmail.com"
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors font-mono"
+                className="w-full bg-black/60 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-400 transition-colors font-mono"
               />
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">
+                <label className="text-xs font-semibold text-zinc-300">
                   Master Security Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowLoginPassword(!showLoginPassword)}
-                  className="text-[11px] text-amber-600 hover:text-amber-700 transition-colors flex items-center gap-1 font-medium"
+                  className="text-[11px] text-amber-400 hover:text-amber-300 transition-colors flex items-center gap-1"
                 >
                   {showLoginPassword ? (
                     <>
@@ -835,19 +807,19 @@ export default function AdminPage() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors pr-10 font-mono"
+                  className="w-full bg-black/60 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-400 transition-colors pr-10 font-mono"
                 />
-                <Lock className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-zinc-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loadingAuth}
-              className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white font-semibold text-xs uppercase tracking-widest rounded-xl hover:brightness-105 shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full py-3.5 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-black font-semibold text-xs uppercase tracking-widest rounded-xl hover:brightness-110 shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {loadingAuth ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
                   <KeyRound className="w-4 h-4" /> Unlock Admin Sanctuary
@@ -861,24 +833,24 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={fillMasterCredentials}
-              className="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100/70 border border-amber-200 text-amber-800 text-xs font-mono transition flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-mono transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>⚡ Fill Master Credentials (Founder)</span>
             </button>
 
-            <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-200">
-              <Link href="/" className="hover:text-amber-700 transition flex items-center gap-1 font-medium">
+            <div className="flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-zinc-800">
+              <Link href="/" className="hover:text-amber-300 transition flex items-center gap-1">
                 &larr; Return to Storefront
               </Link>
-              <Link href="/account" className="hover:text-amber-700 transition font-medium">
-                Customer Vault &rarr;
+              <Link href="/account" className="hover:text-amber-300 transition">
+                Customer Store &rarr;
               </Link>
             </div>
           </div>
 
-          <div className="pt-2 text-center text-[10px] text-slate-400 border-t border-slate-100">
-            Protected under 256-bit AES cryptographic token security &bull; Founder Access Only
+          <div className="pt-2 text-center text-[10px] text-zinc-500 border-t border-zinc-900">
+            Protected under secure cryptographic token authentication &bull; Founder Access Only
           </div>
         </div>
       </div>
@@ -886,21 +858,21 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans selection:bg-amber-500 selection:text-white">
+    <div className="min-h-screen bg-[#07050d] text-zinc-100 font-sans selection:bg-amber-500 selection:text-black">
       {/* Toast Banner Container */}
       <div className="fixed bottom-6 right-6 z-50 space-y-2 pointer-events-none">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-mono font-bold backdrop-blur-xl animate-slide-up ${
+            className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border text-xs font-mono font-bold backdrop-blur-xl animate-slide-up ${
               toast.type === 'error'
-                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
                 : toast.type === 'info'
-                ? 'bg-slate-900 border-slate-800 text-white'
-                : 'bg-white border-amber-300 text-slate-800 shadow-sm'
+                ? 'bg-purple-950/90 border-purple-500/50 text-purple-200'
+                : 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200'
             }`}
           >
-            <Sparkles className="w-4 h-4 flex-shrink-0 text-amber-600" />
+            <Sparkles className="w-4 h-4 flex-shrink-0 text-amber-400" />
             <span>{toast.message}</span>
           </div>
         ))}
@@ -911,18 +883,18 @@ export default function AdminPage() {
         {/* ========================================================================= */}
         {/* TOP BAR: LUXURY ADMIN HEADER & KPI STATS */}
         {/* ========================================================================= */}
-        <header className="relative rounded-3xl overflow-hidden bg-white border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <header className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#171026] via-[#100b1d] to-[#1c1230] border border-amber-500/25 p-6 sm:p-8 shadow-2xl">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shadow-sm">
-                <Crown className="w-8 h-8 text-amber-600" />
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-600/10 border-2 border-amber-400/40 flex items-center justify-center shadow-lg shadow-amber-500/10">
+                <Crown className="w-8 h-8 text-amber-300" />
               </div>
               <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-mono font-bold text-amber-700 uppercase tracking-widest mb-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-[10px] font-mono font-bold text-amber-300 uppercase tracking-widest mb-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
                   <span>Master Command Center &bull; Live Storefront Control</span>
                 </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-wide">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-wide">
                   Sumuk Crystalz 5 Admin Dashboard
                 </h1>
               </div>
@@ -931,68 +903,68 @@ export default function AdminPage() {
             <div className="flex items-center gap-3">
               <button
                 onClick={loadAllAdminData}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer shadow-sm"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 transition cursor-pointer"
               >
-                <RotateCw className={`w-3.5 h-3.5 text-amber-600 ${loadingData ? 'animate-spin' : ''}`} />
+                <RotateCw className={`w-3.5 h-3.5 text-amber-400 ${loadingData ? 'animate-spin' : ''}`} />
                 <span>Sync Realtime</span>
               </button>
               <Link
                 href="/"
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition shadow-sm"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 transition"
               >
-                <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
+                <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
                 <span>Storefront</span>
               </Link>
               <Link
                 href="/account"
-                className="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 transition shadow-sm"
+                className="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 transition"
               >
-                Customer Vault
+                Customer Store
               </Link>
               <button
                 onClick={handleAdminLogout}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 transition cursor-pointer"
                 title="Founder Logout"
               >
-                <LogOut className="w-3.5 h-3.5 text-rose-600" />
+                <LogOut className="w-3.5 h-3.5 text-rose-400" />
                 <span>Logout</span>
               </button>
             </div>
           </div>
 
           {/* Quick Realtime KPI Stats Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-100">
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-              <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Total Revenue</p>
-              <p className="text-lg sm:text-xl font-mono font-bold text-amber-700 mt-0.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-white/10">
+            <div className="bg-black/40 border border-white/5 rounded-2xl p-3.5">
+              <p className="text-[10px] font-mono uppercase text-zinc-400">Total Revenue</p>
+              <p className="text-lg sm:text-xl font-mono font-bold text-amber-300 mt-0.5">
                 ₹{stats.totalRev.toLocaleString('en-IN')}
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-              <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Active Orders</p>
-              <p className="text-lg sm:text-xl font-mono font-bold text-sky-700 mt-0.5">
+            <div className="bg-black/40 border border-white/5 rounded-2xl p-3.5">
+              <p className="text-[10px] font-mono uppercase text-zinc-400">Active Orders</p>
+              <p className="text-lg sm:text-xl font-mono font-bold text-sky-400 mt-0.5">
                 {stats.activeOrdCount} / {stats.totalOrders}
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-              <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Available Products</p>
-              <p className="text-lg sm:text-xl font-mono font-bold text-emerald-700 mt-0.5">
+            <div className="bg-black/40 border border-white/5 rounded-2xl p-3.5">
+              <p className="text-[10px] font-mono uppercase text-zinc-400">Available Products</p>
+              <p className="text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-0.5">
                 {stats.availableCount} in stock
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-              <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Unavailable / Sold</p>
-              <p className="text-lg sm:text-xl font-mono font-bold text-rose-700 mt-0.5">
+            <div className="bg-black/40 border border-white/5 rounded-2xl p-3.5">
+              <p className="text-[10px] font-mono uppercase text-zinc-400">Unavailable / Sold</p>
+              <p className="text-lg sm:text-xl font-mono font-bold text-rose-400 mt-0.5">
                 {stats.unavailableCount} items
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 col-span-2 sm:col-span-1">
-              <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Cancelled Orders</p>
-              <p className="text-lg sm:text-xl font-mono font-bold text-slate-500 mt-0.5">
+            <div className="bg-black/40 border border-white/5 rounded-2xl p-3.5 col-span-2 sm:col-span-1">
+              <p className="text-[10px] font-mono uppercase text-zinc-400">Cancelled Orders</p>
+              <p className="text-lg sm:text-xl font-mono font-bold text-zinc-400 mt-0.5">
                 {stats.cancelledCount} orders
               </p>
             </div>
@@ -1002,13 +974,13 @@ export default function AdminPage() {
         {/* ========================================================================= */}
         {/* NAVIGATION TABS */}
         {/* ========================================================================= */}
-        <nav className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-200">
+        <nav className="flex flex-wrap items-center gap-2 pb-2 border-b border-zinc-800">
           <button
             onClick={() => setActiveTab('orders')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
               activeTab === 'orders'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
             <Package className="w-4 h-4" />
@@ -1017,10 +989,10 @@ export default function AdminPage() {
 
           <button
             onClick={() => setActiveTab('inventory')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
               activeTab === 'inventory'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
             <Gem className="w-4 h-4" />
@@ -1029,10 +1001,10 @@ export default function AdminPage() {
 
           <button
             onClick={() => setActiveTab('features')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
               activeTab === 'features'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
@@ -1041,10 +1013,10 @@ export default function AdminPage() {
 
           <button
             onClick={() => setActiveTab('reviews')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
               activeTab === 'reviews'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
             <MessageSquare className="w-4 h-4" />
@@ -1053,10 +1025,10 @@ export default function AdminPage() {
 
           <button
             onClick={() => setActiveTab('customers')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
               activeTab === 'customers'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
             <Users className="w-4 h-4" />
@@ -1065,14 +1037,38 @@ export default function AdminPage() {
 
           <button
             onClick={() => setActiveTab('filters')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
               activeTab === 'filters'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
             <span>Filters Matrix</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('occasion-banners')}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
+              activeTab === 'occasion-banners'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-black shadow-lg shadow-orange-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
+            }`}
+          >
+            <Flame className="w-4 h-4 text-orange-400" />
+            <span>Occasion / Festival Sales</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('services-slideshow')}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all ${
+              activeTab === 'services-slideshow'
+                ? 'bg-amber-400 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-zinc-900/70 text-zinc-400 hover:text-white hover:bg-zinc-800'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-amber-400" />
+            <span>Services 3D Slideshow</span>
           </button>
         </nav>
 
@@ -1083,11 +1079,11 @@ export default function AdminPage() {
           <section className="space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-display font-bold text-slate-900 flex items-center gap-2">
-                  <Package className="w-5 h-5 text-amber-600" />
+                <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
+                  <Package className="w-5 h-5 text-amber-400" />
                   Order Fulfillment &amp; Cancellation Control
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-zinc-400 mt-0.5">
                   Update live courier status, cancel orders with automatic customer notifications, and assign AWB codes.
                 </p>
               </div>
@@ -1357,7 +1353,7 @@ export default function AdminPage() {
                               ? 'bg-emerald-950/90 text-emerald-300 border border-emerald-500/50'
                               : 'bg-rose-950/90 text-rose-300 border border-rose-500/50'
                           }`}>
-                            {isAvailable ? '● Available in Vault' : '✕ Currently Not Available'}
+                            {isAvailable ? '● Available in Store' : '✕ Currently Not Available'}
                           </span>
                         </div>
 
@@ -1395,7 +1391,7 @@ export default function AdminPage() {
 
                           {/* Stock Stepper */}
                           <div className="text-right">
-                            <span className="text-zinc-500 text-[10px] uppercase block">Vault Stock:</span>
+                            <span className="text-zinc-500 text-[10px] uppercase block">Stock Count:</span>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <button
                                 onClick={() => handleAdjustStock(product.id || product._id, -1)}
@@ -1477,7 +1473,7 @@ export default function AdminPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="text-xs font-mono font-bold text-zinc-200">Live Store Operations</h4>
-                    <p className="text-[11px] text-zinc-500">Allow customers to browse and place vault orders.</p>
+                    <p className="text-[11px] text-zinc-500">Allow customers to browse and place cart orders.</p>
                   </div>
                   <button
                     onClick={() => handleSaveFeatureSettings({ ...siteFeatures, storeOnline: !siteFeatures.storeOnline })}
@@ -1701,6 +1697,24 @@ export default function AdminPage() {
           </section>
         )}
 
+        {/* ========================================================================= */}
+        {/* TAB 7: OCCASION & FESTIVAL SALE BANNER PROVISION                         */}
+        {/* ========================================================================= */}
+        {activeTab === 'occasion-banners' && (
+          <section className="space-y-6">
+            <AdminOccasionBannerManager onToast={addToast} />
+          </section>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 8: SERVICES 3D COVER FLOW SLIDESHOW MANAGER                           */}
+        {/* ========================================================================= */}
+        {activeTab === 'services-slideshow' && (
+          <section className="space-y-6">
+            <AdminServicesSlideshowManager onToast={addToast} />
+          </section>
+        )}
+
       </main>
 
       {/* ========================================================================= */}
@@ -1795,7 +1809,7 @@ export default function AdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Vault Stock Count</label>
+                  <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Inventory Stock Count</label>
                   <input
                     type="number"
                     required
@@ -1888,7 +1902,7 @@ export default function AdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Vault Stock</label>
+                  <label className="block text-[10px] font-mono uppercase text-zinc-400 mb-1">Available Stock</label>
                   <input
                     type="number"
                     required
