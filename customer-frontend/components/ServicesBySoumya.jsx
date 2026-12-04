@@ -658,7 +658,7 @@ export default function ServicesBySoumya({ showHeader = true, activeFilter = 'al
                             <span>Appointments Temporarily Paused</span>
                           </div>
                           <p className="text-[11.5px] text-[#78350f] leading-relaxed">
-                            Soumyaa Naveen is currently fulfilling ongoing customer sessions. Reach out via WhatsApp or Instagram to join the priority waitlist and get notified the moment slots reopen.
+                            Soumyaa Naveen is currently fulfilling ongoing patron sessions. Reach out via WhatsApp or Instagram to join the priority waitlist and get notified the moment slots reopen.
                           </p>
                         </div>
                       );

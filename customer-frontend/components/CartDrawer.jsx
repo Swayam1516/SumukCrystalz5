@@ -129,7 +129,7 @@ export default function CartDrawer() {
             </div>
           </div>
 
-          {/* 2. Customer Session Strip Card (Matching Reference Image 1) */}
+          {/* 2. Patron Session Strip Card (Matching Reference Image 1) */}
           <div className="px-5 py-3 relative z-10">
             <div className="p-3.5 rounded-2xl bg-white/90 border border-purple-100/90 shadow-xs flex items-center justify-between text-xs">
               {user ? (

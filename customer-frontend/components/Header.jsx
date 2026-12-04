@@ -246,28 +246,28 @@ export default function Header() {
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                   className="px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-amber-500/35 text-white hover:text-[#e8c97c] transition-all flex items-center gap-2 font-bold shadow-sm cursor-pointer"
                   aria-expanded={userDropdownOpen}
-                  title="Customer Profile & Orders"
+                  title="Patron Profile & Orders"
                 >
                   {isCurrentAdmin ? (
                     <Crown className="w-3.5 h-3.5 text-amber-400" />
                   ) : (
                     <User className="w-3.5 h-3.5 text-[#e8c97c]" />
                   )}
-                  <span className="max-w-[110px] truncate">{currentUser.name?.split(' ')[0] || 'Customer'}</span>
+                  <span className="max-w-[110px] truncate">{currentUser.name?.split(' ')[0] || 'Patron'}</span>
                   <ChevronDown className={`w-3 h-3 text-amber-400 transition-transform duration-200 ${userDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {userDropdownOpen && (
                   <div className="absolute right-0 top-full mt-3 w-64 py-2 bg-[#0d0a17] border border-amber-500/30 rounded-2xl shadow-2xl z-50 text-xs font-mono space-y-1 backdrop-blur-2xl animate-fade-in">
                     <div className="px-4 py-2.5 border-b border-white/10">
-                      <p className="font-bold text-white truncate">{currentUser.name || 'Sacred Customer'}</p>
+                      <p className="font-bold text-white truncate">{currentUser.name || 'Sacred Patron'}</p>
                       <p className="text-[10px] text-neutral-400 truncate">{currentUser.email}</p>
                       <span className={`inline-block mt-1 text-[9px] px-2 py-0.5 rounded font-bold ${
                         isCurrentAdmin
                           ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                           : 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
                       }`}>
-                        {isCurrentAdmin ? '👑 Founder Admin' : '✨ Crystal Customer'}
+                        {isCurrentAdmin ? '👑 Founder Admin' : '✨ Crystal Patron'}
                       </span>
                     </div>
 
@@ -479,12 +479,12 @@ export default function Header() {
                     <div>
                       <span className="text-xs font-mono text-amber-300 font-bold flex items-center gap-1.5">
                         {isCurrentAdmin ? <Crown className="w-3.5 h-3.5 text-amber-400" /> : <User className="w-3.5 h-3.5 text-[#e8c97c]" />}
-                        {currentUser.name || 'Customer'}
+                        {currentUser.name || 'Patron'}
                       </span>
                       <p className="text-[10px] text-neutral-400 font-mono">{currentUser.email}</p>
                     </div>
                     <span className="text-[9px] px-2 py-0.5 rounded font-bold font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                      {isCurrentAdmin ? 'Admin' : 'Customer'}
+                      {isCurrentAdmin ? 'Admin' : 'Patron'}
                     </span>
                   </div>
 

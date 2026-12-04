@@ -38,14 +38,6 @@ export const metadata = {
   alternates: {
     canonical: '/',
   },
-  icons: {
-    icon: [
-      { url: '/favicon.ico', sizes: '32x32' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
-    ],
-    shortcut: '/favicon.ico',
-    apple: '/icon.svg',
-  },
   openGraph: {
     title: 'Sumuk Crystalz 5 | Vedic Consecrated Crystals & Gemstones',
     description:

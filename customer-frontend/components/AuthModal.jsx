@@ -217,7 +217,7 @@ export default function AuthModal() {
             router.push('/admin');
           }, 1000);
         } else {
-          setSuccessMsg(`Welcome back, ${res?.user?.name || 'Customer'}!`);
+          setSuccessMsg(`Welcome back, ${res?.user?.name || 'Patron'}!`);
           setTimeout(() => {
             handleClose();
           }, 1200);
@@ -307,7 +307,7 @@ export default function AuthModal() {
             ) : isRegister ? (
               <>
                 <h2 className="text-2xl sm:text-3xl font-bold font-serif text-[#1C132B]">
-                  Customer Registration
+                  Patron Registration
                 </h2>
                 <p className="text-xs text-[#6B5C82] mt-1">
                   Create your sacred collector account for consecrated provenance &amp; insured courier tracking.
@@ -316,7 +316,7 @@ export default function AuthModal() {
             ) : (
               <>
                 <h2 className="text-2xl sm:text-3xl font-bold font-serif text-[#1C132B]">
-                  Customer Sign In
+                  Patron Sign In
                 </h2>
                 <p className="text-xs text-[#6B5C82] mt-1">
                   Access your consecrated crystals, order provenance, and saved energy bands.
@@ -397,7 +397,7 @@ export default function AuthModal() {
                     <input
                       type="email"
                       required
-                      placeholder="customer@gmail.com"
+                      placeholder="patron@gmail.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-purple-50/40 border border-purple-200 text-xs text-[#1C132B] placeholder:text-slate-400 focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/15 transition-all shadow-xs"
@@ -531,7 +531,7 @@ export default function AuthModal() {
                     <input
                       type="email"
                       required
-                      placeholder="customer@gmail.com"
+                      placeholder="patron@gmail.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-10 pr-3.5 py-2.5 sm:py-3 rounded-xl bg-purple-50/40 border border-purple-200 text-xs text-[#1C132B] placeholder:text-slate-400 focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/15 transition-all shadow-xs"
@@ -615,7 +615,7 @@ export default function AuthModal() {
               </button>
             ) : isRegister ? (
               <p>
-                Already have a customer account?{' '}
+                Already have a patron account?{' '}
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('login')}
@@ -664,7 +664,7 @@ export default function AuthModal() {
             <div className="relative z-10">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[10px] font-mono tracking-widest text-purple-200 uppercase font-bold">
                 <Sparkles className="w-3 h-3 text-[#D4AF37]" />
-                <span>SACRED CUSTOMER SANCTUARY</span>
+                <span>SACRED PATRON SANCTUARY</span>
               </div>
             </div>
 

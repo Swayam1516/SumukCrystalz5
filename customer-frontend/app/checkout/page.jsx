@@ -518,13 +518,13 @@ export default function CheckoutPage() {
               </div>
               <div className="space-y-0.5">
                 <div className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>Customer Authentication Required</span>
+                  <span>Patron Authentication Required</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#F5DEB3] uppercase">
                     Guest Checkout Disabled
                   </span>
                 </div>
                 <p className="text-xs text-purple-200/90 leading-relaxed">
-                  Sign in or register to link this consecrated acquisition to your authentic customer provenance and unlock Sacred Checkout.
+                  Sign in or register to link this consecrated acquisition to your authentic patron provenance and unlock Sacred Checkout.
                 </p>
               </div>
             </div>

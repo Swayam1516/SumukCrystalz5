@@ -177,38 +177,40 @@ export async function saveProductToSupabase(productPayload) {
           productRecord.id = productPayload.id;
         }
 
-        // Check if specimen already exists by UUID or Slug (never call .catch() directly on Supabase builder)
+        // Check if specimen already exists by UUID or Slug to avoid on_conflict constraint clashes
         let existingId = null;
         if (isExistingUuid) {
-          try {
-            const { data: existingData } = await supabase.from('products').select('id').eq('id', productPayload.id).maybeSingle();
-            if (existingData?.id) existingId = existingData.id;
-          } catch (_) {}
+          const { data: existingData } = await supabase.from('products').select('id').eq('id', productPayload.id).maybeSingle().catch(() => ({ data: null }));
+          if (existingData?.id) existingId = existingData.id;
         }
         if (!existingId && slug) {
-          try {
-            const { data: existingData } = await supabase.from('products').select('id').eq('slug', slug).maybeSingle();
-            if (existingData?.id) existingId = existingData.id;
-          } catch (_) {}
+          const { data: existingData } = await supabase.from('products').select('id').eq('slug', slug).maybeSingle().catch(() => ({ data: null }));
+          if (existingData?.id) existingId = existingData.id;
         }
 
-        // Attempt direct save (update or insert) with iterative column-cache adaptation
+        // Attempt direct save (update or insert)
         let saveRes = null;
-        const attemptSave = async () => {
-          if (existingId) {
-            return await supabase.from('products').update(productRecord).eq('id', existingId).select().maybeSingle();
+        if (existingId) {
+          saveRes = await supabase.from('products').update(productRecord).eq('id', existingId).select().maybeSingle();
+        } else {
+          saveRes = await supabase.from('products').upsert(productRecord, { onConflict: isExistingUuid ? 'id' : 'slug' }).select().maybeSingle();
+          if (saveRes.error) {
+            saveRes = await supabase.from('products').insert([productRecord]).select().maybeSingle();
           }
-          return await supabase.from('products').insert([productRecord]).select().maybeSingle();
-        };
+        }
 
-        saveRes = await attemptSave();
-
-        for (let retry = 0; retry < 6; retry++) {
-          if (!saveRes?.error || typeof saveRes.error.message !== 'string') break;
+        // If error is schema cache mismatch (e.g. column missing), auto-prune missing column and retry
+        if (saveRes?.error && typeof saveRes.error.message === 'string') {
           const colMatch = saveRes.error.message.match(/Could not find the '([^']+)' column/i);
-          if (!colMatch || !colMatch[1]) break;
-          delete productRecord[colMatch[1]];
-          saveRes = await attemptSave();
+          if (colMatch && colMatch[1]) {
+            const badCol = colMatch[1];
+            delete productRecord[badCol];
+            if (existingId) {
+              saveRes = await supabase.from('products').update(productRecord).eq('id', existingId).select().maybeSingle();
+            } else {
+              saveRes = await supabase.from('products').insert([productRecord]).select().maybeSingle();
+            }
+          }
         }
 
         const data = saveRes?.data;
@@ -221,7 +223,7 @@ export async function saveProductToSupabase(productPayload) {
 
           // Sync Variants
           if (productPayload.variants && Array.isArray(productPayload.variants) && productPayload.variants.length > 0) {
-            await supabase.from('product_variants').delete().eq('product_id', productId);
+            await supabase.from('product_variants').delete().eq('product_id', productId).catch(() => {});
 
             const variantsToInsert = productPayload.variants.map((v, i) => ({
               product_id: productId,
@@ -237,12 +239,12 @@ export async function saveProductToSupabase(productPayload) {
               available: v.available !== false,
             }));
 
-            await supabase.from('product_variants').insert(variantsToInsert);
+            await supabase.from('product_variants').insert(variantsToInsert).catch(() => {});
           }
 
           // Sync Images
           if (images.length > 0) {
-            await supabase.from('product_images').delete().eq('product_id', productId);
+            await supabase.from('product_images').delete().eq('product_id', productId).catch(() => {});
 
             const imagesToInsert = images.map((url, idx) => ({
               product_id: productId,
@@ -251,7 +253,7 @@ export async function saveProductToSupabase(productPayload) {
               is_hero: idx === 0,
             }));
 
-            await supabase.from('product_images').insert(imagesToInsert);
+            await supabase.from('product_images').insert(imagesToInsert).catch(() => {});
           }
         } else if (prodErr) {
           console.warn('Supabase product sync notice (saved to local sanctuary):', prodErr.message);
@@ -424,7 +426,7 @@ export async function getSupabaseProducts(onlyActive = false) {
         .order('created_at', { ascending: false });
 
       if (onlyActive) {
-        query = query.neq('active', false);
+        query = query.eq('active', true);
       }
 
       const { data, error } = await query;
@@ -488,13 +490,6 @@ export async function deleteProductFromSupabase(productId) {
     if (!productId) throw new Error('Product ID is required.');
     const { error } = await supabase.from('products').delete().eq('id', productId);
     if (error) throw error;
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-        const updated = stored.filter((p) => p.id !== productId && p.slug !== productId);
-        localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
-      } catch (_) {}
-    }
     return { success: true, error: null };
   } catch (err) {
     console.error('Delete product error:', err);
@@ -515,13 +510,6 @@ export async function toggleProductStatusInSupabase(productId, active) {
       .single();
 
     if (error) throw error;
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-        const updated = stored.map((p) => (p.id === productId ? { ...p, active, isActive: active } : p));
-        localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
-      } catch (_) {}
-    }
     return { success: true, product: normalizeProduct(data), error: null };
   } catch (err) {
     return { success: false, product: null, error: err.message };
@@ -1217,11 +1205,10 @@ export async function saveSupabaseStoreFilters(filters) {
           sort_order: i,
           updated_at: new Date().toISOString(),
         };
-        try {
-          await supabase
-            .from('store_filters')
-            .upsert(item, { onConflict: 'id' });
-        } catch (_) {}
+        await supabase
+          .from('store_filters')
+          .upsert(item, { onConflict: 'id' })
+          .catch(() => {});
       }
     }
 

@@ -311,7 +311,7 @@ export default function AccountPage() {
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-[10px] font-mono font-bold text-amber-300 uppercase tracking-widest mb-1.5">
                   <Sparkles className="w-3 h-3 text-amber-400" />
-                  <span>Sanctuary Customer Tier I</span>
+                  <span>Sanctuary Patron Tier I</span>
                 </div>
                 <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-wide">
                   {user ? user.name || 'Sacred Collector' : 'Collector Sanctuary'}
@@ -357,7 +357,7 @@ export default function AccountPage() {
             <div className="space-y-2">
               <h2 className="font-serif text-2xl font-bold text-white">Private Sanctuary Vault</h2>
               <p className="text-xs sm:text-sm text-neutral-400 font-mono max-w-md mx-auto leading-relaxed">
-                Connect your customer account to review your consecrated crystals, live Shiprocket tracking, official Vedic certificates, and invoices.
+                Connect your patron account to review your consecrated crystals, live Shiprocket tracking, official Vedic certificates, and invoices.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">

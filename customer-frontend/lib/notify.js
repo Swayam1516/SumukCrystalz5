@@ -116,7 +116,7 @@ function wrapEmailTemplate(content) {
  * EMAIL 1: Welcome Email (New User Registration)
  */
 export function generateWelcomeEmailHtml(data) {
-  const customerName = data.customerName || data.fullName || data.name || 'Valued Customer';
+  const customerName = data.customerName || data.fullName || data.name || 'Valued Patron';
   const customerEmail = data.customerEmail || data.email;
   const username = data.username || customerEmail?.split('@')[0] || customerName;
   const registrationDate =
@@ -154,7 +154,7 @@ export function generateWelcomeEmailHtml(data) {
       </tr>
       <tr>
         <td style="padding: 5px 0; font-size: 12px; color: #9E9589; font-family: monospace;">Membership Status</td>
-        <td align="right" style="padding: 5px 0; font-size: 12px; font-weight: bold; color: #34D399; font-family: monospace;">🟢 Active Customer</td>
+        <td align="right" style="padding: 5px 0; font-size: 12px; font-weight: bold; color: #34D399; font-family: monospace;">🟢 Active Patron</td>
       </tr>
     </table>
 
@@ -485,7 +485,7 @@ export function generatePasswordResetEmailHtml({ customerName, resetLink }) {
     <!-- Message -->
     <div style="background-color: #121016; border: 1px solid rgba(212,175,55,0.25); border-radius: 12px; padding: 22px; margin-bottom: 24px; text-align: center;">
       <p style="margin: 0 0 12px; font-size: 14px; color: #FFFFFF; font-weight: 600;">
-        Hello, ${customerName || 'Valued Customer'}
+        Hello, ${customerName || 'Valued Patron'}
       </p>
       <p style="margin: 0 0 20px; font-size: 13px; color: #C5BBAF; line-height: 1.6;">
         We received a request to reset the password for your Sumuk Crystalz account. Click the secure button below to create your new password:

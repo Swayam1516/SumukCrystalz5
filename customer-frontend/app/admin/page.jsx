@@ -49,6 +49,7 @@ import {
   ChevronDown,
   ChevronUp,
   Flame,
+  ArrowRight,
   Filter,
   CheckCircle2,
   AlertCircle,
@@ -1059,7 +1060,7 @@ export default function AdminPage() {
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>Customer Directory ({customers.length})</span>
+            <span>Patron Directory ({customers.length})</span>
           </button>
 
           <button
@@ -1655,14 +1656,14 @@ export default function AdminPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 5: CUSTOMER DIRECTORY                                                 */}
+        {/* TAB 5: PATRON DIRECTORY                                                   */}
         {/* ========================================================================= */}
         {activeTab === 'customers' && (
           <section className="space-y-6">
             <div>
               <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
                 <Users className="w-5 h-5 text-amber-400" />
-                Registered Crystal Customers &amp; Lifetime Value
+                Registered Crystal Patrons &amp; Lifetime Value
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
                 Directory of authenticated collectors and sanctuary shipping destinations.

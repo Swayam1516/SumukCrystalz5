@@ -180,16 +180,12 @@ LABEL_MAP['chakra-sacral'] = 'Sacral Chakra';
  */
 export function getFilterLabel(filterIdOrValue) {
   if (!filterIdOrValue) return '';
-  if (typeof filterIdOrValue === 'object') {
-    return String(filterIdOrValue.label || filterIdOrValue.name || filterIdOrValue.value || filterIdOrValue.id || '');
-  }
-  const strVal = String(filterIdOrValue);
-  if (LABEL_MAP[strVal]) return LABEL_MAP[strVal];
+  if (LABEL_MAP[filterIdOrValue]) return LABEL_MAP[filterIdOrValue];
 
   // Strip prefix if any (e.g. "purpose:money-abundance" -> "Money & Abundance")
-  const stripped = strVal.includes(':')
-    ? strVal.split(':')[1]
-    : strVal;
+  const stripped = filterIdOrValue.includes(':')
+    ? filterIdOrValue.split(':')[1]
+    : filterIdOrValue;
 
   if (LABEL_MAP[stripped]) return LABEL_MAP[stripped];
 
