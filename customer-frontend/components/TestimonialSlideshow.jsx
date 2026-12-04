@@ -98,6 +98,7 @@ const CURATED_TESTIMONIALS = [
 
 export default function TestimonialSlideshow() {
   const [testimonials, setTestimonials] = useState(CURATED_TESTIMONIALS);
+  const [liveAdminStories, setLiveAdminStories] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(0);
@@ -109,12 +110,13 @@ export default function TestimonialSlideshow() {
     async function fetchLiveReviews() {
       try {
         const liveItems = [];
+        const adminStories = [];
 
         const adminTestimonials = await getSupabaseTestimonials();
         if (Array.isArray(adminTestimonials) && adminTestimonials.length > 0) {
           adminTestimonials.forEach((t, idx) => {
             if (t.description && t.customer_name) {
-              liveItems.push({
+              const formatted = {
                 id: t.id || `tm-${idx}`,
                 name: t.customer_name,
                 city: 'Verified Customer',
@@ -128,9 +130,15 @@ export default function TestimonialSlideshow() {
                   ? new Date(t.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
                   : 'Verified',
                 verified: true,
-              });
+              };
+              adminStories.push(formatted);
+              liveItems.push(formatted);
             }
           });
+        }
+
+        if (isSubscribed && adminStories.length > 0) {
+          setLiveAdminStories(adminStories);
         }
 
         if (supabase) {
@@ -423,6 +431,64 @@ export default function TestimonialSlideshow() {
           ))}
         </div>
       </div>
+
+      {/* Live Customer Testimonials Gallery Grid (Always visible immediately) */}
+      {liveAdminStories.length > 0 && (
+        <div className="mt-8 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-sans font-bold uppercase tracking-widest text-[#792CA7]">
+              Verified Customer Submissions ({liveAdminStories.length})
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {liveAdminStories.map((story) => (
+              <div
+                key={story.id}
+                className="rounded-2xl bg-white border border-[#E8DFC8] p-5 shadow-sm flex flex-col justify-between space-y-4 hover:shadow-md transition"
+              >
+                <div className="space-y-3">
+                  {story.photo_url && (
+                    <div className="w-full h-48 rounded-xl overflow-hidden border border-[#EADBBA] bg-[#FAF6EE]">
+                      <img
+                        src={story.photo_url}
+                        alt={`${story.name} customer photo`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-sans font-bold uppercase tracking-wider bg-[#F5EEFB] text-[#792CA7] border border-[#E8D4F5]">
+                      {story.category}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      {[...Array(5)].map((_, sIdx) => (
+                        <Star
+                          key={sIdx}
+                          className={`w-3.5 h-3.5 ${
+                            sIdx < story.rating
+                              ? 'fill-[#D4AF37] text-[#D4AF37]'
+                              : 'fill-stone-200 text-stone-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-[#181124] font-serif leading-relaxed">
+                    &ldquo;{story.quote}&rdquo;
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-[#EADBBA]/50 flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#181124]">{story.name}</span>
+                  <span className="text-[#635770] text-[11px]">{story.date}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

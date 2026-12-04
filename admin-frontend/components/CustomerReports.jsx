@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText,
   Download,
@@ -24,12 +24,46 @@ export default function CustomerReports({
   customers = [],
   orders = [],
 }) {
-  const [selectedCustomerId, setSelectedCustomerId] = useState(customers[0]?.id || '');
+  // Merge registered customers with any guest/checkout buyers from orders so reports always cover everyone
+  const effectiveCustomers = useMemo(() => {
+    const map = new Map();
+    (customers || []).forEach((c, i) => {
+      const key = (c.email || c.phone || c.id || `c-${i}`).toLowerCase();
+      map.set(key, c);
+    });
+    (orders || []).forEach((o, i) => {
+      const email = (o.buyer_email || o.buyerEmail || '').toLowerCase().trim();
+      const phone = (o.buyer_phone || o.buyerPhone || '').trim();
+      const key = email || phone || (o.user_id ? String(o.user_id) : `ord-cust-${i}`);
+      if (!map.has(key)) {
+        map.set(key, {
+          id: o.user_id || key,
+          full_name: o.buyer_name || o.buyerName || 'Customer',
+          email: o.buyer_email || o.buyerEmail || '',
+          phone: o.buyer_phone || o.buyerPhone || '',
+          shipping_address: o.shipping_address || o.shippingAddress || {},
+          created_at: o.created_at || o.createdAt,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [customers, orders]);
+
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [reportStartDate, setReportStartDate] = useState('');
   const [reportEndDate, setReportEndDate] = useState('');
   const [reportPreset, setReportPreset] = useState('thisMonth');
 
-  const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) || customers[0] || null;
+  useEffect(() => {
+    if (!selectedCustomerId && effectiveCustomers.length > 0) {
+      setSelectedCustomerId(effectiveCustomers[0].id);
+    }
+  }, [effectiveCustomers, selectedCustomerId]);
+
+  const selectedCustomer =
+    effectiveCustomers.find((c) => String(c.id) === String(selectedCustomerId)) ||
+    effectiveCustomers[0] ||
+    null;
 
   // Find orders for selected customer
   const customerOrders = orders.filter((o) => {
@@ -151,11 +185,15 @@ export default function CustomerReports({
                 onChange={(e) => setSelectedCustomerId(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-amber-500"
               >
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.full_name || c.fullName || 'Customer'} — {c.email || c.phone || c.id?.slice(0, 8)}
-                  </option>
-                ))}
+                {effectiveCustomers.length === 0 ? (
+                  <option value="">No customers found</option>
+                ) : (
+                  effectiveCustomers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.full_name || c.fullName || 'Customer'} — {c.email || c.phone || String(c.id || '').slice(0, 8)}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

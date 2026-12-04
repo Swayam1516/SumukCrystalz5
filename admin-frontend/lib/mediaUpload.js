@@ -59,12 +59,12 @@ export function compressImageToDataUrl(file, { maxWidth = 1400, maxHeight = 1400
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
 
-        const preferredMime = file.type === 'image/png' ? 'image/png' : 'image/webp';
+        // Always use WebP/JPEG compression so large PNG screenshots compress cleanly
         let dataUrl = '';
         try {
-          dataUrl = canvas.toDataURL(preferredMime, quality);
+          dataUrl = canvas.toDataURL('image/webp', quality);
         } catch (_) {}
-        if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+        if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
           dataUrl = canvas.toDataURL('image/jpeg', quality);
         }
         resolve(dataUrl);
