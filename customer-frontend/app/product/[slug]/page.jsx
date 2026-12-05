@@ -33,16 +33,100 @@ import {
   Info,
 } from 'lucide-react';
 
+function hasDisplayValue(val) {
+  if (val === null || val === undefined) return false;
+  if (Array.isArray(val)) return val.some((item) => hasDisplayValue(item));
+  const str = String(val).trim();
+  if (!str) return false;
+  if (str.toLowerCase() === 'none' || str.toLowerCase() === 'n/a') return false;
+  return true;
+}
+
+function renderInlineFormatting(text) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-bold text-[#1F1A15]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedRichDescription({ content }) {
+  if (!hasDisplayValue(content)) return null;
+  const lines = String(content).split(/\r?\n/);
+
+  return (
+    <div className="space-y-2 text-xs text-[#4A4237] leading-relaxed font-sans-ui">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} className="h-1" />;
+        if (line.startsWith('## ')) {
+          return (
+            <h4 key={idx} className="font-editorial text-sm font-bold text-[#1F1A15] pt-1">
+              {renderInlineFormatting(line.slice(3))}
+            </h4>
+          );
+        }
+        if (line.startsWith('### ')) {
+          return (
+            <h5 key={idx} className="font-editorial text-xs font-bold uppercase tracking-wider text-[#8C6208] pt-1">
+              {renderInlineFormatting(line.slice(4))}
+            </h5>
+          );
+        }
+        if (line.startsWith('- ') || line.startsWith('* ')) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <Sparkles className="w-3 h-3 text-[#D4AF37] flex-shrink-0 mt-1" />
+              <span>{renderInlineFormatting(line.slice(2))}</span>
+            </div>
+          );
+        }
+        if (line.startsWith('|') && line.endsWith('|')) {
+          if (/^\|[\s\-|:]+\|$/.test(line)) return null;
+          const cells = line
+            .split('|')
+            .slice(1, -1)
+            .map((c) => c.trim());
+          return (
+            <div key={idx} className="grid grid-cols-2 gap-2 px-3 py-1.5 rounded-lg bg-[#FDFBF7] border border-[#EDE6DA] text-[11px]">
+              {cells.map((cell, cIdx) => (
+                <span key={cIdx} className={cIdx === 0 ? 'font-semibold text-[#1F1A15]' : 'text-[#6B6357]'}>
+                  {renderInlineFormatting(cell)}
+                </span>
+              ))}
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInlineFormatting(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const router = useRouter();
-  const { addItem, openDrawer } = useCartStore();
+  const { items: cartItems, addItem, openDrawer } = useCartStore();
 
   const [product, setProduct] = useState(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [selectedSize, setSelectedSize] = useState('8mm Regular');
+  const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [addedNotice, setAddedNotice] = useState(false);
+  const [stockError, setStockError] = useState('');
 
   // Express delivery checker states
   const [pincode, setPincode] = useState('');
@@ -92,18 +176,25 @@ export default function ProductDetailPage() {
         const supaProd = await getSupabaseProductBySlug(slug);
         if (supaProd && isMounted) {
           setProduct(supaProd);
-          if (supaProd.variants && supaProd.variants.length > 0) {
+          const activeVars = (supaProd.variants || []).filter(
+            (v) => v.available !== false && v.isAvailable !== false
+          );
+          if (activeVars.length > 0) {
             const baseSell = Number(supaProd.selling_price ?? supaProd.price ?? 0);
             const hasMatchingOrCheaperVariant =
-              baseSell <= 0 || supaProd.variants.some((v) => Number(v.price) > 0 && Number(v.price) <= baseSell);
+              baseSell <= 0 || activeVars.some((v) => Number(v.price) > 0 && Number(v.price) <= baseSell);
             if (hasMatchingOrCheaperVariant) {
-              setSelectedVariant(supaProd.variants[0]);
-              setSelectedSize(supaProd.variants[0].name || supaProd.variants[0].variant_name);
+              const firstInStock = activeVars.find((v) => Number(v.stock ?? 0) > 0) || activeVars[0];
+              setSelectedVariant(firstInStock);
+              setSelectedSize(firstInStock.name || firstInStock.variant_name || '');
             } else {
               // Keep base updated selling_price selected by default if existing variants hold older higher prices
               setSelectedVariant(null);
-              setSelectedSize(supaProd.beadSize || 'Standard Consecrated Edition');
+              setSelectedSize('');
             }
+          } else {
+            setSelectedVariant(null);
+            setSelectedSize('');
           }
           return;
         }
@@ -177,6 +268,26 @@ export default function ProductDetailPage() {
     );
   }
 
+  // Active variants strictly configured in Admin Tab 5
+  const activeVariants = (product.variants || []).filter(
+    (v) => v.available !== false && v.isAvailable !== false
+  );
+
+  // Strict stock calculation accounting for items already in customer's cart
+  const availableStock = selectedVariant
+    ? Math.max(0, Number(selectedVariant.stock ?? 0))
+    : Math.max(0, Number(product.stockCount ?? 0));
+
+  const variantLabelToUse = selectedVariant?.name || selectedSize || '';
+  const qtyInCart = (cartItems || [])
+    .filter(
+      (it) =>
+        (String(it.id) === String(product.id) || String(it.slug) === String(product.slug)) &&
+        String(it.variantLabel || '') === String(variantLabelToUse)
+    )
+    .reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
+  const remainingStock = Math.max(0, availableStock - qtyInCart);
+
   // Dynamic price calculation directly adhering to Admin-saved values
   const productSellingPrice = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 0);
   const productOriginalPrice = Number(
@@ -199,22 +310,83 @@ export default function ProductDetailPage() {
       ? Math.round(((originalUnitPrice - unitPrice) / originalUnitPrice) * 100)
       : Number(product.discountPercent || product.discount_percentage || 0);
 
+  const handleDecreaseQty = () => {
+    setStockError('');
+    setQuantity((q) => Math.max(1, q - 1));
+  };
+
+  const handleIncreaseQty = () => {
+    if (availableStock <= 0) {
+      setStockError('Out of stock / Not available');
+      return;
+    }
+    if (quantity + 1 > remainingStock) {
+      setStockError(
+        remainingStock === 0 && qtyInCart > 0
+          ? `Not available — all ${availableStock} unit(s) in stock are already in your cart`
+          : `Not available — only ${availableStock} in stock`
+      );
+      return;
+    }
+    setStockError('');
+    setQuantity((q) => q + 1);
+  };
+
+  const handleQuantityInput = (rawVal) => {
+    const parsed = parseInt(rawVal, 10);
+    if (Number.isNaN(parsed) || parsed < 1) {
+      setStockError('');
+      setQuantity(1);
+      return;
+    }
+    if (availableStock <= 0) {
+      setStockError('Out of stock / Not available');
+      setQuantity(1);
+      return;
+    }
+    if (parsed > remainingStock) {
+      setStockError(
+        remainingStock === 0 && qtyInCart > 0
+          ? `Not available — all ${availableStock} unit(s) in stock are already in your cart`
+          : `Not available — only ${availableStock} in stock`
+      );
+      setQuantity(Math.max(1, remainingStock || 1));
+      return;
+    }
+    setStockError('');
+    setQuantity(parsed);
+  };
+
   const handleAddToCart = () => {
+    if (availableStock <= 0) {
+      setStockError('Out of stock / Not available');
+      return;
+    }
+    if (quantity > remainingStock) {
+      setStockError(
+        remainingStock === 0 && qtyInCart > 0
+          ? `Not available — all ${availableStock} unit(s) in stock are already in your cart`
+          : `Not available — only ${availableStock} in stock`
+      );
+      return;
+    }
+    setStockError('');
     const assignedId = product.product_id || product.productId || product.id;
     addItem({
       productId: assignedId,
       product_id: assignedId,
       id: product.id,
       slug: product.slug,
-      name: `${product.name} - ${selectedVariant?.name || selectedSize}`,
+      name: variantLabelToUse ? `${product.name} - ${variantLabelToUse}` : product.name,
       image: product.images?.[0] || product.image,
       variantId: selectedVariant?.id || null,
-      variantLabel: selectedVariant?.name || selectedSize,
+      variantLabel: variantLabelToUse,
       price: unitPrice,
       unitPrice,
       selling_price: unitPrice,
       originalPrice: originalUnitPrice,
       original_price: originalUnitPrice,
+      stockCount: availableStock,
       quantity,
     });
     setAddedNotice(true);
@@ -223,21 +395,35 @@ export default function ProductDetailPage() {
   };
 
   const handleInstantBuy = () => {
+    if (availableStock <= 0) {
+      setStockError('Out of stock / Not available');
+      return;
+    }
+    if (quantity > remainingStock) {
+      setStockError(
+        remainingStock === 0 && qtyInCart > 0
+          ? `Not available — all ${availableStock} unit(s) in stock are already in your cart`
+          : `Not available — only ${availableStock} in stock`
+      );
+      return;
+    }
+    setStockError('');
     const assignedId = product.product_id || product.productId || product.id;
     addItem({
       productId: assignedId,
       product_id: assignedId,
       id: product.id,
       slug: product.slug,
-      name: `${product.name} - ${selectedVariant?.name || selectedSize}`,
+      name: variantLabelToUse ? `${product.name} - ${variantLabelToUse}` : product.name,
       image: product.images?.[0] || product.image,
       variantId: selectedVariant?.id || null,
-      variantLabel: selectedVariant?.name || selectedSize,
+      variantLabel: variantLabelToUse,
       price: unitPrice,
       unitPrice,
       selling_price: unitPrice,
       originalPrice: originalUnitPrice,
       original_price: originalUnitPrice,
+      stockCount: availableStock,
       quantity,
     });
     router.push('/checkout');
@@ -340,33 +526,48 @@ export default function ProductDetailPage() {
           <div className="lg:col-span-5 space-y-6">
             {/* Header: Discount Badge, Title, Ratings */}
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-md bg-[#BA3C2A]/10 border border-[#BA3C2A]/30 text-[#BA3C2A] text-[11px] font-mono font-bold uppercase tracking-wider">
-                  {product.discountPercent}% OFF &bull; BESTSELLER
-                </span>
-                <span className="text-[11px] font-mono text-[#8C6208] uppercase tracking-wider font-bold">
-                  {product.purposeLabel || 'Vedic Prosperity'}
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {discountPercent > 0 && (
+                  <span className="px-3 py-1 rounded-md bg-[#BA3C2A]/10 border border-[#BA3C2A]/30 text-[#BA3C2A] text-[11px] font-mono font-bold uppercase tracking-wider">
+                    {discountPercent}% OFF{product.isBestSeller ? ' • BESTSELLER' : ''}
+                  </span>
+                )}
+                {availableStock > 0 ? (
+                  <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-mono font-bold uppercase tracking-wider">
+                    {availableStock} in stock
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-mono font-bold uppercase tracking-wider">
+                    Out of stock / Not available
+                  </span>
+                )}
               </div>
 
               <h1 className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1F1A15] leading-tight text-3d-title-light">
                 {product.name}
               </h1>
 
-              {/* Product ID & Category Pill */}
-              <div className="flex items-center gap-2 pt-0.5">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#EAE2F2] border border-[#79539B]/30 text-[#79539B] text-xs font-mono font-bold tracking-wider">
-                  <Sparkles className="w-3 h-3 text-[#C8A65E]" />
-                  Product ID: {product.product_id || product.productId || 'BR001'}
-                </span>
-                <span className="text-xs font-mono text-[#8C8377]">
-                  Category: <strong className="text-[#1F1A15]">{product.category || 'Bracelet'}</strong>
-                </span>
-              </div>
+              {/* Category & Collection Pills (No internal Product ID exposed) */}
+              {(hasDisplayValue(product.category) || hasDisplayValue(product.collection)) && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {hasDisplayValue(product.category) && (
+                    <span className="text-xs font-mono text-[#8C8377]">
+                      Category: <strong className="text-[#1F1A15]">{product.category}</strong>
+                    </span>
+                  )}
+                  {hasDisplayValue(product.collection) && (
+                    <span className="text-xs font-mono text-[#79539B] bg-[#EAE2F2] px-2.5 py-0.5 rounded-full border border-[#79539B]/25 font-semibold">
+                      {product.collection}
+                    </span>
+                  )}
+                </div>
+              )}
 
-              <p className="text-xs text-[#6B6357] font-sans-ui leading-relaxed">
-                {product.subtitle}
-              </p>
+              {hasDisplayValue(product.subtitle) && (
+                <p className="text-xs text-[#6B6357] font-sans-ui leading-relaxed">
+                  {product.subtitle}
+                </p>
+              )}
 
               {/* Star Rating & Verified Review count */}
               <div className="flex items-center gap-2 pt-1 text-xs text-[#D4AF37] font-sans-ui">
@@ -396,24 +597,28 @@ export default function ProductDetailPage() {
 
             </div>
 
-            {/* Dynamic Crystal Variant Selector (Flipkart-Style) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-[#1F1A15] font-bold uppercase tracking-wider">
-                  {product.variants && product.variants.length > 0 ? 'Select Specification / Variant:' : 'Select Bracelet Size:'}
-                </span>
-                <span className="text-[#8C6208] font-bold">{selectedVariant?.name || selectedSize}</span>
-              </div>
+            {/* Conditional Admin-Configured Variants (Only displayed if admin added variants in Tab 5) */}
+            {activeVariants.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#1F1A15] font-bold uppercase tracking-wider">
+                    Select Specification / Variant:
+                  </span>
+                  {variantLabelToUse && (
+                    <span className="text-[#8C6208] font-bold">{variantLabelToUse}</span>
+                  )}
+                </div>
 
-              {product.variants && product.variants.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {productSellingPrice > 0 &&
-                    product.variants.every((v) => Number(v.price) > productSellingPrice) && (
+                    activeVariants.every((v) => Number(v.price) > productSellingPrice) && (
                       <button
                         type="button"
                         onClick={() => {
                           setSelectedVariant(null);
-                          setSelectedSize(product.beadSize || 'Standard Consecrated Edition');
+                          setSelectedSize('');
+                          setStockError('');
+                          setQuantity(1);
                         }}
                         className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                           !selectedVariant
@@ -424,87 +629,74 @@ export default function ProductDetailPage() {
                         <div className="font-bold text-xs truncate">Standard Edition</div>
                         <div className="flex items-center justify-between mt-1 text-[11px]">
                           <span className="text-[#8C6208] font-bold">₹{productSellingPrice}</span>
-                          {product.beadSize && (
-                            <span className="text-[10px] text-[#8C8377] font-mono">{product.beadSize}</span>
-                          )}
                         </div>
                       </button>
                     )}
-                  {product.variants.map((v, idx) => {
+                  {activeVariants.map((v, idx) => {
                     const isSelected = selectedVariant?.id ? selectedVariant.id === v.id : selectedVariant?.name === v.name;
+                    const vOutOfStock = Number(v.stock ?? 0) <= 0;
                     return (
                       <button
                         key={v.id || idx}
                         type="button"
-                        disabled={v.isAvailable === false || v.stock <= 0}
+                        disabled={vOutOfStock}
                         onClick={() => {
                           setSelectedVariant(v);
-                          setSelectedSize(v.name);
+                          setSelectedSize(v.name || v.variant_name || '');
+                          setStockError('');
+                          setQuantity(1);
                         }}
                         className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                           isSelected
                             ? 'bg-[#FFF9EE] border-[#D4AF37] ring-1 ring-[#D4AF37]/50 shadow-md text-[#1F1A15]'
                             : 'bg-white border-[#EDE6DA] hover:border-[#D4AF37]/60 text-[#6B6357]'
-                        } ${v.isAvailable === false || v.stock <= 0 ? 'opacity-40 cursor-not-allowed' : ''}`}
+                        } ${vOutOfStock ? 'opacity-40 cursor-not-allowed' : ''}`}
                       >
-                        <div className="font-bold text-xs truncate">{v.name}</div>
+                        <div className="font-bold text-xs truncate">{v.name || v.variant_name}</div>
                         <div className="flex items-center justify-between mt-1 text-[11px]">
                           <span className="text-[#8C6208] font-bold">₹{v.price || product.price}</span>
-                          {v.sizeOrWeight && (
-                            <span className="text-[10px] text-[#8C8377] font-mono">{v.sizeOrWeight}</span>
+                          {(v.sizeOrWeight || v.beadSize) && (
+                            <span className="text-[10px] text-[#8C8377] font-mono">{v.sizeOrWeight || v.beadSize}</span>
                           )}
                         </div>
+                        {vOutOfStock && (
+                          <span className="text-[9px] font-mono text-rose-600 font-bold mt-1">Out of stock</span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  {['8mm Regular', '6mm Slim'].map((size) => {
-                    const isSelected = selectedSize === size;
-                    return (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => setSelectedSize(size)}
-                        className={`py-3 px-4 rounded-xl text-xs font-option transition-all flex flex-col items-center justify-center gap-0.5 ${
-                          isSelected
-                            ? 'option-3d-light-active-gold text-black scale-102'
-                            : 'option-3d-light'
-                        }`}
-                      >
-                        <span className="font-bold">{size.toUpperCase()}</span>
-                        <span className={`text-[10px] font-mono ${isSelected ? 'text-black/70' : 'text-[#8C8377]'}`}>
-                          {size === '8mm Regular' ? 'Standard Wrist (6.5"-7.5")' : 'Slim Wrist (5.5"-6.5")'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+              </div>
+            )}
 
-
-
-            {/* Action Buttons: Stepper + Add to Cart + Terracotta Red "Order Now - COD" */}
+            {/* Action Buttons: Stock-Capped Stepper + Add to Cart + Express Checkout */}
             <div className="space-y-3 pt-2">
               <div className="flex items-center gap-3">
-                {/* 3D Quantity Stepper */}
+                {/* 3D Quantity Stepper with Direct Entry */}
                 <div className="flex items-center border border-[#E0D7C7] rounded-xl bg-[#FFFFFF] p-1 shadow-inner">
                   <button
                     type="button"
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#1F1A15] hover:bg-[#F4EFE6] text-sm font-bold transition"
+                    disabled={availableStock <= 0 || quantity <= 1}
+                    onClick={handleDecreaseQty}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#1F1A15] hover:bg-[#F4EFE6] text-sm font-bold transition disabled:opacity-40 cursor-pointer"
                   >
                     -
                   </button>
-                  <span className="w-8 text-center text-xs font-mono font-bold text-[#1F1A15]">
-                    {quantity}
-                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(1, availableStock)}
+                    disabled={availableStock <= 0}
+                    value={quantity}
+                    onChange={(e) => handleQuantityInput(e.target.value)}
+                    aria-label="Quantity"
+                    className="w-10 text-center text-xs font-mono font-bold text-[#1F1A15] bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  />
                   <button
                     type="button"
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#1F1A15] hover:bg-[#F4EFE6] text-sm font-bold transition"
+                    disabled={availableStock <= 0}
+                    onClick={handleIncreaseQty}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#1F1A15] hover:bg-[#F4EFE6] text-sm font-bold transition disabled:opacity-40 cursor-pointer"
                   >
                     +
                   </button>
@@ -513,10 +705,17 @@ export default function ProductDetailPage() {
                 {/* 3D Add to Cart Button */}
                 <button
                   type="button"
+                  disabled={availableStock <= 0}
                   onClick={handleAddToCart}
-                  className="flex-1 py-3.5 px-4 rounded-xl cta-3d-gold text-white font-option text-xs font-bold transition flex items-center justify-center gap-2 shadow-md"
+                  className={`flex-1 py-3.5 px-4 rounded-xl font-option text-xs font-bold transition flex items-center justify-center gap-2 shadow-md ${
+                    availableStock <= 0
+                      ? 'bg-stone-300 text-stone-600 cursor-not-allowed'
+                      : 'cta-3d-gold text-white cursor-pointer'
+                  }`}
                 >
-                  {addedNotice ? (
+                  {availableStock <= 0 ? (
+                    <span>OUT OF STOCK / NOT AVAILABLE</span>
+                  ) : addedNotice ? (
                     <>
                       <Check className="w-4 h-4 text-white" />
                       <span>Added to Your Cart!</span>
@@ -530,11 +729,23 @@ export default function ProductDetailPage() {
                 </button>
               </div>
 
+              {stockError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                  <span>{stockError}</span>
+                </div>
+              )}
+
               {/* High-Intent Instant Express Checkout 3D Button */}
               <button
                 type="button"
+                disabled={availableStock <= 0}
                 onClick={handleInstantBuy}
-                className="w-full py-4 px-6 rounded-2xl cta-3d-red text-white font-option text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all transform hover:scale-101 active:scale-99"
+                className={`w-full py-4 px-6 rounded-2xl font-option text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all ${
+                  availableStock <= 0
+                    ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                    : 'cta-3d-red text-white transform hover:scale-101 active:scale-99 cursor-pointer'
+                }`}
               >
                 <Zap className="w-4 h-4 fill-white text-white" />
                 <span>EXPRESS CHECKOUT &bull; INSTANT BUY (PREPAID)</span>
@@ -701,102 +912,143 @@ export default function ProductDetailPage() {
 
 
 
-            {/* PRODUCT SYSTEM IDENTIFIER & DOSSIER */}
-            <div className="p-4 rounded-2xl bg-white border border-[#EDE6DA] shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-[#EDE6DA]">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#8C8377] font-semibold">
-                  Official Provenance Identifier
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[#EAE2F2] text-[#79539B] border border-[#79539B]/30 text-[10px] font-mono font-bold">
-                  Certified Consecrated
+            {/* ABOUT PRODUCT — Dynamic Full Metadata, Story, Custom Attributes & Features */}
+            <section className="p-5 sm:p-6 rounded-2xl bg-white border border-[#EDE6DA] shadow-sm space-y-5" aria-label="About Product">
+              <div className="flex items-center justify-between pb-2.5 border-b border-[#EDE6DA]">
+                <h2 className="font-editorial text-lg font-bold text-[#1F1A15] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#B8860B]" />
+                  <span>About Product</span>
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#EAE2F2] text-[#79539B] border border-[#79539B]/25 text-[10px] font-mono font-bold">
+                  100% Authentic Natural Crystal
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-[10px] text-[#8C8377] block font-mono uppercase">Unique Product ID</span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <strong className="font-mono text-sm text-[#79539B] tracking-wider">
-                      {product.product_id || product.productId || 'BR001'}
-                    </strong>
+              {/* Active Features & Highlights Badges (Tab 8) */}
+              {(() => {
+                const featureBadges = [
+                  product.isNewArrival && { label: 'New Arrival', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                  product.isBestSeller && { label: 'Best Seller', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                  product.isLimitedEdition && { label: 'Limited Edition', cls: 'bg-purple-50 text-purple-800 border-purple-200' },
+                  product.isPremiumCollection && { label: 'Premium Collection', cls: 'bg-stone-900 text-amber-300 border-amber-500/40' },
+                  product.isFeatured && { label: 'Featured Showcase', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+                  (product.isOnSale || discountPercent > 0) && { label: 'Special Privilege / On Sale', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+                ].filter(Boolean);
+                if (featureBadges.length === 0) return null;
+                return (
+                  <div className="flex flex-wrap gap-1.5">
+                    {featureBadges.map((b) => (
+                      <span key={b.label} className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${b.cls}`}>
+                        {b.label}
+                      </span>
+                    ))}
                   </div>
-                </div>
+                );
+              })()}
 
-                <div>
-                  <span className="text-[10px] text-[#8C8377] block font-mono uppercase">Category</span>
-                  <strong className="text-xs text-[#1F1A15] mt-0.5 block">
-                    {product.category || 'Bracelet'}
-                  </strong>
-                </div>
+              {/* Core & Metaphysical Metadata Grid (Empty / "None" Guarded) */}
+              {(() => {
+                const metadataItems = [
+                  { label: 'Category', value: product.category },
+                  { label: 'Collection', value: product.collection },
+                  { label: 'Crystal Family', value: product.crystalType || product.crystal_type },
+                  { label: 'Zodiac Compatibility', value: product.zodiac },
+                  { label: 'Chakra Resonance', value: product.chakra },
+                  { label: 'Elemental Force', value: product.element },
+                ].filter((m) => hasDisplayValue(m.value));
+                if (metadataItems.length === 0) return null;
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {metadataItems.map((m) => (
+                      <div key={m.label} className="p-3 rounded-xl bg-[#FDFBF7] border border-[#EDE6DA]">
+                        <span className="text-[10px] text-[#8C8377] block font-mono uppercase">{m.label}</span>
+                        <span className="text-xs font-semibold text-[#1F1A15] mt-0.5 block">{m.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
-                <div>
-                  <span className="text-[10px] text-[#8C8377] block font-mono uppercase">Specimen / Family</span>
-                  <span className="text-xs text-[#4A4237] mt-0.5 block font-medium">
-                    {product.crystalType || product.crystal_type || 'Natural Crystal'}
-                  </span>
+              {/* Teaser Summary / Short Description */}
+              {hasDisplayValue(product.shortDescription) && product.shortDescription !== product.subtitle && (
+                <div className="text-xs text-[#4A4237] bg-[#FFFBF4] border border-[#EDE6DA] p-3.5 rounded-xl leading-relaxed">
+                  {product.shortDescription}
                 </div>
+              )}
 
-                <div>
-                  <span className="text-[10px] text-[#8C8377] block font-mono uppercase">Variant SKU</span>
-                  <span className="text-xs font-mono text-[#8C6208] mt-0.5 block font-semibold">
-                    {selectedVariant?.sku || `${product.product_id || product.productId || 'BR001'}-${selectedSize?.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'STD'}`}
-                  </span>
+              {/* Detailed Story & Lore (Rich Formatted) */}
+              {hasDisplayValue(product.description) && (
+                <div className="space-y-1.5">
+                  <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#8C6208]">
+                    Detailed Story &amp; Lore
+                  </h3>
+                  <FormattedRichDescription content={product.description} />
                 </div>
-              </div>
-            </div>
+              )}
 
-            {/* Expandable Accordions: Benefits, Care */}
+              {/* Healing & Metaphysical Benefits */}
+              {(hasDisplayValue(product.healingBenefits) || hasDisplayValue(product.vedicBenefits)) && (
+                <div className="space-y-1.5 pt-2 border-t border-[#EDE6DA]">
+                  <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#8C6208]">
+                    Healing &amp; Metaphysical Benefits
+                  </h3>
+                  {hasDisplayValue(product.healingBenefits) && (
+                    <FormattedRichDescription content={product.healingBenefits} />
+                  )}
+                  {Array.isArray(product.vedicBenefits) && product.vedicBenefits.length > 0 && (
+                    <ul className="space-y-1.5 pt-1 text-xs text-[#4A4237]">
+                      {product.vedicBenefits.filter(hasDisplayValue).map((b, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] flex-shrink-0 mt-0.5" />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Cleansing & Care Instructions */}
+              {hasDisplayValue(product.careInstructions) && (
+                <div className="space-y-1.5 pt-2 border-t border-[#EDE6DA]">
+                  <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#8C6208]">
+                    Cleansing &amp; Care Instructions
+                  </h3>
+                  <FormattedRichDescription content={product.careInstructions} />
+                </div>
+              )}
+
+              {/* Tab 6: Custom Attributes */}
+              {(() => {
+                const validAttrs = (product.customAttributes || product.custom_attributes || []).filter(
+                  (attr) => attr && hasDisplayValue(attr.name) && hasDisplayValue(attr.values)
+                );
+                if (validAttrs.length === 0) return null;
+                return (
+                  <div className="space-y-2 pt-2 border-t border-[#EDE6DA]">
+                    <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#8C6208]">
+                      Specifications &amp; Custom Attributes
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {validAttrs.map((attr, idx) => {
+                        const cleanVals = (Array.isArray(attr.values) ? attr.values : [attr.values])
+                          .filter(hasDisplayValue)
+                          .join(', ');
+                        return (
+                          <div key={attr.id || idx} className="p-3 rounded-xl bg-[#FDFBF7] border border-[#EDE6DA] flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[#6B6357]">{attr.name}</span>
+                            <span className="font-bold text-[#1F1A15] text-right">{cleanVals}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </section>
+
+            {/* Return Policy & Compulsory Unboxing Video Accordion */}
             <div className="space-y-3 pt-2">
-              {/* Accordion 1: Vedic Spiritual Benefits */}
-              <div className="rounded-2xl store-card-light overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleAccordion('benefits')}
-                  className="w-full p-4 flex items-center justify-between text-xs font-editorial font-bold text-[#1F1A15] hover:bg-[#FDFBF7]"
-                >
-                  <span>Spiritual Healing &amp; Astrological Properties</span>
-                  {openAccordions.benefits ? <ChevronUp className="w-4 h-4 text-[#B8860B]" /> : <ChevronDown className="w-4 h-4 text-[#B8860B]" />}
-                </button>
-                {openAccordions.benefits && (
-                  <div className="p-4 pt-0 text-xs text-[#6B6357] space-y-2 border-t border-[#EDE6DA] font-sans-ui leading-relaxed">
-                    <p>{product.description}</p>
-                    {product.vedicBenefits && (
-                      <ul className="space-y-1.5 pt-2">
-                        {product.vedicBenefits.map((b, idx) => (
-                          <li key={idx} className="flex items-start gap-2 text-[#4A4237]">
-                            <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] flex-shrink-0 mt-0.5" />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Accordion 2: How to Cleanse & Wear */}
-              <div className="rounded-2xl store-card-light overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleAccordion('care')}
-                  className="w-full p-4 flex items-center justify-between text-xs font-editorial font-bold text-[#1F1A15] hover:bg-[#FDFBF7]"
-                >
-                  <span>How to Cleanse &amp; Which Hand to Wear</span>
-                  {openAccordions.care ? <ChevronUp className="w-4 h-4 text-[#B8860B]" /> : <ChevronDown className="w-4 h-4 text-[#B8860B]" />}
-                </button>
-                {openAccordions.care && (
-                  <div className="p-4 pt-0 text-xs text-[#6B6357] space-y-2 border-t border-[#EDE6DA] font-sans-ui leading-relaxed">
-                    <p>
-                      <strong>Which Hand to Wear:</strong> Wear on your <strong>dominant wrist</strong> (usually right hand) to project wealth and manifest intentions into the world. Wear on your non-dominant hand (left wrist) to absorb inner emotional tranquility and protective shielding.
-                    </p>
-                    <p>
-                      <strong>Cleansing:</strong> Re-charge on Selenite charging plates or under full moonlight once every month. Avoid submerging in harsh chemical soaps.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Accordion 3: Return Policy & Compulsory Unboxing Video */}
               <div className="rounded-2xl store-card-light overflow-hidden">
                 <button
                   type="button"
@@ -842,8 +1094,9 @@ export default function ProductDetailPage() {
         <div className="flex items-center gap-2 flex-1 justify-end">
           <button
             type="button"
+            disabled={availableStock <= 0}
             onClick={handleAddToCart}
-            className="p-2.5 rounded-xl bg-[#F4EFE6] text-[#1F1A15] border border-[#E0D7C7]"
+            className="p-2.5 rounded-xl bg-[#F4EFE6] text-[#1F1A15] border border-[#E0D7C7] disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Add to cart"
           >
             <ShoppingBag className="w-4 h-4" />
@@ -851,11 +1104,16 @@ export default function ProductDetailPage() {
 
           <button
             type="button"
+            disabled={availableStock <= 0}
             onClick={handleInstantBuy}
-            className="py-2.5 px-4 rounded-xl cta-3d-red text-white font-option text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg flex-1"
+            className={`py-2.5 px-4 rounded-xl font-option text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg flex-1 ${
+              availableStock <= 0
+                ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                : 'cta-3d-red text-white'
+            }`}
           >
             <Zap className="w-3.5 h-3.5 fill-white" />
-            <span>ORDER NOW - COD</span>
+            <span>{availableStock <= 0 ? 'OUT OF STOCK' : 'BUY NOW'}</span>
           </button>
         </div>
       </div>

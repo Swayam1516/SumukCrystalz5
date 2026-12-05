@@ -27,7 +27,7 @@ import {
 
 export default function CartDrawer() {
   const router = useRouter();
-  const { items, isDrawerOpen, closeDrawer, removeItem, updateQuantity, getTotalPrice, syncCartPrices } =
+  const { items, isDrawerOpen, closeDrawer, removeItem, updateQuantity, getTotalPrice, syncCartPrices, stockNotice, clearStockNotice } =
     useCartStore();
   const { user, logout, openAuthModal, isAuthenticated } = useAuthStore();
   const [deliverySettings, setDeliverySettings] = useState(DEFAULT_DELIVERY_SETTINGS);
@@ -169,6 +169,14 @@ export default function CartDrawer() {
 
           {/* 4. Items List */}
           <div className="flex-1 overflow-y-auto px-5 py-2 space-y-3.5 relative z-10">
+            {stockNotice && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-2">
+                <span>{stockNotice}</span>
+                <button type="button" onClick={clearStockNotice} className="text-rose-500 hover:text-rose-700 cursor-pointer">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {items.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4 text-[#29242D]/60 font-sans">
                 <div className="w-16 h-16 rounded-full bg-white/80 border border-[#EAE2F2] flex items-center justify-center text-[#79539B] shadow-sm">
@@ -185,7 +193,7 @@ export default function CartDrawer() {
                   onClick={closeDrawer}
                   className="px-6 py-2.5 rounded-full bg-[#79539B] hover:bg-[#684587] text-white font-semibold text-xs uppercase tracking-wider shadow-md transition"
                 >
-                  Explore Masterworks
+                  Explore Collection
                 </Link>
               </div>
             ) : (
@@ -223,14 +231,13 @@ export default function CartDrawer() {
                       <h4 className="font-serif font-bold text-xs sm:text-sm text-[#29242D] truncate">
                         {item.name}
                       </h4>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] font-mono font-bold text-[#79539B] bg-[#EAE2F2] px-1.5 py-0.5 rounded border border-[#79539B]/30">
-                          ID: {item.product_id || item.productId || (item.name?.toLowerCase().includes('mala') ? 'MA001' : (item.name?.toLowerCase().includes('amethyst') || item.name?.toLowerCase().includes('geode') ? 'HO001' : 'BR001'))}
-                        </span>
-                        <span className="text-[11px] font-sans text-[#C8A65E] font-semibold">
-                          {item.variantLabel || '8mm Regular'}
-                        </span>
-                      </div>
+                      {item.variantLabel && (
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[11px] font-sans text-[#C8A65E] font-semibold">
+                            {item.variantLabel}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Pill Quantity Selector */}
                       <div className="inline-flex items-center gap-3 mt-2 px-2.5 py-1 rounded-full bg-[#F8F6F2] border border-[#EAE2F2] text-xs">
@@ -248,9 +255,11 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           onClick={() =>
-                            updateQuantity(item.productId || item.id, item.variantLabel, itemQty + 1)
+                            updateQuantity(item.id || item.productId, item.variantLabel || undefined, itemQty + 1)
                           }
-                          className="text-[#29242D]/60 hover:text-[#29242D] transition cursor-pointer"
+                          className={`text-[#29242D]/60 hover:text-[#29242D] transition cursor-pointer ${
+                            typeof item.stockCount === 'number' && itemQty >= item.stockCount ? 'opacity-40' : ''
+                          }`}
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />

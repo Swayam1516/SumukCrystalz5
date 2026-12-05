@@ -952,11 +952,8 @@ function AccountPageContent() {
                                   {it.name}
                                 </h4>
                                 <div className="flex items-center gap-2 pt-0.5">
-                                  <span className="inline-block px-1.5 py-0.5 rounded bg-[#EAE2F2] border border-[#79539B]/30 text-[10px] font-mono font-bold text-[#79539B]">
-                                    ID: {it.productId || it.product_id || (it.name?.toLowerCase().includes('mala') ? 'MA001' : (it.name?.toLowerCase().includes('decor') || it.name?.toLowerCase().includes('geode') ? 'HO001' : 'BR001'))}
-                                  </span>
                                   <span className="text-xs text-[#29242D]/60">
-                                    {it.beadSize} • Qty: {it.quantity}
+                                    {it.beadSize || it.variantLabel ? `${it.beadSize || it.variantLabel} • ` : ''}Qty: {it.quantity}
                                   </span>
                                 </div>
                                 {it.selectedEnergization && (

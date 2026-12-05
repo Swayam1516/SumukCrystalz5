@@ -31,6 +31,7 @@ import {
   Copy,
   Check,
   ChevronRight,
+  ChevronDown,
   HelpCircle,
   Search,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ import { DISCOVERY_PILLARS, formatProductMultiTags, getFilterLabel } from '../li
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || '';
 
 const CRYSTAL_CATEGORIES = [
+  'None',
   'Energy Bands',
   'Tumble Stones',
   'Raw Geodes',
@@ -51,11 +53,14 @@ const CRYSTAL_CATEGORIES = [
   'Pendants & Talismans',
   'Crystal Spheres',
   'Energy Wands',
-  'Masterwork Geodes',
+  'Bracelet',
+  'Mala',
+  'Home Decor',
+  'Other',
 ];
 
 const CRYSTAL_COLLECTIONS = [
-  'Masterworks Collection',
+  'None',
   'Celestial Sanctuary',
   'Earth Matrix Geodes',
   'Solfeggio Harmonic Attuned',
@@ -64,6 +69,7 @@ const CRYSTAL_COLLECTIONS = [
 ];
 
 const CRYSTAL_TYPES = [
+  'None',
   'Pyrite',
   'Amethyst',
   'Clear Quartz',
@@ -81,8 +87,154 @@ const CRYSTAL_TYPES = [
   'Malachite',
   'Green Jade',
   'Smoky Quartz',
-  'Custom Specimen',
 ];
+
+const ZODIAC_OPTIONS = [
+  'None',
+  'All Zodiac Signs',
+  'Aries',
+  'Taurus',
+  'Gemini',
+  'Cancer',
+  'Leo',
+  'Virgo',
+  'Libra',
+  'Scorpio',
+  'Sagittarius',
+  'Capricorn',
+  'Aquarius',
+  'Pisces',
+  'Leo, Sagittarius, Aries',
+  'Taurus, Libra',
+];
+
+const CHAKRA_OPTIONS = [
+  'None',
+  'All 7 Chakras',
+  'Root Chakra (Muladhara)',
+  'Sacral Chakra (Svadhishthana)',
+  'Solar Plexus Chakra (Manipura)',
+  'Heart Chakra (Anahata)',
+  'Throat Chakra (Vishuddha)',
+  'Third Eye Chakra (Ajna)',
+  'Crown Chakra (Sahasrara)',
+  'Solar Plexus & Sacral',
+  'Crown & Third Eye',
+];
+
+const ELEMENT_OPTIONS = [
+  'None',
+  'Earth',
+  'Fire',
+  'Water',
+  'Air',
+  'Ether / Akasha',
+  'Earth & Fire',
+  'Water & Ether',
+];
+
+/**
+ * Reusable Combobox / Creatable Select supporting "None", preset selection,
+ * and free-text custom value entry.
+ */
+function CreatableSelectField({
+  label,
+  labelClassName = 'text-xs font-semibold text-slate-700',
+  value,
+  options = [],
+  onChange,
+  placeholder = 'Select or type custom value...',
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapperRef = React.useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const filteredOptions = useMemo(() => {
+    const normalized = options.includes('None') ? options : ['None', ...options];
+    const q = query.trim().toLowerCase();
+    if (!q) return normalized;
+    return normalized.filter((opt) => opt.toLowerCase().includes(q));
+  }, [options, query]);
+
+  return (
+    <div ref={wrapperRef} className="space-y-1.5 relative">
+      <label className={labelClassName}>{label}</label>
+      <div className="relative flex items-center">
+        <input
+          type="text"
+          value={value ?? ''}
+          onFocus={() => {
+            setQuery('');
+            setOpen(true);
+          }}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          placeholder={placeholder}
+          className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-9 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setQuery('');
+            setOpen((prev) => !prev);
+          }}
+          aria-label={`Toggle ${label} options`}
+          className="absolute right-2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      {open && (
+        <div className="absolute left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-slate-200 shadow-xl z-40 py-1 text-xs">
+          {filteredOptions.map((opt) => {
+            const isSelected = String(value || '').toLowerCase() === opt.toLowerCase();
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => {
+                  onChange(opt);
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-3.5 py-2 flex items-center justify-between hover:bg-amber-50 transition-colors cursor-pointer ${
+                  isSelected ? 'bg-amber-50/90 text-amber-900 font-bold' : 'text-slate-700'
+                }`}
+              >
+                <span>{opt}</span>
+                {isSelected && <Check className="w-3.5 h-3.5 text-amber-600" />}
+              </button>
+            );
+          })}
+          {value &&
+            value.trim() &&
+            !options.some((o) => o.toLowerCase() === value.trim().toLowerCase()) && (
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="w-full text-left px-3.5 py-2 border-t border-slate-100 text-amber-800 bg-amber-50/50 font-semibold hover:bg-amber-100/70 cursor-pointer"
+              >
+                Use custom: &ldquo;{value.trim()}&rdquo;
+              </button>
+            )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdvancedProductWorkspace({
   isOpen,
@@ -103,11 +255,11 @@ export default function AdvancedProductWorkspace({
     name: '',
     subtitle: '',
     category: 'Energy Bands',
-    collection: 'Masterworks Collection',
+    collection: 'None',
     crystalType: 'Pyrite',
-    zodiac: 'Leo, Sagittarius, Aries',
-    chakra: 'Solar Plexus & Sacral',
-    element: 'Earth & Fire',
+    zodiac: 'None',
+    chakra: 'None',
+    element: 'None',
     shortDescription: '',
     description: '',
     healingBenefits: '',
@@ -134,18 +286,12 @@ export default function AdvancedProductWorkspace({
       'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?auto=format&fit=crop&w=1000&q=80',
     ],
     variants: [],
-    customAttributes: [
-      {
-        id: 'opt_1',
-        name: 'Wrist Fit Size',
-        type: 'select',
-        values: ['Small (6.5")', 'Medium (7.0")', 'Large (7.5")'],
-      },
-    ],
-    assignedFilters: ['purpose:money-abundance', 'energy:chakra-solar-plexus', 'jewellery:bracelets', 'bead:8mm'],
+    customAttributes: [],
+    assignedFilters: [],
   });
 
   const [filterSearch, setFilterSearch] = useState('');
+  const [customFilterInput, setCustomFilterInput] = useState('');
   const [openPillarAccordions, setOpenPillarAccordions] = useState({
     purpose: true,
     energy_system: true,
@@ -153,6 +299,7 @@ export default function AdvancedProductWorkspace({
     jewellery: true,
     bead_size: true,
     home_space: true,
+    collections: true,
   });
 
   const [validationError, setValidationError] = useState('');
@@ -170,12 +317,12 @@ export default function AdvancedProductWorkspace({
         slug: initialProduct.slug,
         name: initialProduct.name || initialProduct.title || '',
         subtitle: initialProduct.subtitle || initialProduct.short_description || initialProduct.shortDescription || '',
-        category: initialProduct.category || 'Energy Bands',
-        collection: initialProduct.collection || 'Masterworks Collection',
-        crystalType: initialProduct.crystalType || initialProduct.crystal_type || 'Pyrite',
-        zodiac: initialProduct.zodiac || 'Leo, Sagittarius, Aries',
-        chakra: initialProduct.chakra || 'Solar Plexus & Sacral',
-        element: initialProduct.element || 'Earth & Fire',
+        category: initialProduct.category || 'None',
+        collection: initialProduct.collection || 'None',
+        crystalType: initialProduct.crystalType || initialProduct.crystal_type || 'None',
+        zodiac: initialProduct.zodiac || 'None',
+        chakra: initialProduct.chakra || 'None',
+        element: initialProduct.element || 'None',
         shortDescription: initialProduct.shortDescription || initialProduct.short_description || '',
         description: initialProduct.description || '',
         healingBenefits: initialProduct.healingBenefits || initialProduct.healing_benefits || '',
@@ -449,17 +596,17 @@ export default function AdvancedProductWorkspace({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-6xl bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[94vh] flex flex-col text-slate-900">
-        {/* Workspace Top Header */}
-        <div className="p-4 sm:p-5 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden animate-in fade-in duration-200">
+      <div className="relative w-full max-w-6xl bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden h-[92vh] max-h-[92vh] flex flex-col text-slate-900">
+        {/* Workspace Top Header (sticky / non-shrinking) */}
+        <div className="shrink-0 relative z-20 p-4 sm:p-5 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shadow-sm flex-shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="overflow-hidden">
               <h2 className="text-sm sm:text-base font-serif font-bold text-slate-900 flex items-center gap-2 truncate">
-                {initialProduct ? `Edit Specimen: ${productData.name || 'Masterwork'}` : 'Create Luxury Crystal Specimen'}
+                {initialProduct ? `Edit Specimen: ${productData.name || 'Specimen'}` : 'Create Luxury Crystal Specimen'}
               </h2>
               <p className="text-[11px] text-slate-500 truncate">
                 Comprehensive 8-Tab Product Workspace • Real-time DB Synchronization
@@ -467,7 +614,7 @@ export default function AdvancedProductWorkspace({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleClose}
@@ -478,8 +625,8 @@ export default function AdvancedProductWorkspace({
           </div>
         </div>
 
-        {/* 10-Tab Navigation Bar */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-4 sm:px-6 gap-1 overflow-x-auto">
+        {/* 8-Tab Navigation Bar (shrink-0 & z-20 prevents clipping/overlap on Tab 7) */}
+        <div className="shrink-0 relative z-20 flex flex-wrap lg:flex-nowrap items-center border-b border-slate-200 bg-slate-50 px-4 sm:px-6 gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -488,7 +635,7 @@ export default function AdvancedProductWorkspace({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-3 px-3.5 text-xs font-medium border-b-2 flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                className={`shrink-0 py-3 px-3.5 text-xs font-medium border-b-2 flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'border-amber-600 text-amber-900 font-bold bg-amber-50/70'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -503,14 +650,14 @@ export default function AdvancedProductWorkspace({
 
         {/* Error Notification Banner */}
         {validationError && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-300 text-xs flex items-center gap-2.5 animate-in fade-in">
-            <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+          <div className="shrink-0 mx-6 mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 animate-in fade-in">
+            <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
             <span>{validationError}</span>
           </div>
         )}
 
-        {/* Scrollable Form Body */}
-        <div className="overflow-y-auto p-4 sm:p-6 space-y-6 flex-1 scrollbar-thin scrollbar-thumb-[#D4AF37]/20">
+        {/* Scrollable Form Body (strictly confined with flex-1 min-h-0 overflow-y-auto) */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-6 scrollbar-thin scrollbar-thumb-[#D4AF37]/20">
           {/* TAB 1: GENERAL INFO & LORE */}
           {activeTab === 'general' && (
             <div className="space-y-6 animate-in fade-in duration-150">
@@ -543,80 +690,59 @@ export default function AdvancedProductWorkspace({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Category</label>
-                  <select
-                    value={productData.category}
-                    onChange={(e) => handleFieldChange('category', e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
-                  >
-                    {CRYSTAL_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                </div>
+                <CreatableSelectField
+                  label="Category"
+                  value={productData.category}
+                  options={CRYSTAL_CATEGORIES}
+                  onChange={(val) => handleFieldChange('category', val)}
+                  placeholder="Select None or type custom category..."
+                />
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Collection</label>
-                  <select
-                    value={productData.collection}
-                    onChange={(e) => handleFieldChange('collection', e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
-                  >
-                    {CRYSTAL_COLLECTIONS.map((col) => (
-                      <option key={col} value={col}>{col}</option>
-                    ))}
-                  </select>
-                </div>
+                <CreatableSelectField
+                  label="Collection"
+                  value={productData.collection}
+                  options={CRYSTAL_COLLECTIONS}
+                  onChange={(val) => handleFieldChange('collection', val)}
+                  placeholder="Select None or type custom collection..."
+                />
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Crystal Family</label>
-                  <select
-                    value={productData.crystalType}
-                    onChange={(e) => handleFieldChange('crystalType', e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
-                  >
-                    {CRYSTAL_TYPES.map((type) => (
-                      <option key={type} value={type}>{type}</option>
-                    ))}
-                  </select>
-                </div>
+                <CreatableSelectField
+                  label="Crystal Family"
+                  value={productData.crystalType}
+                  options={CRYSTAL_TYPES}
+                  onChange={(val) => handleFieldChange('crystalType', val)}
+                  placeholder="Select None or type crystal family..."
+                />
               </div>
 
               {/* Metaphysical Alignments */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#D4AF37]">Zodiac Compatibility</label>
-                  <input
-                    type="text"
-                    value={productData.zodiac}
-                    onChange={(e) => handleFieldChange('zodiac', e.target.value)}
-                    placeholder="e.g. Leo, Sagittarius, Aries"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
+                <CreatableSelectField
+                  label="Zodiac Compatibility"
+                  labelClassName="text-xs font-semibold text-amber-700"
+                  value={productData.zodiac}
+                  options={ZODIAC_OPTIONS}
+                  onChange={(val) => handleFieldChange('zodiac', val)}
+                  placeholder="Select None or type signs..."
+                />
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#D4AF37]">Chakra Resonance</label>
-                  <input
-                    type="text"
-                    value={productData.chakra}
-                    onChange={(e) => handleFieldChange('chakra', e.target.value)}
-                    placeholder="e.g. Solar Plexus & Root"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
+                <CreatableSelectField
+                  label="Chakra Resonance"
+                  labelClassName="text-xs font-semibold text-amber-700"
+                  value={productData.chakra}
+                  options={CHAKRA_OPTIONS}
+                  onChange={(val) => handleFieldChange('chakra', val)}
+                  placeholder="Select None or type chakras..."
+                />
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#D4AF37]">Elemental Force</label>
-                  <input
-                    type="text"
-                    value={productData.element}
-                    onChange={(e) => handleFieldChange('element', e.target.value)}
-                    placeholder="e.g. Earth & Fire"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
+                <CreatableSelectField
+                  label="Elemental Force"
+                  labelClassName="text-xs font-semibold text-amber-700"
+                  value={productData.element}
+                  options={ELEMENT_OPTIONS}
+                  onChange={(val) => handleFieldChange('element', val)}
+                  placeholder="Select None or type element..."
+                />
               </div>
 
               {/* Short Summary */}
@@ -639,7 +765,7 @@ export default function AdvancedProductWorkspace({
                   <label className="text-xs font-semibold text-slate-700">
                     Detailed Story &amp; Lore (Rich Formatted)
                   </label>
-                  <div className="flex items-center gap-1 bg-stone-900 border border-stone-800 rounded-lg p-1">
+                  <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-1">
                     <button
                       type="button"
                       onClick={() => insertFormatting('**', '**')}
@@ -689,7 +815,7 @@ export default function AdvancedProductWorkspace({
                   value={productData.description}
                   onChange={(e) => handleFieldChange('description', e.target.value)}
                   placeholder="Enter detailed lore, origin details, and sound attunement specifications..."
-                  className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-stone-200 placeholder-stone-600 focus:outline-none focus:border-[#D4AF37] font-mono leading-relaxed"
+                  className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 font-mono leading-relaxed"
                 />
               </div>
 
@@ -704,7 +830,7 @@ export default function AdvancedProductWorkspace({
                     value={productData.healingBenefits}
                     onChange={(e) => handleFieldChange('healingBenefits', e.target.value)}
                     placeholder="e.g. Amplifies financial intentions, provides energetic boundary shielding..."
-                    className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-stone-200 placeholder-stone-600 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                   />
                 </div>
 
@@ -717,7 +843,7 @@ export default function AdvancedProductWorkspace({
                     value={productData.careInstructions}
                     onChange={(e) => handleFieldChange('careInstructions', e.target.value)}
                     placeholder="e.g. Sound bowl cleansing, full moonlight charging. Avoid harsh water..."
-                    className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-stone-200 placeholder-stone-600 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -861,7 +987,7 @@ export default function AdvancedProductWorkspace({
                       value={productData.sku}
                       onChange={(e) => handleFieldChange('sku', e.target.value)}
                       placeholder="SKU-PYR-8MM"
-                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-stone-300 font-mono focus:outline-none focus:border-[#D4AF37]"
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-mono focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
@@ -902,8 +1028,8 @@ export default function AdvancedProductWorkspace({
             <div className="space-y-4 animate-in fade-in duration-150">
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold text-stone-200 uppercase tracking-wider flex items-center gap-1.5">
-                    <SlidersHorizontal className="w-4 h-4 text-[#D4AF37]" /> Dynamic Attributes &amp; Options
+                  <h3 className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-4 h-4 text-amber-600" /> Dynamic Attributes &amp; Options
                   </h3>
                 </div>
 
@@ -1021,13 +1147,53 @@ export default function AdvancedProductWorkspace({
                   )}
                 </div>
 
+                {/* Add Custom Dynamic Filter Tag */}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder="Add custom dynamic filter tag (e.g. Masterworks, Diwali Special, Rare Pocket)..."
+                    value={customFilterInput}
+                    onChange={(e) => setCustomFilterInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const clean = customFilterInput.trim();
+                        if (!clean) return;
+                        const slugTag = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+                        const fullTag = slugTag === 'masterworks' ? 'collection:masterworks' : `custom:${slugTag}`;
+                        if (!productData.assignedFilters.includes(fullTag)) {
+                          handleFieldChange('assignedFilters', [...productData.assignedFilters, fullTag]);
+                        }
+                        setCustomFilterInput('');
+                      }
+                    }}
+                    className="flex-1 bg-stone-950/90 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-[#D4AF37]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = customFilterInput.trim();
+                      if (!clean) return;
+                      const slugTag = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+                      const fullTag = slugTag === 'masterworks' ? 'collection:masterworks' : `custom:${slugTag}`;
+                      if (!productData.assignedFilters.includes(fullTag)) {
+                        handleFieldChange('assignedFilters', [...productData.assignedFilters, fullTag]);
+                      }
+                      setCustomFilterInput('');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#D4AF37] hover:bg-amber-400 text-stone-950 font-bold text-xs whitespace-nowrap cursor-pointer"
+                  >
+                    + Add Filter Tag
+                  </button>
+                </div>
+
                 {/* Live Multi-Tag Preview on Product Card */}
                 <div className="p-3.5 rounded-xl bg-stone-950/80 border border-stone-800/80 space-y-1.5">
                   <div className="text-[10px] uppercase font-mono tracking-wider text-[#D4AF37] font-bold flex items-center gap-1.5">
                     <Eye className="w-3 h-3 text-[#D4AF37]" /> Storefront Product Card Multi-Tag Display Preview:
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#EAE3D5]">
-                    <span className="font-semibold text-white">{productData.name || 'Pyrite Wealth Bracelet'} – {productData.variants?.[0]?.beadSize || '8mm'}</span>
+                    <span className="font-semibold text-white">{productData.name || 'Crystal Specimen'}</span>
                     <span className="text-stone-600">&bull;</span>
                     {formatProductMultiTags(productData, 6).length > 0 ? (
                       formatProductMultiTags(productData, 6).map((tag, idx, arr) => {
@@ -1175,8 +1341,8 @@ export default function AdvancedProductWorkspace({
           {activeTab === 'features' && (
             <div className="space-y-4 animate-in fade-in duration-150">
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                <h3 className="text-xs font-semibold text-stone-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-[#D4AF37]" /> Feature Badges &amp; Storefront Highlights
+                <h3 className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-amber-600" /> Feature Badges &amp; Storefront Highlights
                 </h3>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1214,8 +1380,8 @@ export default function AdvancedProductWorkspace({
           )}
         </div>
 
-        {/* Workspace Footer Bar */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-4">
+        {/* Workspace Footer Bar (sticky / non-shrinking) */}
+        <div className="shrink-0 relative z-20 p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-4">
           <div className="text-xs text-slate-500 hidden sm:block">
             <span className="text-amber-800 font-semibold">{productData.variants.length}</span> variants •{' '}
             <span className="text-emerald-700 font-semibold">{productData.images.length}</span> photos •{' '}

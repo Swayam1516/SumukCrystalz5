@@ -56,9 +56,10 @@ export async function POST(request) {
       const qty = Math.max(1, parseInt(line.quantity, 10) || 1);
       let unitPrice = !isNaN(Number(line.unitPrice ?? line.price)) ? Number(line.unitPrice ?? line.price) : 0;
 
-      // Verify item price against Supabase `services` or `products` table
+      // Verify item price & stock strictly against Supabase `services` or `products` table
+      let stockRejection = '';
       try {
-        const targetId = String(line.serviceId || line.productId || line.slug || line.id || '').trim();
+        const targetId = String(line.serviceId || line.id || line.slug || line.productId || '').trim();
         if (supabase && targetId) {
           if (line.itemType === 'service') {
             const { data: svc } = await supabase
@@ -77,30 +78,52 @@ export async function POST(request) {
             if (rawId) {
               const { data } = await supabase
                 .from('products')
-                .select('id, name, selling_price, product_variants(*)')
+                .select('id, name, selling_price, total_stock, active, product_variants(*)')
                 .eq('id', String(rawId).trim())
                 .maybeSingle();
               prod = data;
             } else if (slugCandidate) {
               const { data } = await supabase
                 .from('products')
-                .select('id, name, selling_price, product_variants(*)')
+                .select('id, name, selling_price, total_stock, active, product_variants(*)')
                 .eq('slug', slugCandidate)
                 .maybeSingle();
               prod = data;
             }
 
             if (prod) {
-              unitPrice = Number(prod.selling_price ?? unitPrice);
-              const variantLabel = line.variantLabel || line.variantName || line.beadSize;
-              if ((line.variantId || variantLabel) && Array.isArray(prod.product_variants)) {
-                const vMatch = prod.product_variants.find(
-                  (v) =>
-                    (line.variantId && String(v.id) === String(line.variantId)) ||
-                    (variantLabel && (v.variant_name === variantLabel || v.name === variantLabel))
-                );
-                if (vMatch && vMatch.selling_price !== undefined && vMatch.selling_price !== null) {
-                  unitPrice = Number(vMatch.selling_price);
+              if (prod.active === false) {
+                stockRejection = `Out of stock / Not available: ${prod.name}`;
+              } else {
+                unitPrice = Number(prod.selling_price ?? unitPrice);
+                const variantLabel = line.variantLabel || line.variantName || line.beadSize;
+                let availableStock =
+                  Array.isArray(prod.product_variants) && prod.product_variants.length > 0
+                    ? prod.product_variants
+                        .filter((v) => v.available !== false)
+                        .reduce((sum, v) => sum + Number(v.stock ?? 0), 0)
+                    : (prod.total_stock !== undefined && prod.total_stock !== null ? Number(prod.total_stock) : 0);
+
+                if ((line.variantId || variantLabel) && Array.isArray(prod.product_variants)) {
+                  const vMatch = prod.product_variants.find(
+                    (v) =>
+                      (line.variantId && String(v.id) === String(line.variantId)) ||
+                      (variantLabel && (v.variant_name === variantLabel || v.name === variantLabel))
+                  );
+                  if (vMatch) {
+                    if (vMatch.selling_price !== undefined && vMatch.selling_price !== null) {
+                      unitPrice = Number(vMatch.selling_price);
+                    }
+                    if (vMatch.stock !== undefined && vMatch.stock !== null) {
+                      availableStock = Number(vMatch.stock);
+                    }
+                  }
+                }
+
+                if (availableStock <= 0) {
+                  stockRejection = `Out of stock / Not available for ${prod.name}`;
+                } else if (qty > availableStock) {
+                  stockRejection = `Not available — only ${availableStock} in stock for ${prod.name}`;
                 }
               }
             }
@@ -108,12 +131,16 @@ export async function POST(request) {
         }
       } catch (_) {}
 
+      if (stockRejection) {
+        return NextResponse.json({ error: stockRejection }, { status: 400 });
+      }
+
       subtotal += unitPrice * qty;
       orderItems.push({
-        productId: String(line.productId || line.id || `item_${Date.now()}`),
+        productId: String(line.id || line.productId || `item_${Date.now()}`),
         itemType: line.itemType || 'product',
         name: String(line.name || 'Sacred Crystal Specimen'),
-        variantLabel: line.variantLabel || '8mm Regular',
+        variantLabel: line.variantLabel || '',
         unitPrice,
         price: unitPrice,
         quantity: qty,

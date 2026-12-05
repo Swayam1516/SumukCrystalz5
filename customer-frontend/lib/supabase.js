@@ -87,7 +87,7 @@ export function normalizeProduct(raw) {
     selling_price: Number(v.selling_price || 0),
     originalPrice: Number(v.original_price || 0),
     original_price: Number(v.original_price || 0),
-    stock: Number(v.stock || 0),
+    stock: v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0,
     sku: v.sku || '',
     available: v.available !== false,
   }));
@@ -98,7 +98,23 @@ export function normalizeProduct(raw) {
     ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
     : Number(raw.discount_percentage || 0);
 
-  const rawCat = raw.category || 'Bracelet';
+  let parsedCustomAttrs = [];
+  if (Array.isArray(raw.custom_attributes)) parsedCustomAttrs = raw.custom_attributes;
+  else if (Array.isArray(raw.customAttributes)) parsedCustomAttrs = raw.customAttributes;
+  else if (typeof raw.custom_attributes === 'string') {
+    try { parsedCustomAttrs = JSON.parse(raw.custom_attributes); } catch (_) { parsedCustomAttrs = []; }
+  }
+
+  const activeVariants = variantsList.filter((v) => v.available !== false);
+  const resolvedTotalStock = activeVariants.length > 0
+    ? activeVariants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0)
+    : (raw.total_stock !== undefined && raw.total_stock !== null
+        ? Number(raw.total_stock)
+        : (raw.stock_quantity !== undefined && raw.stock_quantity !== null
+            ? Number(raw.stock_quantity)
+            : (raw.stockCount !== undefined && raw.stockCount !== null ? Number(raw.stockCount) : 0)));
+
+  const rawCat = raw.category || '';
   const explicitProductId = (raw.product_id || raw.productId || '').trim();
   const resolvedProductId = explicitProductId || `${deriveCategoryPrefix(rawCat)}001`;
 
@@ -110,22 +126,23 @@ export function normalizeProduct(raw) {
     slug: raw.slug || (raw.name ? raw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `specimen-${raw.id}`),
     name: raw.name || raw.title || 'Sacred Crystal Specimen',
     title: raw.name || raw.title || 'Sacred Crystal Specimen',
-    subtitle: raw.short_description || raw.subtitle || '',
+    subtitle: raw.subtitle || raw.short_description || '',
     shortDescription: raw.short_description || raw.subtitle || '',
     short_description: raw.short_description || raw.subtitle || '',
     description: raw.description || '',
-    category: raw.category || 'Energy Bands',
-    collection: raw.collection || 'Masterworks Collection',
-    crystalType: raw.crystal_type || 'Pyrite',
-    crystal_type: raw.crystal_type || 'Pyrite',
+    category: raw.category || '',
+    collection: raw.collection || '',
+    crystalType: raw.crystal_type || '',
+    crystal_type: raw.crystal_type || '',
     zodiac: raw.zodiac || '',
-    chakra: raw.chakra || 'Crown & Third Eye',
+    chakra: raw.chakra || '',
+    element: raw.element || '',
     healingBenefits: raw.healing_benefits || '',
     healing_benefits: raw.healing_benefits || '',
     careInstructions: raw.care_instructions || '',
     care_instructions: raw.care_instructions || '',
-    authenticityInfo: raw.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
-    authenticity_info: raw.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
+    authenticityInfo: raw.authenticity_info || '',
+    authenticity_info: raw.authenticity_info || '',
     price: sellingPrice,
     sellingPrice,
     selling_price: sellingPrice,
@@ -133,13 +150,19 @@ export function normalizeProduct(raw) {
     original_price: originalPrice,
     discountPercent,
     discount_percentage: discountPercent,
-    badge: raw.bestseller ? 'BESTSELLER' : (raw.new_arrival ? 'NEW' : (raw.limited_edition ? 'LIMITED' : 'MASTERWORK')),
+    isOnSale: Boolean(raw.is_on_sale || raw.isOnSale || discountPercent > 0),
+    isNewArrival: Boolean(raw.new_arrival || raw.isNewArrival),
+    isBestSeller: Boolean(raw.bestseller || raw.isBestSeller),
+    isLimitedEdition: Boolean(raw.limited_edition || raw.isLimitedEdition),
+    isPremiumCollection: Boolean(raw.premium_collection || raw.isPremiumCollection),
+    isFeatured: Boolean(raw.featured || raw.isFeatured),
+    badge: raw.bestseller ? 'BESTSELLER' : (raw.new_arrival ? 'NEW' : (raw.limited_edition ? 'LIMITED' : (raw.premium_collection ? 'PREMIUM' : ''))),
     badgeColor: raw.bestseller ? 'bg-[#B8860B] text-white' : 'bg-purple-900 text-white',
     rating: 5.0,
     reviewsCount: 108,
     active: raw.active !== false,
     isActive: raw.active !== false,
-    inStock: raw.active !== false,
+    inStock: raw.active !== false && resolvedTotalStock > 0,
     heroImage: imagesList[0],
     hero_image: imagesList[0],
     image: imagesList[0],
@@ -147,7 +170,11 @@ export function normalizeProduct(raw) {
     variants: variantsList,
     product_variants: variantsList,
     product_images: imagesList.map((url, idx) => ({ image_url: url, display_order: idx + 1 })),
-    stockCount: variantsList.length > 0 ? variantsList.reduce((sum, v) => sum + (v.stock || 0), 0) : 50,
+    stockCount: resolvedTotalStock,
+    totalStock: resolvedTotalStock,
+    total_stock: resolvedTotalStock,
+    customAttributes: parsedCustomAttrs,
+    custom_attributes: parsedCustomAttrs,
     assigned_filters: (() => {
       let list = [];
       if (Array.isArray(raw.assigned_filters)) list = raw.assigned_filters;
@@ -356,12 +383,14 @@ export async function saveProductToSupabase(productPayload) {
     const productRecord = {
       name,
       slug,
-      category: productPayload.category || 'Energy Bands',
-      collection: productPayload.collection || 'Masterworks Collection',
-      crystal_type: productPayload.crystalType || productPayload.crystal_type || 'Pyrite',
+      category: productPayload.category || 'None',
+      collection: productPayload.collection || 'None',
+      crystal_type: productPayload.crystalType || productPayload.crystal_type || 'None',
       zodiac: productPayload.zodiac || '',
-      chakra: productPayload.chakra || 'Crown & Third Eye',
-      short_description: productPayload.shortDescription || productPayload.short_description || productPayload.subtitle || '',
+      chakra: productPayload.chakra || '',
+      element: productPayload.element || '',
+      subtitle: productPayload.subtitle || '',
+      short_description: productPayload.shortDescription || productPayload.short_description || '',
       description: productPayload.description || '',
       healing_benefits: productPayload.healingBenefits || productPayload.healing_benefits || (Array.isArray(productPayload.vedicBenefits) ? productPayload.vedicBenefits.join('\n') : ''),
       care_instructions: productPayload.careInstructions || productPayload.care_instructions || '',

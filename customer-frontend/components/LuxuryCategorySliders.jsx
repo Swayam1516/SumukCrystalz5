@@ -127,6 +127,8 @@ export default function LuxuryCategorySliders() {
     e?.preventDefault();
     e?.stopPropagation();
     const prodId = product.id || product._id;
+    const maxStock = Number(product.stockCount ?? 0);
+    if (maxStock <= 0) return;
     const price = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
     const origPrice = Number(product.original_price ?? product.originalPrice ?? Math.round(price * 1.3));
     const matchingVariant =
@@ -150,9 +152,10 @@ export default function LuxuryCategorySliders() {
       selling_price: price,
       originalPrice: origPrice,
       original_price: origPrice,
+      stockCount: maxStock,
       quantity: 1,
       variantId: matchingVariant?.id || null,
-      variantLabel: matchingVariant?.name || product.beadSize || 'Natural Standard Specimen',
+      variantLabel: matchingVariant?.name || product.beadSize || '',
       image: img,
     });
 

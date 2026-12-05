@@ -64,6 +64,9 @@ export default function CoverFlow3DSlideshow({ className = '' }) {
     e?.preventDefault();
     e?.stopPropagation();
     const prodId = product.id || product._id;
+    const maxStock = Number(product.stockCount ?? 0);
+    if (maxStock <= 0) return;
+
     const price = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
     const origPrice = Number(product.original_price ?? product.originalPrice ?? Math.round(price * 1.3));
     const matchingVariant =
@@ -87,9 +90,10 @@ export default function CoverFlow3DSlideshow({ className = '' }) {
       selling_price: price,
       originalPrice: origPrice,
       original_price: origPrice,
+      stockCount: maxStock,
       quantity: 1,
       variantId: matchingVariant?.id || null,
-      variantLabel: matchingVariant?.name || product.beadSize || 'Standard Consecrated Edition',
+      variantLabel: matchingVariant?.name || product.beadSize || '',
       image: img,
     });
 
@@ -280,17 +284,24 @@ export default function CoverFlow3DSlideshow({ className = '' }) {
 
                     <motion.button
                       type="button"
+                      disabled={!inStock}
                       animate={
-                        isCenter
+                        isCenter && inStock
                           ? { scale: [1, 1.03, 1] }
                           : undefined
                       }
                       transition={{ duration: 4, repeat: isCenter ? Infinity : 0, ease: 'easeInOut' }}
                       onClick={(e) => handleQuickAdd(product, e)}
-                      className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-stone-950 font-bold font-mono text-[11px] uppercase tracking-wider flex items-center gap-1 transition shadow-sm cursor-pointer active:scale-95"
-                      title="Add to Your Cart"
+                      className={`px-3.5 py-2 rounded-lg font-bold font-mono text-[11px] uppercase tracking-wider flex items-center gap-1 transition shadow-sm ${
+                        !inStock
+                          ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-stone-950 cursor-pointer active:scale-95'
+                      }`}
+                      title={!inStock ? 'Out of stock / Not available' : 'Add to Your Cart'}
                     >
-                      {quickAddedId === prodId ? (
+                      {!inStock ? (
+                        <span>Out of stock</span>
+                      ) : quickAddedId === prodId ? (
                         <>
                           <Check className="w-3 h-3" />
                           <span>Added</span>

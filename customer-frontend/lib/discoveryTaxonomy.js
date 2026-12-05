@@ -263,6 +263,26 @@ export const DISCOVERY_PILLARS = [
       { id: 'home:statement-pieces', label: 'Large Statement Crystal Pieces', value: 'statement-pieces' },
     ],
   },
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // 7. CURATED COLLECTIONS & DYNAMIC HIGHLIGHTS
+  // ──────────────────────────────────────────────────────────────────────────
+  {
+    id: 'collections',
+    name: 'Curated Collections & Dynamic Filters',
+    shortName: 'Collections',
+    subtitle: 'Collection pathways and custom curated specimen filters.',
+    icon: 'Crown',
+    badgeColor: 'from-indigo-500/20 to-violet-600/10 text-indigo-300 border-indigo-500/30',
+    options: [
+      { id: 'collection:masterworks', label: 'Masterworks', value: 'masterworks' },
+      { id: 'collection:celestial-sanctuary', label: 'Celestial Sanctuary', value: 'celestial-sanctuary' },
+      { id: 'collection:earth-matrix-geodes', label: 'Earth Matrix Geodes', value: 'earth-matrix-geodes' },
+      { id: 'collection:solfeggio-harmonic-attuned', label: 'Solfeggio Harmonic Attuned', value: 'solfeggio-harmonic-attuned' },
+      { id: 'collection:vedic-heritage-talismans', label: 'Vedic Heritage Talismans', value: 'vedic-heritage-talismans' },
+      { id: 'collection:founders-private-vault', label: 'Founders Private Vault', value: 'founders-private-vault' },
+    ],
+  },
 ];
 
 /**
@@ -344,6 +364,8 @@ export function getPillarForFilter(filterId) {
   if (filterId.startsWith('jewellery:')) return 'jewellery';
   if (filterId.startsWith('bead:')) return 'bead_size';
   if (filterId.startsWith('home:')) return 'home_space';
+  if (filterId.startsWith('collection:')) return 'collections';
+  if (filterId.startsWith('custom:')) return 'custom_tags';
 
   // Fallback scan options
   for (const pillar of DISCOVERY_PILLARS) {
@@ -386,6 +408,8 @@ export function formatProductMultiTags(product, maxTags = 4) {
     else if (pillarId === 'jewellery') colorClass = 'bg-rose-500/10 text-rose-700 border-rose-300';
     else if (pillarId === 'bead_size') colorClass = 'bg-emerald-500/10 text-emerald-700 border-emerald-300';
     else if (pillarId === 'home_space') colorClass = 'bg-orange-500/10 text-orange-700 border-orange-300';
+    else if (pillarId === 'collections') colorClass = 'bg-indigo-500/10 text-indigo-700 border-indigo-300';
+    else if (pillarId === 'custom_tags') colorClass = 'bg-amber-500/15 text-amber-800 border-amber-300';
 
     return {
       id: tagId,
@@ -583,6 +607,19 @@ export function productMatchesDiscoveryFilters(product, selectedFilterIds = []) 
       return pCategory.includes(homeTerm) || pDesc.includes(homeTerm) || pName.includes(homeTerm);
     }
 
+    // 7. Curated Collections matching
+    if (fid.startsWith('collection:')) {
+      const pCollection = (product.collection || '').toLowerCase();
+      const colTerm = stripped.replace(/-/g, ' ');
+      return (pCollection && pCollection !== 'none' && pCollection.includes(colTerm)) || pDesc.includes(colTerm);
+    }
+
+    // 8. Custom Dynamic Filter Tags
+    if (fid.startsWith('custom:')) {
+      const customTerm = stripped.replace(/-/g, ' ');
+      return pName.includes(customTerm) || pDesc.includes(customTerm) || pCategory.includes(customTerm);
+    }
+
     return false;
   };
 
@@ -618,6 +655,8 @@ export function productMatchesPillar(product, pillarId) {
     jewellery: ['jewellery:'],
     bead_size: ['bead:'],
     home_space: ['home:'],
+    collections: ['collection:'],
+    custom_tags: ['custom:'],
   };
 
   const prefixes = pillarPrefixes[pillarId];
@@ -702,5 +741,72 @@ export function productMatchesPillar(product, pillarId) {
     );
   }
 
+  if (pillarId === 'collections') {
+    const pCol = (product.collection || '').toLowerCase();
+    return Boolean(pCol && pCol !== 'none');
+  }
+
   return true;
+}
+
+/**
+ * Merges static DISCOVERY_PILLARS with any custom/collection dynamic filter tags assigned in Supabase products.
+ */
+export function getDynamicPillarsWithCustomTags(products = []) {
+  const knownOptionIds = new Set();
+  DISCOVERY_PILLARS.forEach((p) => {
+    (p.options || []).forEach((o) => knownOptionIds.add(o.id.toLowerCase()));
+  });
+
+  const extraCollectionOpts = [];
+  const extraCustomOpts = [];
+  const seenExtras = new Set();
+
+  (Array.isArray(products) ? products : []).forEach((prod) => {
+    const assigned = Array.isArray(prod?.assigned_filters)
+      ? prod.assigned_filters
+      : Array.isArray(prod?.assignedFilters)
+      ? prod.assignedFilters
+      : Array.isArray(prod?.tags)
+      ? prod.tags
+      : [];
+
+    assigned.forEach((rawTag) => {
+      const tagId = String(rawTag || '').trim();
+      const lower = tagId.toLowerCase();
+      if (!tagId || knownOptionIds.has(lower) || seenExtras.has(lower)) return;
+      seenExtras.add(lower);
+      const label = getFilterLabel(tagId);
+      const val = tagId.includes(':') ? tagId.split(':')[1] : tagId;
+      if (lower.startsWith('collection:')) {
+        extraCollectionOpts.push({ id: tagId, label, value: val });
+      } else {
+        extraCustomOpts.push({ id: tagId, label, value: val });
+      }
+    });
+  });
+
+  const merged = DISCOVERY_PILLARS.map((pillar) => {
+    if (pillar.id === 'collections' && extraCollectionOpts.length > 0) {
+      return {
+        ...pillar,
+        options: [...pillar.options, ...extraCollectionOpts],
+      };
+    }
+    return pillar;
+  });
+
+  if (extraCustomOpts.length > 0) {
+    merged.push({
+      id: 'custom_tags',
+      name: 'Custom Storefront Filters',
+      shortName: 'Custom Tags',
+      subtitle: 'Curated dynamic filters assigned by Admin.',
+      icon: 'Tag',
+      badgeColor: 'from-amber-500/20 to-amber-600/10 text-amber-300 border-amber-500/30',
+      options: extraCustomOpts,
+    });
+  }
+
+  return merged;
 }

@@ -6,7 +6,11 @@
 -- 1. Product Synchronization Columns & Constraints
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS assigned_filters TEXT[] DEFAULT '{}'::text[];
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS tags TEXT[] DEFAULT '{}'::text[];
-ALTER TABLE public.products ADD COLUMN IF NOT EXISTS total_stock INTEGER DEFAULT 50;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS total_stock INTEGER DEFAULT 0;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS subtitle TEXT DEFAULT '';
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS element TEXT DEFAULT '';
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS custom_attributes JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_on_sale BOOLEAN DEFAULT false;
 
 -- 2. Performance Indexes for Orders (Date Filtering, Customer Lookup, Status)
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON public.orders(user_id);

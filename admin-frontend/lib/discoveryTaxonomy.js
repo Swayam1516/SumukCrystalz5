@@ -131,6 +131,23 @@ export const DISCOVERY_PILLARS = [
       { id: 'home:gift-decor', label: 'Gift & Décor Pieces', value: 'gift-decor', count: 25 },
     ],
   },
+  {
+    id: 'collections',
+    name: '7. Curated Collections & Highlights',
+    shortName: 'Collections',
+    subtitle: 'Assign collection-level dynamic filter tags synced to customer discovery',
+    icon: 'Crown',
+    badgeColor: 'from-indigo-500/20 to-violet-600/10 text-indigo-300 border-indigo-500/30',
+    type: 'collection',
+    options: [
+      { id: 'collection:masterworks', label: 'Masterworks', value: 'masterworks', count: 18 },
+      { id: 'collection:celestial-sanctuary', label: 'Celestial Sanctuary', value: 'celestial-sanctuary', count: 14 },
+      { id: 'collection:earth-matrix-geodes', label: 'Earth Matrix Geodes', value: 'earth-matrix-geodes', count: 12 },
+      { id: 'collection:solfeggio-harmonic-attuned', label: 'Solfeggio Harmonic Attuned', value: 'solfeggio-harmonic-attuned', count: 10 },
+      { id: 'collection:vedic-heritage-talismans', label: 'Vedic Heritage Talismans', value: 'vedic-heritage-talismans', count: 15 },
+      { id: 'collection:founders-private-vault', label: 'Founders Private Vault', value: 'founders-private-vault', count: 6 },
+    ],
+  },
 ];
 
 /**
@@ -146,8 +163,9 @@ export const TOP_NAV_SHOP_MENU = [
   { label: 'Jewellery', href: '/shop?pillar=jewellery', description: 'Bracelets, Malas, Pendants & Rings' },
   { label: 'Bead Size', href: '/shop?pillar=bead_size', description: '4mm, 6mm, 8mm, 10mm & 12mm+' },
   { label: 'Home & Space', href: '/shop?pillar=home_space', description: 'Vastu Décor, Trees, Idols & Selenite' },
+  { label: 'Collections', href: '/shop?pillar=collections', description: 'Masterworks, Celestial & Heritage Selections' },
   { label: 'Gifts', href: '/shop?filter=home:gift-decor', description: 'Consecrated Spiritual Gift Sets' },
-  { label: 'New Arrivals', href: '/shop?sort=new_arrival', description: 'Recently Consecrated Masterworks' },
+  { label: 'New Arrivals', href: '/shop?sort=new_arrival', description: 'Recently Consecrated Releases' },
 ];
 
 /**

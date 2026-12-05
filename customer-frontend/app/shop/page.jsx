@@ -10,6 +10,7 @@ import {
 } from '../../lib/supabase';
 import {
   DISCOVERY_PILLARS,
+  getDynamicPillarsWithCustomTags,
   getFilterLabel,
   getPillarForFilter,
   formatProductMultiTags,
@@ -168,7 +169,12 @@ function StorefrontContent() {
     jewellery: true,
     bead_size: true,
     home_space: false,
+    collections: true,
+    custom_tags: true,
   });
+
+  const dynamicPillars = useMemo(() => getDynamicPillarsWithCustomTags(catalog), [catalog]);
+  const [stockAlert, setStockAlert] = useState('');
 
   const searchInputRef = useRef(null);
   const desktopCarouselRef = useRef(null);
@@ -322,10 +328,17 @@ function StorefrontContent() {
     setExpandedPillars((prev) => ({ ...prev, [pillarId]: !prev[pillarId] }));
   };
 
-  // Handle Quick Add to Cart
+  // Handle Quick Add to Cart with Stock Validation
   const handleQuickAdd = (product, e) => {
     e?.preventDefault();
     e?.stopPropagation();
+
+    const maxStock = Number(product.stockCount ?? 0);
+    if (maxStock <= 0) {
+      setStockAlert(`Out of stock / Not available: ${product.name}`);
+      setTimeout(() => setStockAlert(''), 3000);
+      return;
+    }
 
     const sellingPrice = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
     const origPrice = Number(product.original_price ?? product.originalPrice ?? 0);
@@ -334,6 +347,22 @@ function StorefrontContent() {
       Number(product.variants[0].selling_price ?? product.variants[0].price ?? sellingPrice) === sellingPrice
         ? product.variants[0]
         : null;
+    const targetVariantLabel = matchingVariant?.name || product.beadSize || '';
+
+    const currentItems = useCartStore.getState().items || [];
+    const existingQty = currentItems
+      .filter(
+        (it) =>
+          (String(it.id) === String(product.id) || String(it.slug) === String(product.slug)) &&
+          String(it.variantLabel || '') === String(targetVariantLabel || '')
+      )
+      .reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
+
+    if (existingQty >= maxStock) {
+      setStockAlert(`Not available — only ${maxStock} in stock for ${product.name}`);
+      setTimeout(() => setStockAlert(''), 3200);
+      return;
+    }
 
     addItem({
       productId: product.id,
@@ -342,12 +371,13 @@ function StorefrontContent() {
       name: product.name,
       image: product.images?.[0] || product.heroImage || product.image,
       variantId: matchingVariant?.id || null,
-      variantLabel: matchingVariant?.name || product.beadSize || 'Standard Sanctum Calibrated',
+      variantLabel: targetVariantLabel,
       price: sellingPrice,
       unitPrice: sellingPrice,
       selling_price: sellingPrice,
       originalPrice: origPrice,
       original_price: origPrice,
+      stockCount: maxStock,
       quantity: 1,
     });
 
@@ -415,7 +445,7 @@ function StorefrontContent() {
         const name = (p.name || '').toLowerCase();
         const cat = (p.category || '').toLowerCase();
         const crystal = (p.crystal_type || p.crystal || '').toLowerCase();
-        const pid = (p.product_id || p.productId || '').toLowerCase();
+        const pid = '';
         const desc = (p.description || '').toLowerCase();
         return name.includes(q) || cat.includes(q) || crystal.includes(q) || pid.includes(q) || desc.includes(q);
       });
@@ -759,6 +789,15 @@ function StorefrontContent() {
           </section>
         )}
 
+        {stockAlert && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between">
+            <span>{stockAlert}</span>
+            <button type="button" onClick={() => setStockAlert('')} className="text-rose-500 hover:text-rose-700 cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* ══════════════════════════════════════════════════════════
             4. SECTION HEADER & RESULTS COUNT
            ══════════════════════════════════════════════════════════ */}
@@ -901,12 +940,14 @@ function StorefrontContent() {
                         </Link>
 
                         <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[9.5px] font-mono font-bold text-[#79539B] bg-[#EAE2F2] px-1.5 py-0.5 rounded border border-[#79539B]/30">
-                            {prod.product_id || prod.productId || 'SC5'}
-                          </span>
                           <span className="text-[10px] text-stone-500 font-sans truncate">
-                            {prod.category || 'Sacred Gem'}
+                            {prod.category && prod.category.toLowerCase() !== 'none' ? prod.category : 'Sacred Crystal'}
                           </span>
+                          {Number(prod.stockCount ?? 0) <= 0 && (
+                            <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                              Out of stock
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -927,10 +968,15 @@ function StorefrontContent() {
 
                         <button
                           type="button"
+                          disabled={Number(prod.stockCount ?? 0) <= 0}
                           onClick={(e) => handleQuickAdd(prod, e)}
                           aria-label={`Add ${prod.name} to your cart`}
-                          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#EAE2F2] hover:bg-[#79539B] text-[#79539B] hover:text-white flex items-center justify-center transition-all duration-200 shadow-xs cursor-pointer active:scale-95 flex-shrink-0"
-                          title="Quick Add to Cart"
+                          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all duration-200 shadow-xs flex-shrink-0 ${
+                            Number(prod.stockCount ?? 0) <= 0
+                              ? 'bg-stone-100 text-stone-400 cursor-not-allowed'
+                              : 'bg-[#EAE2F2] hover:bg-[#79539B] text-[#79539B] hover:text-white cursor-pointer active:scale-95'
+                          }`}
+                          title={Number(prod.stockCount ?? 0) <= 0 ? 'Out of stock / Not available' : 'Quick Add to Cart'}
                         >
                           {quickAddedId === prodId ? (
                             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1001,8 +1047,8 @@ function StorefrontContent() {
                 </div>
               )}
 
-              {/* The 6 Pillars */}
-              {DISCOVERY_PILLARS.map((pillar) => {
+              {/* Dynamic Discovery Pillars */}
+              {dynamicPillars.map((pillar) => {
                 const isExpanded = !!expandedPillars[pillar.id];
                 const activeCountInPillar = pillar.options.filter((o) =>
                   selectedDiscoveryFilters.includes(o.id)

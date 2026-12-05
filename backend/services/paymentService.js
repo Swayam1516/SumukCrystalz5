@@ -76,33 +76,40 @@ async function validateOrderItemsFromDb(items) {
       continue;
     }
 
-    const product = await getSupabaseProductBySlugOrId(line.productId || line.slug || line.id);
+    const product = await getSupabaseProductBySlugOrId(line.id || line.slug || line.productId);
 
     if (!product || product.active === false) {
       throw new AppError(
-        `Specimen "${line.name || line.productId || 'selected item'}" is currently unavailable.`,
+        `Out of stock / Not available: "${line.name || line.productId || 'selected item'}".`,
         400
       );
     }
 
-    const availableStock = product.stockCount !== undefined ? product.stockCount : (product.totalStock || 15);
+    const availableStock = product.stockCount !== undefined ? Number(product.stockCount) : Number(product.totalStock || 0);
+    if (availableStock <= 0) {
+      throw new AppError(`Out of stock / Not available for "${product.name}".`, 400);
+    }
     if (availableStock < requestedQty) {
       throw new AppError(
-        `Insufficient inventory for "${product.name}". Available: ${availableStock}, Requested: ${requestedQty}.`,
+        `Not available — only ${availableStock} in stock for "${product.name}".`,
         400
       );
     }
 
     let unitPrice = product.price || product.sellingPrice || 0;
-    if (line.variantLabel || line.variantName || line.beadSize) {
+    if (line.variantId || line.variantLabel || line.variantName || line.beadSize) {
       const targetLabel = line.variantLabel || line.variantName || line.beadSize;
       const variant = product.variants?.find(
-        (v) => v.name === targetLabel || v.sizeOrWeight === targetLabel || v.label === targetLabel
+        (v) =>
+          (line.variantId && String(v.id) === String(line.variantId)) ||
+          (targetLabel && (v.name === targetLabel || v.sizeOrWeight === targetLabel || v.label === targetLabel))
       );
       if (variant) {
-        if (variant.stock !== undefined && variant.stock < requestedQty) {
+        if (variant.stock !== undefined && variant.stock !== null && Number(variant.stock) < requestedQty) {
           throw new AppError(
-            `Insufficient stock for variant "${variant.name || targetLabel}" of "${product.name}".`,
+            Number(variant.stock) <= 0
+              ? `Out of stock / Not available for "${variant.name || targetLabel}" of "${product.name}".`
+              : `Not available — only ${variant.stock} in stock for "${variant.name || targetLabel}" of "${product.name}".`,
             400
           );
         }
