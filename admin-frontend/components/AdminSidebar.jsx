@@ -101,10 +101,18 @@ export default function AdminSidebar({
     },
     {
       id: 'reviews',
-      label: 'Testimonials & Reviews',
+      label: 'Testimonials',
       icon: Star,
       badge: 'Photo',
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      section: 'SANCTUARY',
+    },
+    {
+      id: 'feedbacks',
+      label: 'Feedbacks & Reviews',
+      icon: Sparkles,
+      badge: 'Approval',
+      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
       section: 'SANCTUARY',
     },
     {

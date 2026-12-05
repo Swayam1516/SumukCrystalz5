@@ -93,8 +93,8 @@ export function normalizeProduct(raw) {
   }));
 
   const sellingPrice = Number(raw.selling_price || raw.price || raw.base_price || 0);
-  const originalPrice = Number(raw.original_price || raw.originalPrice || (sellingPrice * 1.5));
-  const discountPercent = originalPrice > sellingPrice
+  const originalPrice = Number(raw.original_price || raw.originalPrice || 0);
+  const discountPercent = originalPrice > sellingPrice && sellingPrice > 0
     ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
     : Number(raw.discount_percentage || 0);
 
@@ -124,11 +124,11 @@ export function normalizeProduct(raw) {
     product_id: resolvedProductId,
     productId: resolvedProductId,
     slug: raw.slug || (raw.name ? raw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `specimen-${raw.id}`),
-    name: raw.name || raw.title || 'Sacred Crystal Specimen',
-    title: raw.name || raw.title || 'Sacred Crystal Specimen',
-    subtitle: raw.subtitle || raw.short_description || '',
-    shortDescription: raw.short_description || raw.subtitle || '',
-    short_description: raw.short_description || raw.subtitle || '',
+    name: raw.name || raw.title || '',
+    title: raw.name || raw.title || '',
+    subtitle: raw.subtitle || '',
+    shortDescription: raw.short_description || '',
+    short_description: raw.short_description || '',
     description: raw.description || '',
     category: raw.category || '',
     collection: raw.collection || '',
@@ -137,6 +137,11 @@ export function normalizeProduct(raw) {
     zodiac: raw.zodiac || '',
     chakra: raw.chakra || '',
     element: raw.element || '',
+    healingCleansing:
+      raw.healing_cleansing_instructions ||
+      [raw.healing_benefits, raw.care_instructions].filter((v) => v && String(v).trim()).join('\n\n') ||
+      '',
+    healing_cleansing_instructions: raw.healing_cleansing_instructions || '',
     healingBenefits: raw.healing_benefits || '',
     healing_benefits: raw.healing_benefits || '',
     careInstructions: raw.care_instructions || '',
@@ -150,7 +155,7 @@ export function normalizeProduct(raw) {
     original_price: originalPrice,
     discountPercent,
     discount_percentage: discountPercent,
-    isOnSale: Boolean(raw.is_on_sale || raw.isOnSale || discountPercent > 0),
+    isOnSale: Boolean(raw.is_on_sale || raw.isOnSale),
     isNewArrival: Boolean(raw.new_arrival || raw.isNewArrival),
     isBestSeller: Boolean(raw.bestseller || raw.isBestSeller),
     isLimitedEdition: Boolean(raw.limited_edition || raw.isLimitedEdition),
@@ -158,8 +163,8 @@ export function normalizeProduct(raw) {
     isFeatured: Boolean(raw.featured || raw.isFeatured),
     badge: raw.bestseller ? 'BESTSELLER' : (raw.new_arrival ? 'NEW' : (raw.limited_edition ? 'LIMITED' : (raw.premium_collection ? 'PREMIUM' : ''))),
     badgeColor: raw.bestseller ? 'bg-[#B8860B] text-white' : 'bg-purple-900 text-white',
-    rating: 5.0,
-    reviewsCount: 108,
+    rating: Number(raw.rating || 0),
+    reviewsCount: Number(raw.reviewsCount || 0),
     active: raw.active !== false,
     isActive: raw.active !== false,
     inStock: raw.active !== false && resolvedTotalStock > 0,

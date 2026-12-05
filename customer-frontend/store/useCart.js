@@ -90,7 +90,7 @@ export const useCartStore = create(
               return {
                 items: updatedItems,
                 isDrawerOpen: true,
-                stockNotice: `Not available — only ${effectiveMax} in stock`,
+                stockNotice: `Not available — only ${effectiveMax} left in stock`,
               };
             }
 
@@ -116,7 +116,7 @@ export const useCartStore = create(
             const finalQty = maxStock !== null && reqQty > maxStock ? maxStock : reqQty;
             const notice =
               maxStock !== null && reqQty > maxStock
-                ? `Not available — only ${maxStock} in stock`
+                ? `Not available — only ${maxStock} left in stock`
                 : '';
             return {
               items: [
@@ -263,7 +263,7 @@ export const useCartStore = create(
               notice =
                 maxStock === 0
                   ? 'Out of stock / Not available'
-                  : `Not available — only ${maxStock} in stock`;
+                  : `Not available — only ${maxStock} left in stock`;
               return { ...item, quantity: Math.max(1, maxStock) };
             }
             return { ...item, quantity };

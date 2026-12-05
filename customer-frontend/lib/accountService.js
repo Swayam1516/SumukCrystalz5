@@ -126,95 +126,157 @@ export async function getUserAccountMetrics(userId) {
   }
 }
 
+async function compressReviewPhotoFallback(file) {
+  if (typeof window === 'undefined') return null;
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxSide = 960;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/webp', 0.8));
+      };
+      img.onerror = () => resolve(null);
+      img.src = ev.target?.result;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function uploadReviewImage(userId, file) {
   try {
-    if (!userId || !file) throw new Error('User ID and image file are required');
+    if (!file) throw new Error('Image file is required');
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
     if (!validTypes.includes(file.type)) throw new Error('Please select a valid JPEG, PNG, or WEBP image.');
 
     const MAX_SIZE_BYTES = 5 * 1024 * 1024;
     if (file.size > MAX_SIZE_BYTES) throw new Error('Image size must be under 5MB.');
 
+    const folderKey = String(userId || 'verified-buyer').replace(/[^a-zA-Z0-9_-]/g, '_');
     const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-    const filePath = `${userId}/${Date.now()}_${cleanFileName}`;
+    const filePath = `${folderKey}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${cleanFileName}`;
 
     const { error: uploadError } = await supabase.storage
-      .from('review-images')
+      .from('product-reviews')
       .upload(filePath, file, { cacheControl: '3600', upsert: false });
 
-    if (uploadError) throw uploadError;
+    if (!uploadError) {
+      const { data: { publicUrl } } = supabase.storage
+        .from('product-reviews')
+        .getPublicUrl(filePath);
+      return { publicUrl, filePath, error: null };
+    }
 
-    const { data: { publicUrl } } = supabase.storage
-      .from('review-images')
-      .getPublicUrl(filePath);
-
-    return { publicUrl, filePath, error: null };
+    // Fallback: compressed WebP data URL if Storage bucket hasn't been created yet
+    const compressedUrl = await compressReviewPhotoFallback(file);
+    if (compressedUrl) {
+      return { publicUrl: compressedUrl, filePath: null, error: null };
+    }
+    throw uploadError;
   } catch (err) {
     return { publicUrl: null, filePath: null, error: err };
   }
 }
 
+export async function uploadProductReviewPhotos(userId, files = []) {
+  const limited = Array.from(files || []).slice(0, 3);
+  const uploadedUrls = [];
+  for (const f of limited) {
+    const { publicUrl, error } = await uploadReviewImage(userId, f);
+    if (error && !publicUrl) {
+      throw new Error(error.message || 'Failed to upload review photo.');
+    }
+    if (publicUrl) uploadedUrls.push(publicUrl);
+  }
+  return uploadedUrls;
+}
+
 export async function submitProductReview({
   userId,
+  customerEmail,
+  customerName,
   productId,
+  productName,
   orderId,
+  orderNumber,
   orderItemId,
   rating,
   comment,
   photoFile = null,
+  photoFiles = [],
 }) {
   try {
     const isUuid = (val) => Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val)));
-    const effectiveUserId = userId || 'patron-verified';
+    const effectiveUserId = userId || 'verified-customer';
 
     if (!rating || rating < 1 || rating > 5) throw new Error('Please select a star rating from 1 to 5.');
-    if (!comment || comment.trim().length < 5) throw new Error('Please enter a review comment (minimum 5 characters).');
+    if (!comment || comment.trim().length < 1) throw new Error('Please enter your feedback.');
 
-    let photoUrl = null;
-    if (photoFile) {
-      try {
-        const { publicUrl, error: uploadErr } = await uploadReviewImage(effectiveUserId, photoFile);
-        if (!uploadErr && publicUrl) photoUrl = publicUrl;
-      } catch (e) {
-        console.warn('Review photo upload notice:', e.message);
-      }
-    }
+    const filesToUpload = Array.isArray(photoFiles) && photoFiles.length > 0 ? photoFiles.slice(0, 3) : (photoFile ? [photoFile] : []);
+    const uploadedUrls = await uploadProductReviewPhotos(effectiveUserId, filesToUpload);
+    const photoUrl = uploadedUrls[0] || null;
 
-    const clientReview = {
+    let savedReview = {
       id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `rev-${Date.now()}`,
       user_id: effectiveUserId,
       product_id: productId || null,
+      product_name: productName || '',
       order_id: orderId || null,
+      order_number: orderNumber || '',
+      customer_name: customerName || 'Verified Customer',
       rating: Math.round(rating),
+      feedback: comment.trim(),
       comment: comment.trim(),
+      image_urls: uploadedUrls,
       photo_url: photoUrl,
+      status: 'pending',
+      is_verified_buyer: true,
       created_at: new Date().toISOString(),
     };
 
-    let savedReview = clientReview;
-
-    // 1. Try persisting to Supabase if UUIDs align and offline mode is not triggered
     try {
       const dbPayload = {
+        product_name: productName || '',
+        order_number: orderNumber || '',
+        customer_name: customerName || 'Verified Customer',
+        user_name: customerName || 'Verified Customer',
+        customer_email: customerEmail || '',
         rating: Math.round(rating),
+        feedback: comment.trim(),
         comment: comment.trim(),
+        image_urls: uploadedUrls,
         photo_url: photoUrl,
+        status: 'pending',
+        is_verified_buyer: true,
         created_at: new Date().toISOString(),
       };
       if (isUuid(effectiveUserId)) dbPayload.user_id = effectiveUserId;
       if (isUuid(productId)) dbPayload.product_id = productId;
       if (isUuid(orderId)) dbPayload.order_id = orderId;
 
-      const { data: reviewData, error: reviewError } = await supabase
-        .from('reviews')
-        .insert([dbPayload])
-        .select()
-        .single();
+      let res = await supabase.from('reviews').insert([dbPayload]).select().single();
+      for (let retry = 0; retry < 8; retry++) {
+        if (!res?.error || typeof res.error.message !== 'string') break;
+        const colMatch = res.error.message.match(/Could not find the '([^']+)' column/i);
+        if (!colMatch || !colMatch[1]) break;
+        delete dbPayload[colMatch[1]];
+        res = await supabase.from('reviews').insert([dbPayload]).select().single();
+      }
 
-      if (!reviewError && reviewData) {
-        savedReview = reviewData;
-      } else if (reviewError) {
-        console.warn('Notice persisting review to Supabase:', reviewError.message);
+      if (!res?.error && res?.data) {
+        savedReview = res.data;
       }
 
       if (orderItemId && isUuid(orderItemId)) {
@@ -226,15 +288,6 @@ export async function submitProductReview({
     } catch (dbErr) {
       console.warn('Supabase review insert fallback notice:', dbErr.message);
     }
-
-    // 2. Always persist to localStorage so review is instantly cached
-    try {
-      if (typeof window !== 'undefined') {
-        const existing = JSON.parse(localStorage.getItem('sumuk_customer_reviews') || '[]');
-        existing.unshift(savedReview);
-        localStorage.setItem('sumuk_customer_reviews', JSON.stringify(existing));
-      }
-    } catch (_) {}
 
     return { success: true, review: savedReview, error: null };
   } catch (err) {

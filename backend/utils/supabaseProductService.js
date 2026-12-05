@@ -97,6 +97,11 @@ function formatSupabaseProduct(p) {
     shortDescription: p.short_description || '',
     short_description: p.short_description || '',
     description: p.description || '',
+    healingCleansing:
+      p.healing_cleansing_instructions ||
+      [p.healing_benefits, p.care_instructions].filter((v) => v && String(v).trim()).join('\n\n') ||
+      '',
+    healing_cleansing_instructions: p.healing_cleansing_instructions || '',
     healingBenefits: p.healing_benefits || '',
     healing_benefits: p.healing_benefits || '',
     careInstructions: p.care_instructions || '',
@@ -395,8 +400,18 @@ async function createSupabaseProduct(productData) {
       element: productData.element || '',
       subtitle: productData.subtitle || '',
       short_description: productData.shortDescription || productData.short_description || '',
-      description: productData.description || productData.shortDescription || '',
-      healing_benefits: productData.healingBenefits || productData.healing_benefits || '',
+      description: productData.description || '',
+      healing_cleansing_instructions:
+        productData.healingCleansing ||
+        productData.healing_cleansing_instructions ||
+        productData.healingBenefits ||
+        productData.healing_benefits ||
+        '',
+      healing_benefits:
+        productData.healingCleansing ||
+        productData.healingBenefits ||
+        productData.healing_benefits ||
+        '',
       care_instructions: productData.careInstructions || productData.care_instructions || '',
       authenticity_info: productData.authenticityInfo || productData.authenticity_info || '',
       selling_price: sellingPrice,

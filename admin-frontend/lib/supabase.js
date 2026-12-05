@@ -97,6 +97,11 @@ export function normalizeProduct(raw) {
     zodiac: raw.zodiac || '',
     chakra: raw.chakra || '',
     element: raw.element || '',
+    healingCleansing:
+      raw.healing_cleansing_instructions ||
+      [raw.healing_benefits, raw.care_instructions].filter((v) => v && String(v).trim()).join('\n\n') ||
+      '',
+    healing_cleansing_instructions: raw.healing_cleansing_instructions || '',
     healingBenefits: raw.healing_benefits || '',
     healing_benefits: raw.healing_benefits || '',
     careInstructions: raw.care_instructions || '',
@@ -110,7 +115,7 @@ export function normalizeProduct(raw) {
     original_price: originalPrice,
     discountPercent,
     discount_percentage: discountPercent,
-    isOnSale: Boolean(raw.is_on_sale || raw.isOnSale || discountPercent > 0),
+    isOnSale: Boolean(raw.is_on_sale || raw.isOnSale),
     isNewArrival: Boolean(raw.new_arrival || raw.isNewArrival),
     isBestSeller: Boolean(raw.bestseller || raw.isBestSeller),
     isLimitedEdition: Boolean(raw.limited_edition || raw.isLimitedEdition),
@@ -118,8 +123,8 @@ export function normalizeProduct(raw) {
     isFeatured: Boolean(raw.featured || raw.isFeatured),
     badge: raw.bestseller ? 'BESTSELLER' : (raw.new_arrival ? 'NEW' : (raw.limited_edition ? 'LIMITED' : (raw.premium_collection ? 'PREMIUM' : ''))),
     badgeColor: raw.bestseller ? 'bg-[#B8860B] text-white' : 'bg-purple-900 text-white',
-    rating: 5.0,
-    reviewsCount: 108,
+    rating: Number(raw.rating || 0),
+    reviewsCount: Number(raw.reviewsCount || 0),
     active: raw.active !== false,
     isActive: raw.active !== false,
     inStock: raw.active !== false && resolvedTotalStock > 0,
@@ -189,6 +194,13 @@ export async function saveProductToSupabase(productPayload) {
       ? productPayload.customAttributes
       : (Array.isArray(productPayload.custom_attributes) ? productPayload.custom_attributes : []);
 
+    const healingCleansingText =
+      productPayload.healingCleansing ||
+      productPayload.healing_cleansing_instructions ||
+      productPayload.healingBenefits ||
+      productPayload.healing_benefits ||
+      '';
+
     const productRecord = {
       name,
       slug,
@@ -201,7 +213,8 @@ export async function saveProductToSupabase(productPayload) {
       subtitle: productPayload.subtitle || '',
       short_description: productPayload.shortDescription || productPayload.short_description || '',
       description: productPayload.description || '',
-      healing_benefits: productPayload.healingBenefits || productPayload.healing_benefits || (Array.isArray(productPayload.vedicBenefits) ? productPayload.vedicBenefits.join('\n') : ''),
+      healing_cleansing_instructions: healingCleansingText,
+      healing_benefits: healingCleansingText,
       care_instructions: productPayload.careInstructions || productPayload.care_instructions || '',
       authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || '',
       selling_price: sellingPrice,
@@ -1412,5 +1425,80 @@ export async function saveAdminBrandStory(story) {
     .single();
   if (error) throw error;
   return data;
+}
+
+/**
+ * ============================================================================
+ * 6. CUSTOMER PRODUCT REVIEWS & APPROVALS (`reviews`)
+ * ============================================================================
+ */
+export async function getAdminProductReviews(productsList = [], ordersList = []) {
+  const { data, error } = await supabase
+    .from('reviews')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((row) => {
+    const matchedProd = (Array.isArray(productsList) ? productsList : []).find(
+      (p) => row.product_id && String(p.id) === String(row.product_id)
+    );
+    const matchedOrd = (Array.isArray(ordersList) ? ordersList : []).find(
+      (o) =>
+        (row.order_id && String(o.id) === String(row.order_id)) ||
+        (row.order_number && String(o.order_number) === String(row.order_number))
+    );
+
+    let imgs = [];
+    if (Array.isArray(row.image_urls)) {
+      imgs = row.image_urls.filter(Boolean);
+    } else if (typeof row.image_urls === 'string') {
+      try {
+        const parsed = JSON.parse(row.image_urls);
+        if (Array.isArray(parsed)) imgs = parsed.filter(Boolean);
+      } catch (_) {}
+    }
+    if (imgs.length === 0 && row.photo_url) {
+      imgs = [row.photo_url];
+    }
+
+    return {
+      ...row,
+      productName: row.product_name || matchedProd?.name || 'Product',
+      productDisplayId: row.product_id || matchedProd?.id || 'N/A',
+      customerName: row.customer_name || row.user_name || matchedOrd?.buyer_name || 'Verified Customer',
+      customerEmail: row.customer_email || matchedOrd?.buyer_email || '',
+      orderDisplayId: row.order_number || matchedOrd?.order_number || row.order_id || 'N/A',
+      feedbackText: row.feedback || row.comment || '',
+      imageUrls: imgs.slice(0, 3),
+      status: String(row.status || 'pending').toLowerCase(),
+    };
+  });
+}
+
+export async function updateAdminProductReviewStatus(reviewId, nextStatus) {
+  const cleanStatus = ['approved', 'rejected', 'pending'].includes(String(nextStatus).toLowerCase())
+    ? String(nextStatus).toLowerCase()
+    : 'pending';
+
+  const { data, error } = await supabase
+    .from('reviews')
+    .update({ status: cleanStatus, updated_at: new Date().toISOString() })
+    .eq('id', reviewId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminProductReview(reviewId) {
+  const { error } = await supabase
+    .from('reviews')
+    .delete()
+    .eq('id', reviewId);
+  if (error) throw error;
+  return true;
 }
 

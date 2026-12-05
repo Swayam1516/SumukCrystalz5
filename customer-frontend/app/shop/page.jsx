@@ -359,7 +359,7 @@ function StorefrontContent() {
       .reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
 
     if (existingQty >= maxStock) {
-      setStockAlert(`Not available — only ${maxStock} in stock for ${product.name}`);
+      setStockAlert(`Not available — only ${maxStock} left in stock for ${product.name}`);
       setTimeout(() => setStockAlert(''), 3200);
       return;
     }
@@ -877,7 +877,7 @@ function StorefrontContent() {
                 const prodSlug = prod.slug || prodId;
                 const prodImg = prod.images?.[0] || prod.heroImage || '/images/products/amethyst.jpg';
                 const prodPrice = Number(prod.price || prod.selling_price || 999);
-                const originalPrice = Number(prod.original_price || prod.originalPrice || prodPrice * 1.3);
+                const originalPrice = Number(prod.original_price || prod.originalPrice || 0);
                 const multiTags = formatProductMultiTags(prod, 2);
 
                 return (
@@ -907,10 +907,12 @@ function StorefrontContent() {
                       </button>
 
                       {/* Bottom-Left Rating Pill */}
-                      <div className="absolute bottom-2 left-2 z-10 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-full text-[10px] font-bold text-stone-900 shadow-xs flex items-center gap-1 border border-stone-100">
-                        <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
-                        <span>{prod.rating || 5.0}</span>
-                      </div>
+                      {Number(prod.rating) > 0 && (
+                        <div className="absolute bottom-2 left-2 z-10 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-full text-[10px] font-bold text-stone-900 shadow-xs flex items-center gap-1 border border-stone-100">
+                          <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
+                          <span>{Number(prod.rating).toFixed(1)}</span>
+                        </div>
+                      )}
 
                       {/* Bottom-Right Golden Shield Badge */}
                       <div className="absolute bottom-1 right-1 z-10">
@@ -940,9 +942,11 @@ function StorefrontContent() {
                         </Link>
 
                         <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[10px] text-stone-500 font-sans truncate">
-                            {prod.category && prod.category.toLowerCase() !== 'none' ? prod.category : 'Sacred Crystal'}
-                          </span>
+                          {prod.category && prod.category.toLowerCase() !== 'none' && (
+                            <span className="text-[10px] text-stone-500 font-sans truncate">
+                              {prod.category}
+                            </span>
+                          )}
                           {Number(prod.stockCount ?? 0) <= 0 && (
                             <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
                               Out of stock

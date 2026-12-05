@@ -44,6 +44,7 @@ import CustomerReports from '@/components/CustomerReports';
 import AdminEventBannersManager from '@/components/AdminEventBannersManager';
 import AdminServicesManager from '@/components/AdminServicesManager';
 import AdminTestimonialsManager from '@/components/AdminTestimonialsManager';
+import AdminFeedbacksManager from '@/components/AdminFeedbacksManager';
 import AdminDeliverySettingsManager from '@/components/AdminDeliverySettingsManager';
 import AdminBrandStoryManager from '@/components/AdminBrandStoryManager';
 
@@ -822,6 +823,15 @@ export default function AdminDashboardPage() {
           {/* TAB 8: CUSTOMER TESTIMONIALS MANAGER */}
           {activeTab === 'reviews' && (
             <AdminTestimonialsManager onToast={addToast} />
+          )}
+
+          {/* TAB: CUSTOMER PRODUCT FEEDBACKS & REVIEW APPROVALS */}
+          {activeTab === 'feedbacks' && (
+            <AdminFeedbacksManager
+              products={products}
+              orders={orders}
+              onToast={addToast}
+            />
           )}
 
           {/* TAB 7: DYNAMIC SERVICES MANAGER */}

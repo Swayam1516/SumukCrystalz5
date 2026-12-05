@@ -340,7 +340,7 @@ export default function LuxuryCategorySliders() {
                     p.image ||
                     '/images/products/pyrite.jpg';
                   const price = Number(p.price || p.sellingPrice || p.selling_price || 699);
-                  const origPrice = Number(p.originalPrice || p.original_price || Math.round(price * 1.3));
+                  const origPrice = Number(p.originalPrice || p.original_price || 0);
                   const discount =
                     p.discountPercent ||
                     (origPrice > price ? Math.round(((origPrice - price) / origPrice) * 100) : 0);
@@ -364,11 +364,13 @@ export default function LuxuryCategorySliders() {
                         </Link>
 
                         {/* Top Badges */}
-                        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#EAE2F2]/90 text-[#79539B] text-[10px] font-sans font-bold uppercase tracking-wider backdrop-blur-md border border-[#EAE2F2] shadow-xs">
-                            {p.badge || 'CONSECRATED'}
-                          </span>
-                        </div>
+                        {p.badge && (
+                          <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#EAE2F2]/90 text-[#79539B] text-[10px] font-sans font-bold uppercase tracking-wider backdrop-blur-md border border-[#EAE2F2] shadow-xs">
+                              {p.badge}
+                            </span>
+                          </div>
+                        )}
 
                         {discount > 0 && (
                           <div className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-sans font-bold shadow-sm">
@@ -381,14 +383,23 @@ export default function LuxuryCategorySliders() {
                       <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 bg-transparent space-y-3">
                         <div className="space-y-1">
                           {/* Rating */}
-                          <div className="flex items-center gap-1 text-[#C8A65E] text-xs">
-                            <div className="flex items-center">
-                              {[1, 2, 3, 4, 5].map((s) => (
-                                <Star key={s} className="w-3 h-3 fill-[#C8A65E] text-[#C8A65E]" />
-                              ))}
+                          {Number(p.rating) > 0 && (
+                            <div className="flex items-center gap-1 text-[#C8A65E] text-xs">
+                              <div className="flex items-center">
+                                {[1, 2, 3, 4, 5].map((s) => (
+                                  <Star
+                                    key={s}
+                                    className={`w-3 h-3 ${
+                                      s <= Math.round(Number(p.rating))
+                                        ? 'fill-[#C8A65E] text-[#C8A65E]'
+                                        : 'text-[#C8A65E]/30'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              <span className="text-[11px] font-bold text-[#29242D]/80">{Number(p.rating).toFixed(1)}</span>
                             </div>
-                            <span className="text-[11px] font-bold text-[#29242D]/80">{p.rating || 5.0}</span>
-                          </div>
+                          )}
 
                           <Link href={`/product/${prodSlug}`}>
                             <h4 className="font-serif text-base font-bold text-[#29242D] group-hover:text-[#79539B] transition line-clamp-1 leading-snug">
@@ -396,9 +407,11 @@ export default function LuxuryCategorySliders() {
                             </h4>
                           </Link>
 
-                          <p className="text-xs text-[#29242D]/70 line-clamp-1 font-sans">
-                            {p.subtitle || p.shortDescription || 'Natural gemstone cleansed with sound attunement.'}
-                          </p>
+                          {(p.subtitle || p.shortDescription) && (
+                            <p className="text-xs text-[#29242D]/70 line-clamp-1 font-sans">
+                              {p.subtitle || p.shortDescription}
+                            </p>
+                          )}
                         </div>
 
                         {/* Price & Quick Add Button (Prices: clean, highly readable sans-serif) */}

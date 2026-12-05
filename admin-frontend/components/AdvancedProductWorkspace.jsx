@@ -261,10 +261,8 @@ export default function AdvancedProductWorkspace({
     chakra: 'None',
     element: 'None',
     shortDescription: '',
-    description: '',
-    healingBenefits: '',
-    careInstructions: '',
-    authenticityNote: '100% Certified Authentic Natural Crystal & Consecrated by Founder Soumyaa Naveen.',
+    healingCleansing: '',
+    authenticityNote: '',
     price: 699,
     originalPrice: 1299,
     costPrice: 350,
@@ -324,10 +322,14 @@ export default function AdvancedProductWorkspace({
         chakra: initialProduct.chakra || 'None',
         element: initialProduct.element || 'None',
         shortDescription: initialProduct.shortDescription || initialProduct.short_description || '',
-        description: initialProduct.description || '',
-        healingBenefits: initialProduct.healingBenefits || initialProduct.healing_benefits || '',
-        careInstructions: initialProduct.careInstructions || initialProduct.care_instructions || '',
-        authenticityNote: initialProduct.authenticityNote || initialProduct.authenticity_info || '100% Certified Authentic Natural Crystal & Consecrated by Founder Soumyaa Naveen.',
+        healingCleansing:
+          initialProduct.healingCleansing ||
+          initialProduct.healing_cleansing_instructions ||
+          [initialProduct.healingBenefits || initialProduct.healing_benefits, initialProduct.careInstructions || initialProduct.care_instructions]
+            .filter((v) => v && String(v).trim() && String(v).trim().toLowerCase() !== 'none')
+            .join('\n\n') ||
+          '',
+        authenticityNote: initialProduct.authenticityNote || initialProduct.authenticity_info || '',
         price: Number(initialProduct.price || initialProduct.selling_price || 699),
         originalPrice: Number(initialProduct.originalPrice || initialProduct.original_price || 1299),
         costPrice: Number(initialProduct.costPrice || initialProduct.cost_price || 350),
@@ -341,7 +343,7 @@ export default function AdvancedProductWorkspace({
         isLimitedEdition: Boolean(initialProduct.isLimitedEdition || initialProduct.limited_edition),
         isPremiumCollection: Boolean(initialProduct.isPremiumCollection || initialProduct.premium_collection),
         isFeatured: Boolean(initialProduct.isFeatured || initialProduct.featured),
-        isOnSale: Boolean(initialProduct.isOnSale || initialProduct.discount_percentage > 0),
+        isOnSale: Boolean(initialProduct.isOnSale ?? initialProduct.is_on_sale),
         seoTitle: initialProduct.seoTitle || initialProduct.name || '',
         seoDescription: initialProduct.seoDescription || initialProduct.short_description || '',
         seoKeywords: initialProduct.seoKeywords || `${initialProduct.crystal_type || 'Crystal'}, Healing, Meditation`,
@@ -387,6 +389,13 @@ export default function AdvancedProductWorkspace({
       ...prev,
       variants: (prev.variants || []).map((v) => ({
         ...v,
+        shortDescription: productData.shortDescription || '',
+        short_description: productData.shortDescription || '',
+        healingCleansing: productData.healingCleansing || '',
+        healing_cleansing_instructions: productData.healingCleansing || '',
+        healing_benefits: productData.healingCleansing || '',
+        care_instructions: '',
+        description: '',
         price: baseSelling,
         selling_price: baseSelling,
         originalPrice: baseOriginal,
@@ -397,9 +406,9 @@ export default function AdvancedProductWorkspace({
     setIsDirty(true);
   };
 
-  // Rich text markdown helper
+  // Rich text markdown helper for Healing & Cleansing Instructions
   const insertFormatting = (prefix, suffix = '') => {
-    const textarea = document.getElementById('rich-description-input');
+    const textarea = document.getElementById('rich-healing-cleansing-input');
     if (!textarea) return;
 
     const start = textarea.selectionStart;
@@ -408,7 +417,7 @@ export default function AdvancedProductWorkspace({
     const replacement = `${prefix}${selectedText || 'text'}${suffix}`;
 
     const newText = textarea.value.substring(0, start) + replacement + textarea.value.substring(end);
-    handleFieldChange('description', newText);
+    handleFieldChange('healingCleansing', newText);
 
     setTimeout(() => {
       textarea.focus();
@@ -484,7 +493,14 @@ export default function AdvancedProductWorkspace({
         syncPriceToVariants
           ? {
               ...v,
-              price: baseSelling,
+              shortDescription: productData.shortDescription || '',
+        short_description: productData.shortDescription || '',
+        healingCleansing: productData.healingCleansing || '',
+        healing_cleansing_instructions: productData.healingCleansing || '',
+        healing_benefits: productData.healingCleansing || '',
+        care_instructions: '',
+        description: '',
+        price: baseSelling,
               selling_price: baseSelling,
               originalPrice: baseOrig,
               original_price: baseOrig,
@@ -498,6 +514,13 @@ export default function AdvancedProductWorkspace({
         slug,
         title: productData.name,
         name: productData.name,
+        shortDescription: productData.shortDescription || '',
+        short_description: productData.shortDescription || '',
+        healingCleansing: productData.healingCleansing || '',
+        healing_cleansing_instructions: productData.healingCleansing || '',
+        healing_benefits: productData.healingCleansing || '',
+        care_instructions: '',
+        description: '',
         price: baseSelling,
         selling_price: baseSelling,
         originalPrice: baseOrig,
@@ -759,18 +782,18 @@ export default function AdvancedProductWorkspace({
                 />
               </div>
 
-              {/* Rich Markdown Description */}
+              {/* Combined Rich Editor: Healing & Cleansing Instructions */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700">
-                    Detailed Story &amp; Lore (Rich Formatted)
+                    Healing &amp; Cleansing Instructions (Rich Formatted)
                   </label>
                   <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-1">
                     <button
                       type="button"
                       onClick={() => insertFormatting('**', '**')}
                       title="Bold"
-                      className="p-1 rounded hover:bg-slate-100 text-slate-700"
+                      className="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer"
                     >
                       <Bold className="w-3.5 h-3.5" />
                     </button>
@@ -778,7 +801,7 @@ export default function AdvancedProductWorkspace({
                       type="button"
                       onClick={() => insertFormatting('*', '*')}
                       title="Italic"
-                      className="p-1 rounded hover:bg-slate-100 text-slate-700"
+                      className="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer"
                     >
                       <Italic className="w-3.5 h-3.5" />
                     </button>
@@ -786,7 +809,7 @@ export default function AdvancedProductWorkspace({
                       type="button"
                       onClick={() => insertFormatting('## ')}
                       title="Heading 2"
-                      className="p-1 rounded hover:bg-slate-100 text-slate-700"
+                      className="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer"
                     >
                       <Heading2 className="w-3.5 h-3.5" />
                     </button>
@@ -794,15 +817,15 @@ export default function AdvancedProductWorkspace({
                       type="button"
                       onClick={() => insertFormatting('- ')}
                       title="Bullet List"
-                      className="p-1 rounded hover:bg-slate-100 text-slate-700"
+                      className="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer"
                     >
                       <List className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => insertFormatting('\n| Spec | Detail |\n|---|---|\n| Origin | Peru |\n')}
+                      onClick={() => insertFormatting('\n| Guide | Instructions |\n|---|---|\n| Cleansing | Moonlight or Singing Bowl |\n')}
                       title="Spec Table"
-                      className="p-1 rounded hover:bg-slate-100 text-slate-700"
+                      className="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer"
                     >
                       <TableIcon className="w-3.5 h-3.5" />
                     </button>
@@ -810,42 +833,13 @@ export default function AdvancedProductWorkspace({
                 </div>
 
                 <textarea
-                  id="rich-description-input"
-                  rows={5}
-                  value={productData.description}
-                  onChange={(e) => handleFieldChange('description', e.target.value)}
-                  placeholder="Enter detailed lore, origin details, and sound attunement specifications..."
+                  id="rich-healing-cleansing-input"
+                  rows={6}
+                  value={productData.healingCleansing}
+                  onChange={(e) => handleFieldChange('healingCleansing', e.target.value)}
+                  placeholder="Enter metaphysical healing benefits, how to wear, sound cleansing, and moonlight charging instructions..."
                   className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 font-mono leading-relaxed"
                 />
-              </div>
-
-              {/* Vedic Benefits & Care Instructions */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
-                    🌿 Healing &amp; Metaphysical Benefits
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={productData.healingBenefits}
-                    onChange={(e) => handleFieldChange('healingBenefits', e.target.value)}
-                    placeholder="e.g. Amplifies financial intentions, provides energetic boundary shielding..."
-                    className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
-                    🌙 Cleansing &amp; Care Instructions
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={productData.careInstructions}
-                    onChange={(e) => handleFieldChange('careInstructions', e.target.value)}
-                    placeholder="e.g. Sound bowl cleansing, full moonlight charging. Avoid harsh water..."
-                    className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
               </div>
             </div>
           )}

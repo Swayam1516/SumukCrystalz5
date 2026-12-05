@@ -91,7 +91,7 @@ async function validateOrderItemsFromDb(items) {
     }
     if (availableStock < requestedQty) {
       throw new AppError(
-        `Not available — only ${availableStock} in stock for "${product.name}".`,
+        `Not available — only ${availableStock} left in stock for "${product.name}".`,
         400
       );
     }
@@ -109,7 +109,7 @@ async function validateOrderItemsFromDb(items) {
           throw new AppError(
             Number(variant.stock) <= 0
               ? `Out of stock / Not available for "${variant.name || targetLabel}" of "${product.name}".`
-              : `Not available — only ${variant.stock} in stock for "${variant.name || targetLabel}" of "${product.name}".`,
+              : `Not available — only ${variant.stock} left in stock for "${variant.name || targetLabel}" of "${product.name}".`,
             400
           );
         }

@@ -115,8 +115,9 @@ export default function ProductReviewModal({
 
     try {
       const result = await submitProductReview({
-        userId: userId || 'verified-patron',
+        userId: userId || 'verified-customer',
         productId: activeItem.product_id || activeItem.productId || activeItem.id || 'crystal-specimen',
+        productName: itemName,
         orderId: orderId,
         orderItemId: activeItem.id || activeItem.orderItemId || null,
         rating,
@@ -128,7 +129,7 @@ export default function ProductReviewModal({
         throw new Error(result.error || 'Failed to post review');
       }
 
-      setSuccessMessage('Thank you! Your verified review and energetic resonance have been recorded.');
+      setSuccessMessage('Thank you! Your review has been submitted for approval.');
       
       setTimeout(() => {
         if (onReviewSuccess) {

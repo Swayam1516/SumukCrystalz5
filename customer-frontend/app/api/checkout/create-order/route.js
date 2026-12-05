@@ -123,7 +123,7 @@ export async function POST(request) {
                 if (availableStock <= 0) {
                   stockRejection = `Out of stock / Not available for ${prod.name}`;
                 } else if (qty > availableStock) {
-                  stockRejection = `Not available — only ${availableStock} in stock for ${prod.name}`;
+                  stockRejection = `Not available — only ${availableStock} left in stock for ${prod.name}`;
                 }
               }
             }
