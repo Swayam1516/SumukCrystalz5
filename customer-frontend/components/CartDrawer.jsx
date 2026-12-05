@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCartStore } from '../store/useCart';
 import { useAuthStore } from '../store/useAuth';
-import { getSupabaseDeliverySettings } from '../lib/supabase';
+import { getSupabaseDeliverySettings, getSupabaseProducts } from '../lib/supabase';
 import { DEFAULT_DELIVERY_SETTINGS } from '../lib/shippingEngine';
 import {
   X,
@@ -27,7 +27,7 @@ import {
 
 export default function CartDrawer() {
   const router = useRouter();
-  const { items, isDrawerOpen, closeDrawer, removeItem, updateQuantity, getTotalPrice } =
+  const { items, isDrawerOpen, closeDrawer, removeItem, updateQuantity, getTotalPrice, syncCartPrices } =
     useCartStore();
   const { user, logout, openAuthModal, isAuthenticated } = useAuthStore();
   const [deliverySettings, setDeliverySettings] = useState(DEFAULT_DELIVERY_SETTINGS);
@@ -40,10 +40,17 @@ export default function CartDrawer() {
         if (isMounted && settings) setDeliverySettings(settings);
       })
       .catch((err) => console.warn('CartDrawer delivery settings note:', err.message));
+    getSupabaseProducts(false)
+      .then((products) => {
+        if (isMounted && Array.isArray(products) && products.length > 0) {
+          syncCartPrices(products);
+        }
+      })
+      .catch((err) => console.warn('CartDrawer price sync note:', err.message));
     return () => {
       isMounted = false;
     };
-  }, [isDrawerOpen]);
+  }, [isDrawerOpen, syncCartPrices]);
 
   if (!isDrawerOpen) return null;
 
@@ -183,9 +190,11 @@ export default function CartDrawer() {
               </div>
             ) : (
               items.map((item) => {
-                const unitPrice = Number(item.price || item.unitPrice || 0);
+                const unitPrice = Number(item.selling_price ?? item.sellingPrice ?? item.price ?? item.unitPrice ?? 0);
+                const originalUnitPrice = Number(item.originalPrice ?? item.original_price ?? 0);
                 const itemQty = Number(item.quantity || 1);
                 const itemTotal = unitPrice * itemQty;
+                const originalTotal = originalUnitPrice * itemQty;
 
                 return (
                   <div
@@ -260,9 +269,16 @@ export default function CartDrawer() {
                         <Trash2 className="w-4 h-4" />
                       </button>
 
-                      <span className="font-sans font-bold tabular-nums text-base sm:text-lg text-[#29242D]">
-                        ₹{itemTotal.toLocaleString('en-IN')}
-                      </span>
+                      <div className="flex flex-col items-end">
+                        <span className="font-sans font-bold tabular-nums text-base sm:text-lg text-[#29242D]">
+                          ₹{itemTotal.toLocaleString('en-IN')}
+                        </span>
+                        {originalUnitPrice > unitPrice && (
+                          <span className="font-sans tabular-nums text-[11px] text-[#29242D]/45 line-through">
+                            ₹{originalTotal.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCartStore } from '../../store/useCart';
 import { useAuthStore } from '../../store/useAuth';
-import { getSupabaseDeliverySettings } from '../../lib/supabase';
+import { getSupabaseDeliverySettings, getSupabaseProducts } from '../../lib/supabase';
 import { calculateDeliveryFee, DEFAULT_DELIVERY_SETTINGS } from '../../lib/shippingEngine';
 import {
   ShieldCheck,
@@ -97,7 +97,7 @@ function PaymentBrandIcons() {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, clearCart, getTotalPrice } = useCartStore();
+  const { items, clearCart, getTotalPrice, syncCartPrices } = useCartStore();
   const { user, token, openAuthModal, isAuthenticated } = useAuthStore();
 
   const [formData, setFormData] = useState({
@@ -153,7 +153,7 @@ export default function CheckoutPage() {
     }
   }, [user]);
 
-  // Fetch live delivery settings directly from Supabase
+  // Fetch live delivery settings & sync cart selling prices directly from Supabase
   useEffect(() => {
     let isMounted = true;
     getSupabaseDeliverySettings()
@@ -163,10 +163,17 @@ export default function CheckoutPage() {
         }
       })
       .catch((err) => console.warn('Delivery settings fetch note:', err.message));
+    getSupabaseProducts(false)
+      .then((products) => {
+        if (isMounted && Array.isArray(products) && products.length > 0) {
+          syncCartPrices(products);
+        }
+      })
+      .catch((err) => console.warn('Checkout price sync note:', err.message));
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [syncCartPrices]);
 
   // Compute subtotal accurately across items
   const subtotal =
@@ -290,10 +297,13 @@ export default function CheckoutPage() {
 
       const orderPayload = {
         items: items.map((i) => ({
+          id: i.id || i.productId,
           productId: i.productId || i.id,
+          slug: i.slug,
           name: i.name,
-          unitPrice: i.unitPrice || i.price,
-          price: i.unitPrice || i.price,
+          unitPrice: i.unitPrice ?? i.price,
+          price: i.unitPrice ?? i.price,
+          variantId: i.variantId || undefined,
           variantLabel: i.variantLabel || undefined,
           quantity: i.quantity || 1,
         })),
@@ -813,7 +823,8 @@ export default function CheckoutPage() {
             {/* Specimen Items List */}
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {items.map((item) => {
-                const itemPrice = Number(item.price || item.unitPrice || 0);
+                const itemPrice = Number(item.selling_price ?? item.sellingPrice ?? item.price ?? item.unitPrice ?? 0);
+                const originalItemPrice = Number(item.originalPrice ?? item.original_price ?? 0);
                 const itemQty = Number(item.quantity || 1);
                 const itemTotal = itemPrice * itemQty;
 
@@ -842,9 +853,16 @@ export default function CheckoutPage() {
                       </div>
                     </div>
 
-                    <span className="text-xs font-bold text-[#1E1B4B] font-mono flex-shrink-0">
-                      ₹{itemTotal.toLocaleString('en-IN')}
-                    </span>
+                    <div className="flex flex-col items-end flex-shrink-0">
+                      <span className="text-xs font-bold text-[#1E1B4B] font-mono">
+                        ₹{itemTotal.toLocaleString('en-IN')}
+                      </span>
+                      {originalItemPrice > itemPrice && (
+                        <span className="text-[10px] text-stone-400 font-mono line-through">
+                          ₹{(originalItemPrice * itemQty).toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })}

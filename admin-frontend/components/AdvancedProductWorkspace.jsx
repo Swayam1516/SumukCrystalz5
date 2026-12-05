@@ -158,6 +158,7 @@ export default function AdvancedProductWorkspace({
   const [validationError, setValidationError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [syncPriceToVariants, setSyncPriceToVariants] = useState(false);
   const [newAttrKey, setNewAttrKey] = useState('');
   const [newAttrVal, setNewAttrVal] = useState('');
 
@@ -205,6 +206,7 @@ export default function AdvancedProductWorkspace({
         assignedFilters: initialProduct.assignedFilters || [],
       });
       setIsDirty(false);
+      setSyncPriceToVariants(false);
     }
   }, [initialProduct]);
 
@@ -224,8 +226,28 @@ export default function AdvancedProductWorkspace({
       }
       return updated;
     });
+    if (field === 'price' || field === 'originalPrice') {
+      setSyncPriceToVariants(true);
+    }
     setIsDirty(true);
     setValidationError('');
+  };
+
+  const handleSyncPriceToVariantsNow = () => {
+    const baseSelling = parseFloat(productData.price) || 0;
+    const baseOriginal = parseFloat(productData.originalPrice || productData.price) || baseSelling;
+    setProductData((prev) => ({
+      ...prev,
+      variants: (prev.variants || []).map((v) => ({
+        ...v,
+        price: baseSelling,
+        selling_price: baseSelling,
+        originalPrice: baseOriginal,
+        original_price: baseOriginal,
+      })),
+    }));
+    setSyncPriceToVariants(true);
+    setIsDirty(true);
   };
 
   // Rich text markdown helper
@@ -309,21 +331,35 @@ export default function AdvancedProductWorkspace({
       const isEditing = !!(initialProduct?.id || initialProduct?.slug);
       const targetId = initialProduct?.id || initialProduct?.slug;
 
+      const baseSelling = parseFloat(productData.price);
+      const baseOrig = parseFloat(productData.originalPrice || productData.price);
+      const finalVariants = (productData.variants || []).map((v) =>
+        syncPriceToVariants
+          ? {
+              ...v,
+              price: baseSelling,
+              selling_price: baseSelling,
+              originalPrice: baseOrig,
+              original_price: baseOrig,
+            }
+          : v
+      );
+
       const productPayload = {
         ...productData,
         id: initialProduct?.id || undefined,
         slug,
         title: productData.name,
         name: productData.name,
-        price: parseFloat(productData.price),
-        selling_price: parseFloat(productData.price),
-        originalPrice: parseFloat(productData.originalPrice || productData.price),
-        original_price: parseFloat(productData.originalPrice || productData.price),
+        price: baseSelling,
+        selling_price: baseSelling,
+        originalPrice: baseOrig,
+        original_price: baseOrig,
         stockCount: parseInt(productData.stockCount, 10) || 0,
         totalStock: parseInt(productData.stockCount, 10) || 0,
         images: productData.images,
         image: productData.images[0],
-        variants: productData.variants || [],
+        variants: finalVariants,
         assigned_filters: productData.assignedFilters || [],
         assignedFilters: productData.assignedFilters || [],
         tags: productData.assignedFilters || [],
@@ -753,6 +789,30 @@ export default function AdvancedProductWorkspace({
                     </div>
                   </div>
                 </div>
+
+                {Array.isArray(productData.variants) && productData.variants.length > 0 && (
+                  <div className="pt-3 border-t border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={syncPriceToVariants}
+                        onChange={(e) => setSyncPriceToVariants(e.target.checked)}
+                        className="w-4 h-4 accent-amber-600 rounded cursor-pointer"
+                      />
+                      <span>
+                        Sync updated Selling (₹{productData.price || 0}) &amp; Original Price (₹{productData.originalPrice || 0}) to all {productData.variants.length} variant(s) on save
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleSyncPriceToVariantsNow}
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer self-start sm:self-auto flex-shrink-0"
+                    >
+                      Apply Base Price to Variants Now
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

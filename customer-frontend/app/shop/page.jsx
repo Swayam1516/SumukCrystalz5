@@ -327,15 +327,27 @@ function StorefrontContent() {
     e?.preventDefault();
     e?.stopPropagation();
 
+    const sellingPrice = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
+    const origPrice = Number(product.original_price ?? product.originalPrice ?? 0);
+    const matchingVariant =
+      product.variants?.[0] &&
+      Number(product.variants[0].selling_price ?? product.variants[0].price ?? sellingPrice) === sellingPrice
+        ? product.variants[0]
+        : null;
+
     addItem({
       productId: product.id,
       id: product.id,
       slug: product.slug,
       name: product.name,
       image: product.images?.[0] || product.heroImage || product.image,
-      variantLabel: product.variants?.[0]?.name || product.beadSize || 'Standard Sanctum Calibrated',
-      price: product.price || product.selling_price || 699,
-      unitPrice: product.price || product.selling_price || 699,
+      variantId: matchingVariant?.id || null,
+      variantLabel: matchingVariant?.name || product.beadSize || 'Standard Sanctum Calibrated',
+      price: sellingPrice,
+      unitPrice: sellingPrice,
+      selling_price: sellingPrice,
+      originalPrice: origPrice,
+      original_price: origPrice,
       quantity: 1,
     });
 

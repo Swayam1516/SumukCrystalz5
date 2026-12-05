@@ -127,8 +127,13 @@ export default function LuxuryCategorySliders() {
     e?.preventDefault();
     e?.stopPropagation();
     const prodId = product.id || product._id;
-    const price = Number(product.price || product.sellingPrice || product.selling_price || 699);
-    const origPrice = Number(product.originalPrice || product.original_price || Math.round(price * 1.3));
+    const price = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
+    const origPrice = Number(product.original_price ?? product.originalPrice ?? Math.round(price * 1.3));
+    const matchingVariant =
+      product.variants?.[0] &&
+      Number(product.variants[0].selling_price ?? product.variants[0].price ?? price) === price
+        ? product.variants[0]
+        : null;
     const img =
       product.images?.[0] ||
       product.heroImage ||
@@ -138,12 +143,16 @@ export default function LuxuryCategorySliders() {
     addItem({
       productId: prodId,
       id: prodId,
+      slug: product.slug,
       name: product.name,
       price: price,
       unitPrice: price,
+      selling_price: price,
       originalPrice: origPrice,
+      original_price: origPrice,
       quantity: 1,
-      variantLabel: product.variants?.[0]?.name || product.beadSize || 'Natural Standard Specimen',
+      variantId: matchingVariant?.id || null,
+      variantLabel: matchingVariant?.name || product.beadSize || 'Natural Standard Specimen',
       image: img,
     });
 

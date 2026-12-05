@@ -67,19 +67,35 @@ export async function POST(request) {
       let unitPrice = !isNaN(Number(line.unitPrice ?? line.price)) ? Number(line.unitPrice ?? line.price) : 0;
 
       try {
-        const targetId = String(line.productId || line.slug || line.id || '').trim();
+        const targetId = String(line.id || line.slug || line.productId || '').trim();
         if (supabase && targetId) {
-          const { data: prod } = await supabase
-            .from('products')
-            .select('id, name, selling_price, price, product_variants(*)')
-            .or(`id.eq.${targetId},slug.eq.${targetId}`)
-            .maybeSingle();
+          const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          const rawId = [line.id, line.productId].find((val) => val && uuidRegex.test(String(val).trim()));
+          const slugCandidate = String(line.slug || (!uuidRegex.test(targetId) ? targetId : '')).trim();
+          let prod = null;
+          if (rawId) {
+            const { data } = await supabase
+              .from('products')
+              .select('id, name, selling_price, product_variants(*)')
+              .eq('id', String(rawId).trim())
+              .maybeSingle();
+            prod = data;
+          } else if (slugCandidate) {
+            const { data } = await supabase
+              .from('products')
+              .select('id, name, selling_price, product_variants(*)')
+              .eq('slug', slugCandidate)
+              .maybeSingle();
+            prod = data;
+          }
           if (prod) {
-            unitPrice = Number(prod.selling_price ?? prod.price ?? unitPrice);
+            unitPrice = Number(prod.selling_price ?? unitPrice);
             const variantLabel = line.variantLabel || line.variantName || line.beadSize;
-            if (variantLabel && Array.isArray(prod.product_variants)) {
+            if ((line.variantId || variantLabel) && Array.isArray(prod.product_variants)) {
               const vMatch = prod.product_variants.find(
-                (v) => v.variant_name === variantLabel || v.name === variantLabel
+                (v) =>
+                  (line.variantId && String(v.id) === String(line.variantId)) ||
+                  (variantLabel && (v.variant_name === variantLabel || v.name === variantLabel))
               );
               if (vMatch && vMatch.selling_price !== undefined && vMatch.selling_price !== null) {
                 unitPrice = Number(vMatch.selling_price);

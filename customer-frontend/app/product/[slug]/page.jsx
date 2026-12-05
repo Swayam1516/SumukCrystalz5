@@ -93,8 +93,17 @@ export default function ProductDetailPage() {
         if (supaProd && isMounted) {
           setProduct(supaProd);
           if (supaProd.variants && supaProd.variants.length > 0) {
-            setSelectedVariant(supaProd.variants[0]);
-            setSelectedSize(supaProd.variants[0].name || supaProd.variants[0].variant_name);
+            const baseSell = Number(supaProd.selling_price ?? supaProd.price ?? 0);
+            const hasMatchingOrCheaperVariant =
+              baseSell <= 0 || supaProd.variants.some((v) => Number(v.price) > 0 && Number(v.price) <= baseSell);
+            if (hasMatchingOrCheaperVariant) {
+              setSelectedVariant(supaProd.variants[0]);
+              setSelectedSize(supaProd.variants[0].name || supaProd.variants[0].variant_name);
+            } else {
+              // Keep base updated selling_price selected by default if existing variants hold older higher prices
+              setSelectedVariant(null);
+              setSelectedSize(supaProd.beadSize || 'Standard Consecrated Edition');
+            }
           }
           return;
         }
@@ -169,13 +178,18 @@ export default function ProductDetailPage() {
   }
 
   // Dynamic price calculation directly adhering to Admin-saved values
+  const productSellingPrice = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 0);
+  const productOriginalPrice = Number(
+    product.original_price ?? product.originalPrice ?? (productSellingPrice > 0 ? Math.round(productSellingPrice * 1.25) : 0)
+  );
+
   const basePrice = (selectedVariant && Number(selectedVariant.price) > 0)
     ? Number(selectedVariant.price)
-    : Number(product.price || product.sellingPrice || product.selling_price || 0);
+    : productSellingPrice;
 
   const baseOriginalPrice = (selectedVariant && Number(selectedVariant.originalPrice) > 0)
     ? Number(selectedVariant.originalPrice)
-    : Number(product.originalPrice || product.original_price || (basePrice > 0 ? Math.round(basePrice * 1.25) : 0));
+    : productOriginalPrice;
 
   const unitPrice = basePrice;
   const originalUnitPrice = baseOriginalPrice;
@@ -194,9 +208,13 @@ export default function ProductDetailPage() {
       slug: product.slug,
       name: `${product.name} - ${selectedVariant?.name || selectedSize}`,
       image: product.images?.[0] || product.image,
+      variantId: selectedVariant?.id || null,
       variantLabel: selectedVariant?.name || selectedSize,
       price: unitPrice,
       unitPrice,
+      selling_price: unitPrice,
+      originalPrice: originalUnitPrice,
+      original_price: originalUnitPrice,
       quantity,
     });
     setAddedNotice(true);
@@ -213,9 +231,13 @@ export default function ProductDetailPage() {
       slug: product.slug,
       name: `${product.name} - ${selectedVariant?.name || selectedSize}`,
       image: product.images?.[0] || product.image,
+      variantId: selectedVariant?.id || null,
       variantLabel: selectedVariant?.name || selectedSize,
       price: unitPrice,
       unitPrice,
+      selling_price: unitPrice,
+      originalPrice: originalUnitPrice,
+      original_price: originalUnitPrice,
       quantity,
     });
     router.push('/checkout');
@@ -385,6 +407,29 @@ export default function ProductDetailPage() {
 
               {product.variants && product.variants.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {productSellingPrice > 0 &&
+                    product.variants.every((v) => Number(v.price) > productSellingPrice) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariant(null);
+                          setSelectedSize(product.beadSize || 'Standard Consecrated Edition');
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                          !selectedVariant
+                            ? 'bg-[#FFF9EE] border-[#D4AF37] ring-1 ring-[#D4AF37]/50 shadow-md text-[#1F1A15]'
+                            : 'bg-white border-[#EDE6DA] hover:border-[#D4AF37]/60 text-[#6B6357]'
+                        }`}
+                      >
+                        <div className="font-bold text-xs truncate">Standard Edition</div>
+                        <div className="flex items-center justify-between mt-1 text-[11px]">
+                          <span className="text-[#8C6208] font-bold">₹{productSellingPrice}</span>
+                          {product.beadSize && (
+                            <span className="text-[10px] text-[#8C8377] font-mono">{product.beadSize}</span>
+                          )}
+                        </div>
+                      </button>
+                    )}
                   {product.variants.map((v, idx) => {
                     const isSelected = selectedVariant?.id ? selectedVariant.id === v.id : selectedVariant?.name === v.name;
                     return (

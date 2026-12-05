@@ -220,18 +220,21 @@ export default function AICustomerChatbot() {
     e?.preventDefault();
     e?.stopPropagation();
     const prodId = product.id || product.slug;
-    const price = Number(product.price || 699);
-    const origPrice = Number(product.originalPrice || price * 1.3);
+    const price = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
+    const origPrice = Number(product.original_price ?? product.originalPrice ?? price * 1.3);
 
     addItem({
       productId: prodId,
       id: prodId,
+      slug: product.slug,
       name: product.name,
       price: price,
       unitPrice: price,
+      selling_price: price,
       originalPrice: origPrice,
+      original_price: origPrice,
       quantity: 1,
-      variantLabel: product.beadSize || '8mm Regular Standard',
+      variantLabel: product.beadSize || 'Standard Consecrated Edition',
       image: product.image || '/images/products/pyrite.jpg',
     });
 

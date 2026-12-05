@@ -3,6 +3,31 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+function resolveItemSellingPrice(product) {
+  const candidates = [
+    product?.price,
+    product?.unitPrice,
+    product?.sellingPrice,
+    product?.selling_price,
+  ];
+  for (const val of candidates) {
+    if (val !== undefined && val !== null && val !== '' && !Number.isNaN(Number(val))) {
+      return Number(val);
+    }
+  }
+  return 0;
+}
+
+function resolveItemOriginalPrice(product) {
+  const candidates = [product?.originalPrice, product?.original_price];
+  for (const val of candidates) {
+    if (val !== undefined && val !== null && val !== '' && !Number.isNaN(Number(val))) {
+      return Number(val);
+    }
+  }
+  return 0;
+}
+
 export const useCartStore = create(
   persist(
     (set, get) => ({
@@ -15,30 +40,34 @@ export const useCartStore = create(
 
       addItem: (product, quantity = 1) => {
         set((state) => {
-          const rawPrice =
-            product.price !== undefined && product.price !== null && product.price !== ''
-              ? product.price
-              : product.unitPrice !== undefined && product.unitPrice !== null && product.unitPrice !== ''
-              ? product.unitPrice
-              : 0;
-          const numericPrice = Number(rawPrice) || 0;
+          const numericPrice = resolveItemSellingPrice(product);
+          const numericOriginalPrice = resolveItemOriginalPrice(product);
 
           const existingIndex = state.items.findIndex(
             (item) =>
-              (item.productId && product.productId && item.productId === product.productId && item.variantLabel === product.variantLabel) ||
               (item.id && product.id && item.id === product.id && item.variantLabel === product.variantLabel) ||
+              (item.productId && product.productId && item.productId === product.productId && item.variantLabel === product.variantLabel) ||
               (item.slug && product.slug && item.slug === product.slug && item.variantLabel === product.variantLabel) ||
               (item.name && product.name && item.name === product.name && item.variantLabel === product.variantLabel)
           );
 
           if (existingIndex > -1) {
             const updatedItems = [...state.items];
+            const prev = updatedItems[existingIndex];
+            const resolvedPrice =
+              numericPrice > 0 ? numericPrice : resolveItemSellingPrice(prev);
+            const resolvedOriginal =
+              numericOriginalPrice > 0 ? numericOriginalPrice : resolveItemOriginalPrice(prev);
+
             updatedItems[existingIndex] = {
-              ...updatedItems[existingIndex],
+              ...prev,
               ...product,
-              price: numericPrice || updatedItems[existingIndex].price || updatedItems[existingIndex].unitPrice || 0,
-              unitPrice: numericPrice || updatedItems[existingIndex].unitPrice || updatedItems[existingIndex].price || 0,
-              quantity: (updatedItems[existingIndex].quantity || 1) + (quantity || 1),
+              price: resolvedPrice,
+              unitPrice: resolvedPrice,
+              selling_price: resolvedPrice,
+              originalPrice: resolvedOriginal,
+              original_price: resolvedOriginal,
+              quantity: (prev.quantity || 1) + (quantity || 1),
             };
             return { items: updatedItems, isDrawerOpen: true };
           } else {
@@ -49,12 +78,82 @@ export const useCartStore = create(
                   ...product,
                   price: numericPrice,
                   unitPrice: numericPrice,
+                  selling_price: numericPrice,
+                  originalPrice: numericOriginalPrice,
+                  original_price: numericOriginalPrice,
                   quantity: quantity || 1,
                 },
               ],
               isDrawerOpen: true,
             };
           }
+        });
+      },
+
+      syncCartPrices: (latestProducts = []) => {
+        if (!Array.isArray(latestProducts) || latestProducts.length === 0) return;
+        set((state) => {
+          if (!state.items || state.items.length === 0) return state;
+          let changed = false;
+
+          const updatedItems = state.items.map((item) => {
+            if (item.itemType === 'service') return item;
+
+            const matchedProduct = latestProducts.find(
+              (p) =>
+                (item.id && p.id && String(p.id) === String(item.id)) ||
+                (item.slug && p.slug && String(p.slug) === String(item.slug)) ||
+                (item.productId && p.id && String(p.id) === String(item.productId)) ||
+                (item.product_id && p.product_id && String(p.product_id) === String(item.product_id) && item.name?.startsWith(p.name))
+            );
+            if (!matchedProduct) return item;
+
+            let liveSelling = Number(
+              matchedProduct.selling_price ?? matchedProduct.sellingPrice ?? matchedProduct.price ?? 0
+            );
+            let liveOriginal = Number(
+              matchedProduct.original_price ?? matchedProduct.originalPrice ?? 0
+            );
+
+            // Only apply variant price when the cart item explicitly selected a real variant
+            if (Array.isArray(matchedProduct.variants) && matchedProduct.variants.length > 0 && (item.variantId || item.variantLabel)) {
+              const vMatch = matchedProduct.variants.find(
+                (v) =>
+                  (item.variantId && v.id && String(v.id) === String(item.variantId)) ||
+                  (item.variantLabel &&
+                    (String(v.name || v.variant_name || '').toLowerCase() === String(item.variantLabel).toLowerCase()))
+              );
+              if (vMatch && Number(vMatch.selling_price ?? vMatch.price) > 0) {
+                liveSelling = Number(vMatch.selling_price ?? vMatch.price);
+                if (Number(vMatch.original_price ?? vMatch.originalPrice) > 0) {
+                  liveOriginal = Number(vMatch.original_price ?? vMatch.originalPrice);
+                }
+              }
+            }
+
+            if (
+              liveSelling > 0 &&
+              (Number(item.price) !== liveSelling ||
+                Number(item.unitPrice) !== liveSelling ||
+                Number(item.originalPrice || 0) !== liveOriginal)
+            ) {
+              changed = true;
+              return {
+                ...item,
+                id: matchedProduct.id || item.id,
+                slug: matchedProduct.slug || item.slug,
+                price: liveSelling,
+                unitPrice: liveSelling,
+                selling_price: liveSelling,
+                originalPrice: liveOriginal,
+                original_price: liveOriginal,
+                image: item.image || matchedProduct.heroImage || matchedProduct.images?.[0],
+              };
+            }
+            return item;
+          });
+
+          return changed ? { items: updatedItems } : state;
         });
       },
 
