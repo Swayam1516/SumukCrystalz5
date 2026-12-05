@@ -7,11 +7,7 @@ import {
   Sparkles,
   Clock,
   Star,
-  CheckCircle2,
-  CreditCard,
   MessageCircle,
-  Loader2,
-  AlertCircle,
   ShieldCheck,
   Calendar,
   Truck,
@@ -19,18 +15,6 @@ import {
 import CoverFlowMediaImage from './CoverFlowMediaImage';
 import { getSupabaseDeliverySettings, getSupabaseTestimonials } from '../../lib/supabase';
 import { useAuthStore } from '../../store/useAuth';
-
-function loadRazorpaySdk() {
-  return new Promise((resolve, reject) => {
-    if (typeof window !== 'undefined' && window.Razorpay) return resolve(true);
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => reject(new Error('Failed to load Razorpay Checkout SDK'));
-    document.body.appendChild(script);
-  });
-}
 
 function parseTierNumericPrice(tier, fallbackPrice) {
   if (tier?.numericPrice && !isNaN(Number(tier.numericPrice))) return Number(tier.numericPrice);
@@ -44,10 +28,10 @@ function parseTierNumericPrice(tier, fallbackPrice) {
 
 /**
  * Interactive Service Booking Drawer (Framer Motion shared-layout slide-over)
- * Syncs live store_settings, customer testimonials, and direct Razorpay session booking.
+ * Syncs live store_settings, customer testimonials, and WhatsApp consultation booking.
  */
 export default function ServiceBookingDrawer({ service, onClose }) {
-  const { user, token } = useAuthStore();
+  const { user } = useAuthStore();
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
   const [storeSettings, setStoreSettings] = useState(null);
   const [testimonials, setTestimonials] = useState([]);
@@ -59,16 +43,10 @@ export default function ServiceBookingDrawer({ service, onClose }) {
     sessionType: 'Online Video / WhatsApp Consultation',
     notes: '',
   });
-  const [bookingStatus, setBookingStatus] = useState('idle'); // 'idle' | 'processing' | 'confirmed' | 'error'
-  const [bookingError, setBookingError] = useState('');
-  const [confirmedOrderId, setConfirmedOrderId] = useState('');
 
   useEffect(() => {
     if (!service) return;
     setSelectedTierIndex(0);
-    setBookingStatus('idle');
-    setBookingError('');
-    setConfirmedOrderId('');
 
     if (user) {
       setBookingForm((prev) => ({
@@ -135,123 +113,6 @@ export default function ServiceBookingDrawer({ service, onClose }) {
     );
     return `https://wa.me/919111716355?text=${msg}`;
   })();
-
-  const handleRazorpayBooking = async (e) => {
-    e.preventDefault();
-    if (!bookingForm.name.trim() || !bookingForm.email.trim() || !bookingForm.contact.trim()) {
-      setBookingError('Customer name, email, and WhatsApp/phone number are required.');
-      return;
-    }
-    if (sessionAmount <= 0) {
-      window.open(whatsAppHref, '_blank');
-      return;
-    }
-
-    setBookingStatus('processing');
-    setBookingError('');
-
-    try {
-      const headers = {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
-      const orderPayload = {
-        items: [
-          {
-            productId: service.id,
-            serviceId: service.id,
-            itemType: 'service',
-            name: service.title || service.name,
-            variantLabel: activeTier?.name || service.duration || 'Online Session',
-            unitPrice: sessionAmount,
-            price: sessionAmount,
-            quantity: 1,
-          },
-        ],
-        buyerName: bookingForm.name.trim(),
-        buyerEmail: bookingForm.email.trim(),
-        shippingAddress: {
-          fullName: bookingForm.name.trim(),
-          phone: bookingForm.contact.trim(),
-          line1: `${bookingForm.sessionType} • Date: ${bookingForm.preferredDate || 'Flexible'}`,
-          city: 'Online / Pune Sanctuary',
-          state: 'Maharashtra',
-          postalCode: '411001',
-          country: 'India',
-        },
-      };
-
-      const createRes = await fetch('/api/checkout/create-order', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(orderPayload),
-      });
-      const orderData = await createRes.json();
-      if (!createRes.ok || (!orderData.amount && !orderData.razorpayOrderId && !orderData.orderId)) {
-        throw new Error(orderData.error || 'Could not initialize consultation booking order.');
-      }
-
-      const finalOrderId = orderData.orderId;
-      const rzpOrderId = orderData.razorpayOrderId || orderData.id;
-
-      await loadRazorpaySdk();
-
-      const rzp = new window.Razorpay({
-        key: orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_TdpRP2dJ2kJRLp',
-        amount: Number(orderData.amount),
-        currency: orderData.currency || 'INR',
-        name: 'Sumuk Crystalz 5',
-        description: `Consultation Booking • ${service.title || service.name}`,
-        order_id: rzpOrderId,
-        prefill: {
-          name: bookingForm.name.trim(),
-          email: bookingForm.email.trim(),
-          contact: bookingForm.contact.trim(),
-        },
-        theme: { color: '#79539B' },
-        handler: async (resp) => {
-          try {
-            const verifyRes = await fetch('/api/checkout/verify', {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({
-                razorpay_order_id: resp.razorpay_order_id,
-                razorpay_payment_id: resp.razorpay_payment_id,
-                razorpay_signature: resp.razorpay_signature,
-                orderId: finalOrderId,
-                buyerName: bookingForm.name.trim(),
-                buyerEmail: bookingForm.email.trim(),
-                shippingAddress: orderPayload.shippingAddress,
-                items: orderPayload.items,
-                subtotal: sessionAmount,
-                shippingFee: 0,
-                total: sessionAmount,
-              }),
-            });
-            const verifyData = await verifyRes.json();
-            if (!verifyRes.ok || !verifyData.success) {
-              throw new Error(verifyData.error || 'Booking payment verification failed.');
-            }
-            setConfirmedOrderId(verifyData.orderId || finalOrderId);
-            setBookingStatus('confirmed');
-          } catch (vErr) {
-            setBookingStatus('error');
-            setBookingError(vErr.message || 'Verification failed.');
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            setBookingStatus('idle');
-          },
-        },
-      });
-      rzp.open();
-    } catch (err) {
-      setBookingStatus('error');
-      setBookingError(err.message || 'Unable to launch booking checkout.');
-    }
-  };
 
   return (
     <AnimatePresence>
@@ -407,128 +268,84 @@ export default function ServiceBookingDrawer({ service, onClose }) {
             </div>
           )}
 
-          {/* Instant Book Session Flow (Razorpay + WhatsApp Inquiry) */}
-          {bookingStatus === 'confirmed' ? (
-            <div className="p-6 rounded-3xl bg-emerald-50 border border-emerald-300 text-center space-y-3">
-              <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-              <h4 className="font-serif text-xl font-bold text-emerald-950">
-                Consultation Session Confirmed
-              </h4>
-              <p className="text-xs text-emerald-800">
-                Booking Reference: <strong className="font-mono">{confirmedOrderId}</strong>. Soumyaa Naveen will connect shortly on WhatsApp to finalize your slot.
-              </p>
+          {/* WhatsApp Consultation Inquiry Flow */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              window.open(whatsAppHref, '_blank', 'noopener,noreferrer');
+            }}
+            className="p-5 rounded-3xl bg-white border border-[#EAE3D5] space-y-3.5 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-stone-900 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-amber-600" />
+                <span>Book Session</span>
+              </span>
+              <span className="text-xs font-mono font-bold text-amber-800">
+                {sessionAmount > 0 ? `₹${sessionAmount.toLocaleString('en-IN')}` : 'Custom Quote'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder="Customer Full Name"
+                value={bookingForm.name}
+                onChange={(e) => setBookingForm((f) => ({ ...f, name: e.target.value }))}
+                className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="email"
+                placeholder="Customer Email"
+                value={bookingForm.email}
+                onChange={(e) => setBookingForm((f) => ({ ...f, email: e.target.value }))}
+                className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="tel"
+                placeholder="WhatsApp / Phone Number"
+                value={bookingForm.contact}
+                onChange={(e) => setBookingForm((f) => ({ ...f, contact: e.target.value }))}
+                className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="date"
+                value={bookingForm.preferredDate}
+                onChange={(e) => setBookingForm((f) => ({ ...f, preferredDate: e.target.value }))}
+                className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <select
+              value={bookingForm.sessionType}
+              onChange={(e) => setBookingForm((f) => ({ ...f, sessionType: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 bg-white focus:outline-none focus:border-amber-500"
+            >
+              <option value="Online Video / WhatsApp Consultation">Online Video / WhatsApp Consultation</option>
+              <option value="In-Person Pune Sanctuary Visit">In-Person Pune Sanctuary Visit</option>
+              <option value="Remote Energy Healing & Voice Note">Remote Energy Healing &amp; Voice Note</option>
+            </select>
+
+            <textarea
+              rows={2}
+              placeholder="Share your intention, birth details (if numerology), or questions..."
+              value={bookingForm.notes}
+              onChange={(e) => setBookingForm((f) => ({ ...f, notes: e.target.value }))}
+              className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500 resize-none"
+            />
+
+            <div className="pt-1">
               <a
                 href={whatsAppHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider"
+                className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Send Slot Preference on WhatsApp</span>
+                <span>WhatsApp Inquiry</span>
               </a>
             </div>
-          ) : (
-            <form onSubmit={handleRazorpayBooking} className="p-5 rounded-3xl bg-white border border-[#EAE3D5] space-y-3.5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-stone-900 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-amber-600" />
-                  <span>Book Session</span>
-                </span>
-                <span className="text-xs font-mono font-bold text-amber-800">
-                  {sessionAmount > 0 ? `₹${sessionAmount.toLocaleString('en-IN')}` : 'Custom Quote'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Customer Full Name *"
-                  value={bookingForm.name}
-                  onChange={(e) => setBookingForm((f) => ({ ...f, name: e.target.value }))}
-                  className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
-                />
-                <input
-                  type="email"
-                  required
-                  placeholder="Customer Email *"
-                  value={bookingForm.email}
-                  onChange={(e) => setBookingForm((f) => ({ ...f, email: e.target.value }))}
-                  className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
-                />
-                <input
-                  type="tel"
-                  required
-                  placeholder="WhatsApp / Phone Number *"
-                  value={bookingForm.contact}
-                  onChange={(e) => setBookingForm((f) => ({ ...f, contact: e.target.value }))}
-                  className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
-                />
-                <input
-                  type="date"
-                  value={bookingForm.preferredDate}
-                  onChange={(e) => setBookingForm((f) => ({ ...f, preferredDate: e.target.value }))}
-                  className="px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <select
-                value={bookingForm.sessionType}
-                onChange={(e) => setBookingForm((f) => ({ ...f, sessionType: e.target.value }))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 bg-white focus:outline-none focus:border-amber-500"
-              >
-                <option value="Online Video / WhatsApp Consultation">Online Video / WhatsApp Consultation</option>
-                <option value="In-Person Pune Sanctuary Visit">In-Person Pune Sanctuary Visit</option>
-                <option value="Remote Energy Healing & Voice Note">Remote Energy Healing &amp; Voice Note</option>
-              </select>
-
-              <textarea
-                rows={2}
-                placeholder="Share your intention, birth details (if numerology), or questions..."
-                value={bookingForm.notes}
-                onChange={(e) => setBookingForm((f) => ({ ...f, notes: e.target.value }))}
-                className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:border-amber-500 resize-none"
-              />
-
-              {bookingError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  <span>{bookingError}</span>
-                </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                {sessionAmount > 0 && (
-                  <button
-                    type="submit"
-                    disabled={bookingStatus === 'processing'}
-                    className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-[#79539B] to-[#5B3B79] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-60"
-                  >
-                    {bookingStatus === 'processing' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <CreditCard className="w-4 h-4" />
-                    )}
-                    <span>
-                      {bookingStatus === 'processing'
-                        ? 'Initializing Razorpay...'
-                        : `Book & Pay ₹${sessionAmount.toLocaleString('en-IN')}`}
-                    </span>
-                  </button>
-                )}
-
-                <a
-                  href={whatsAppHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>WhatsApp Inquiry</span>
-                </a>
-              </div>
-            </form>
-          )}
+          </form>
         </motion.aside>
       </motion.div>
     </AnimatePresence>
