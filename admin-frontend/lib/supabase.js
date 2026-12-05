@@ -60,8 +60,8 @@ export function normalizeProduct(raw) {
   }));
 
   const sellingPrice = Number(raw.selling_price || raw.price || raw.base_price || 0);
-  const originalPrice = Number(raw.original_price || raw.originalPrice || (sellingPrice * 1.5));
-  const discountPercent = originalPrice > sellingPrice
+  const originalPrice = Number(raw.original_price || raw.originalPrice || 0);
+  const discountPercent = originalPrice > sellingPrice && sellingPrice > 0
     ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
     : Number(raw.discount_percentage || 0);
 
@@ -84,8 +84,8 @@ export function normalizeProduct(raw) {
     ...raw,
     id: raw.id,
     slug: raw.slug || (raw.name ? raw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `specimen-${raw.id}`),
-    name: raw.name || raw.title || 'Sacred Crystal Specimen',
-    title: raw.name || raw.title || 'Sacred Crystal Specimen',
+    name: raw.name || raw.title || '',
+    title: raw.name || raw.title || '',
     subtitle: raw.subtitle || raw.short_description || '',
     shortDescription: raw.short_description || raw.subtitle || '',
     short_description: raw.short_description || raw.subtitle || '',

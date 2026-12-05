@@ -30,21 +30,28 @@ const CRYSTAL_CHOOSES_POINTS = [
   "A destined soul connection, awakened by energy and delivered to your hands."
 ];
 
-const ABOUT_PRODUCT_POINTS = [
-  "Each crystal is hand-selected, cleared of dense energy, and cleansed before dispatch.",
-  "Infused with authentic Reiki to amplify natural universal life force vibrations.",
-  "Sealed with divine blessings to attract peace, protection, and abundance to your space.",
-  "Arrives energetically attuned and ready for immediate personal use without initial cleansing.",
-  "Perfect for deepening meditation, breathwork, and spiritual mindfulness routines.",
-  "Enhances manifestation practices by anchoring and projecting your focused personal intentions.",
-  "Aids in aligning chakras and dissolving stagnant emotional or physical blockages.",
-  "Neutralizes negative frequencies when placed on desks, altars, or room entryways.",
-  "Serves as a tactile daily pocket stone for stress relief, calm, and grounded energy.",
-  "Sustained easily by charging under the monthly full moon or resting on selenite."
-];
-
 export default function SpecimenDossier({ activeCrystal }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const isPopulated = (val) => {
+    if (val === null || val === undefined) return false;
+    const str = String(val).trim();
+    return str.length > 0 && str.toLowerCase() !== 'none' && str.toLowerCase() !== 'n/a';
+  };
+
+  const dynamicAboutPoints = activeCrystal
+    ? [
+        isPopulated(activeCrystal.shortDescription) && activeCrystal.shortDescription,
+        isPopulated(activeCrystal.healingCleansing || activeCrystal.healing_cleansing_instructions) &&
+          (activeCrystal.healingCleansing || activeCrystal.healing_cleansing_instructions),
+        isPopulated(activeCrystal.healingBenefits || activeCrystal.healing_benefits) &&
+          !isPopulated(activeCrystal.healingCleansing || activeCrystal.healing_cleansing_instructions) &&
+          (activeCrystal.healingBenefits || activeCrystal.healing_benefits),
+        isPopulated(activeCrystal.careInstructions || activeCrystal.care_instructions) &&
+          !isPopulated(activeCrystal.healingCleansing || activeCrystal.healing_cleansing_instructions) &&
+          (activeCrystal.careInstructions || activeCrystal.care_instructions),
+      ].filter(Boolean)
+    : [];
 
   return (
     <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
@@ -138,33 +145,32 @@ export default function SpecimenDossier({ activeCrystal }) {
             </ul>
           </div>
 
-          {/* BOX 2: ABOUT PRODUCT */}
-          <div className="glass-panel-3d p-6 sm:p-8 space-y-5 relative overflow-hidden shadow-xl border border-white/10">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-400/10 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
-                  <ShieldCheck className="w-4 h-4" />
+          {/* BOX 2: ABOUT PRODUCT (Rendered only when dynamic data exists) */}
+          {dynamicAboutPoints.length > 0 && (
+            <div className="glass-panel-3d p-6 sm:p-8 space-y-5 relative overflow-hidden shadow-xl border border-white/10">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-400/10 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-bold text-white tracking-wide text-3d-subtle">
+                    ABOUT PRODUCT
+                  </h3>
                 </div>
-                <h3 className="font-editorial text-xl sm:text-2xl font-bold text-white tracking-wide text-3d-subtle">
-                  ABOUT PRODUCT
-                </h3>
               </div>
-              <span className="text-[10px] font-mono tracking-widest text-emerald-300 uppercase font-bold px-3 py-1 rounded-full badge-3d">
-                AUTHENTIC REIKI PURITY
-              </span>
-            </div>
 
-            <ul className="space-y-3">
-              {ABOUT_PRODUCT_POINTS.map((point, idx) => (
-                <li key={idx} className="flex items-start gap-3 text-xs sm:text-sm font-sans-ui text-luxe-200 leading-relaxed">
-                  <span className="w-5 h-5 rounded-full bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-center flex-shrink-0 mt-0.5 text-emerald-400">
-                    <Check className="w-3 h-3 text-emerald-400" />
-                  </span>
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+              <ul className="space-y-3">
+                {dynamicAboutPoints.map((point, idx) => (
+                  <li key={idx} className="flex items-start gap-3 text-xs sm:text-sm font-sans-ui text-luxe-200 leading-relaxed">
+                    <span className="w-5 h-5 rounded-full bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-center flex-shrink-0 mt-0.5 text-emerald-400">
+                      <Check className="w-3 h-3 text-emerald-400" />
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* BOX 3: Social & Direct Connect Channels */}
           <div className="glass-panel-3d p-6 sm:p-8 space-y-5 relative overflow-hidden shadow-xl border border-white/10">

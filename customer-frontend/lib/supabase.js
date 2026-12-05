@@ -374,8 +374,8 @@ export async function saveProductToSupabase(productPayload) {
     }
 
     const sellingPrice = Number(productPayload.price || productPayload.selling_price || productPayload.base_price || 0);
-    const originalPrice = Number(productPayload.originalPrice || productPayload.original_price || (sellingPrice * 1.5));
-    const discountPercent = originalPrice > sellingPrice
+    const originalPrice = Number(productPayload.originalPrice || productPayload.original_price || 0);
+    const discountPercent = originalPrice > sellingPrice && sellingPrice > 0
       ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
       : Number(productPayload.discountPercent || productPayload.discount_percentage || 0);
 
@@ -399,7 +399,7 @@ export async function saveProductToSupabase(productPayload) {
       description: productPayload.description || '',
       healing_benefits: productPayload.healingBenefits || productPayload.healing_benefits || (Array.isArray(productPayload.vedicBenefits) ? productPayload.vedicBenefits.join('\n') : ''),
       care_instructions: productPayload.careInstructions || productPayload.care_instructions || '',
-      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || 'Authentic Natural Crystal & Sacredly Consecrated',
+      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || '',
       selling_price: sellingPrice,
       original_price: originalPrice,
       discount_percentage: discountPercent,

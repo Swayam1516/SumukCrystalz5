@@ -149,9 +149,11 @@ export default function ProductPreviewModal({ product, onClose }) {
             {/* Right: Product Details & Purchase Controls */}
             <div className="space-y-6">
               <div>
-                <span className="text-[11px] font-mono uppercase text-amber-700 tracking-widest font-bold">
-                  {product.category || 'Sacred Crystal Band'}
-                </span>
+                {product.category && product.category.toLowerCase() !== 'none' && (
+                  <span className="text-[11px] font-mono uppercase text-amber-700 tracking-widest font-bold">
+                    {product.category}
+                  </span>
+                )}
                 <h1 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 mt-1">
                   {product.name || product.title}
                 </h1>

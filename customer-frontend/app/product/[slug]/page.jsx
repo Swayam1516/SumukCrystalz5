@@ -1110,15 +1110,15 @@ export default function ProductDetailPage() {
 
 
 
-            {/* ABOUT PRODUCT — Zero Dummy Text, Empty/"None" Guarded */}
+            {/* ABOUT PRODUCT — Zero Hardcoded Badges, Purely Dynamic Fields Only */}
             {(() => {
               const featureBadges = [
-                product.isNewArrival && { label: 'New Arrival', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                product.isBestSeller && { label: 'Best Seller', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-                product.isLimitedEdition && { label: 'Limited Edition', cls: 'bg-purple-50 text-purple-800 border-purple-200' },
-                product.isPremiumCollection && { label: 'Premium Collection', cls: 'bg-stone-900 text-amber-300 border-amber-500/40' },
-                product.isFeatured && { label: 'Featured Showcase', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-                Boolean(product.isOnSale) && { label: 'On Sale', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+                Boolean(product.isNewArrival || product.new_arrival) && { label: 'New Arrival', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                Boolean(product.isBestSeller || product.bestseller) && { label: 'Best Seller', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                Boolean(product.isLimitedEdition || product.limited_edition) && { label: 'Limited Edition', cls: 'bg-purple-50 text-purple-800 border-purple-200' },
+                Boolean(product.isPremiumCollection || product.premium_collection) && { label: 'Premium Masterwork', cls: 'bg-stone-900 text-amber-300 border-amber-500/40' },
+                Boolean(product.isFeatured || product.featured) && { label: 'Featured Showcase', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+                Boolean(product.isOnSale || product.is_on_sale) && { label: 'On Sale', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
               ].filter(Boolean);
 
               const metadataItems = [
@@ -1140,6 +1140,10 @@ export default function ProductDetailPage() {
                   .filter(hasDisplayValue)
                   .join('\n\n');
               const showHealingCleansing = hasDisplayValue(combinedHealingCleansing);
+              const showDescription =
+                hasDisplayValue(product.description) &&
+                product.description !== product.shortDescription &&
+                product.description !== combinedHealingCleansing;
 
               const validAttrs = (product.customAttributes || product.custom_attributes || []).filter(
                 (attr) => attr && hasDisplayValue(attr.name) && hasDisplayValue(attr.values)
@@ -1149,7 +1153,9 @@ export default function ProductDetailPage() {
                 featureBadges.length === 0 &&
                 metadataItems.length === 0 &&
                 !showShortDesc &&
+                !showDescription &&
                 !showHealingCleansing &&
+                activeVariants.length === 0 &&
                 validAttrs.length === 0
               ) {
                 return null;
@@ -1191,12 +1197,37 @@ export default function ProductDetailPage() {
                     </div>
                   )}
 
+                  {showDescription && (
+                    <div className="space-y-1.5 pt-2 border-t border-[#EDE6DA]">
+                      <FormattedRichDescription content={product.description} />
+                    </div>
+                  )}
+
                   {showHealingCleansing && (
                     <div className="space-y-1.5 pt-2 border-t border-[#EDE6DA]">
                       <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#8C6208]">
                         Healing &amp; Cleansing Instructions
                       </h3>
                       <FormattedRichDescription content={combinedHealingCleansing} />
+                    </div>
+                  )}
+
+                  {activeVariants.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-[#EDE6DA]">
+                      <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#8C6208]">
+                        Available Variants
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {activeVariants.map((v, idx) => (
+                          <span
+                            key={v.id || idx}
+                            className="px-3 py-1.5 rounded-xl bg-[#FDFBF7] border border-[#EDE6DA] text-xs font-semibold text-[#1F1A15]"
+                          >
+                            {v.name || v.variant_name}
+                            {Number(v.price) > 0 ? ` — ₹${Number(v.price).toLocaleString('en-IN')}` : ''}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
 
