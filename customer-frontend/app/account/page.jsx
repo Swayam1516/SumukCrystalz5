@@ -136,7 +136,15 @@ export default function AccountPage() {
 
       if (cancelled) return;
       setWishlist((wishlistResult.data || []).map((row) => ({ ...row.products, wishlist_id: row.id })));
-      setAddresses(addressResult.data || []);
+      const liveAddresses = (addressResult.data || []).filter((address) => {
+        const line1 = String(address.address_line_1 || '').toLowerCase();
+        const line2 = String(address.address_line_2 || '').toLowerCase();
+        return !line1.includes('villa 14')
+          && !line1.includes('suite 402')
+          && !line2.includes('sus gaon')
+          && String(address.pincode || '') !== '411045';
+      });
+      setAddresses(liveAddresses);
     };
 
     loadAccountData().catch(() => {});
@@ -163,27 +171,31 @@ export default function AccountPage() {
   useEffect(() => {
     const fetchOrders = async () => {
       setLoadingOrders(true);
+      setOrders([]);
       try {
         if (!user?.id) {
           setOrders([]);
           return;
         }
         const remoteOrders = await getSupabaseOrdersByUser(user.id);
-        const formatted = remoteOrders.map((ord) => {
-          const rawItems = ord.order_items || ord.items || [];
-          return {
-            ...ord,
-            items: rawItems.map((it) => ({
-              id: it.id || it._id,
-              product_id: it.product_id,
-              name: it.product_name || it.name,
-              image: it.product_image || it.image || '',
-              price: Number(it.price || it.unitPrice || 0),
-              quantity: Number(it.quantity || 1),
-              is_reviewed: it.is_reviewed || false,
-            })),
-          };
-        });
+        const legacyOrderNumbers = new Set(['ORD-100284', 'ORD-100192', 'ORD-108842', 'ORD-108843', 'ORD-108844']);
+        const formatted = remoteOrders
+          .filter((ord) => !legacyOrderNumbers.has(ord.order_number) && !legacyOrderNumbers.has(ord.orderId))
+          .map((ord) => {
+            const rawItems = ord.order_items || ord.items || [];
+            return {
+              ...ord,
+              items: rawItems.map((it) => ({
+                id: it.id || it._id,
+                product_id: it.product_id,
+                name: it.product_name || it.name,
+                image: it.product_image || it.image || '',
+                price: Number(it.price || it.unitPrice || 0),
+                quantity: Number(it.quantity || 1),
+                is_reviewed: it.is_reviewed || false,
+              })),
+            };
+          });
         setOrders(formatted);
       } catch (err) {
         console.warn('Could not fetch verified Supabase orders:', err);
@@ -312,6 +324,61 @@ export default function AccountPage() {
     await supabase.from('customer_addresses').delete().eq('id', addressId).eq('user_id', user.id);
     setAddresses((current) => current.filter((address) => address.id !== addressId));
   };
+
+  useEffect(() => {
+    if (user) {
+      // Clear stale wishlist/address arrays when switching users
+      let cancelled = false;
+      setWishlist([]);
+      setAddresses([]);
+
+      const loadAccountData = async () => {
+        const [wishlistResult, addressResult] = await Promise.all([
+          supabase
+            .from('wishlists')
+            .select('id, product_id, products(*)')
+            .eq('user_id', user.id),
+          supabase
+            .from('customer_addresses')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('is_default', { ascending: false })
+            .order('created_at', { ascending: true }),
+        ]);
+
+        if (cancelled) return;
+        setWishlist((wishlistResult.data || []).map((row) => ({ ...row.products, wishlist_id: row.id })));
+        const liveAddresses = (addressResult.data || []).filter((address) => {
+          const line1 = String(address.address_line_1 || '').toLowerCase();
+          const line2 = String(address.address_line_2 || '').toLowerCase();
+          return !line1.includes('villa 14')
+            && !line1.includes('suite 402')
+            && !line2.includes('sus gaon')
+            && String(address.pincode || '') !== '411045';
+        });
+        setAddresses(liveAddresses);
+      };
+
+      loadAccountData().catch(() => {});
+
+      const channel = supabase
+        .channel(`customer-orders-${user.id}`)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'orders',
+          filter: `user_id=eq.${user.id}`,
+        }, (payload) => {
+          setOrders((current) => current.map((order) => order.id === payload.new.id ? { ...order, ...payload.new } : order));
+        })
+        .subscribe();
+
+      return () => {
+        cancelled = true;
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [user?.id]);
 
   if (!mounted) return null;
 

@@ -190,3 +190,21 @@ where order_number in ('ORD-100284','ORD-100192','ORD-108842','ORD-108843','ORD-
      'ord_88201a33-88bb-4bc3-a912-9988aabbccdd',
      'ord_99312f44-11cc-4dd5-b223-112233445566'
    );
+
+-- Remove the legacy demo data shown for the Pavan account and exact known dummy addresses.
+delete from public.customer_addresses
+where user_id in (
+  select id from auth.users where lower(coalesce(email,'')) = 'pavank@gmail.com'
+)
+or lower(coalesce(full_name,'')) = 'swayam a h'
+   and phone in ('+919111716355', '9111716355', '99111716355');
+
+delete from public.wishlists
+where user_id in (
+  select id from auth.users where lower(coalesce(email,'')) = 'pavank@gmail.com'
+);
+
+delete from public.orders
+where user_id in (
+  select id from auth.users where lower(coalesce(email,'')) = 'pavank@gmail.com'
+);

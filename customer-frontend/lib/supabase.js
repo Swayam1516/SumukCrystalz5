@@ -534,11 +534,11 @@ export const updateProductAvailabilityInSupabase = toggleProductStatusInSupabase
 export async function saveCustomerToSupabase(customer) {
     try {
         const payload = {
-            full_name: customer.fullName || customer.name || 'Valued Collector',
+            full_name: customer.fullName || customer.name || 'Customer',
             email: customer.email ? .toLowerCase().trim(),
             phone: customer.phone || '',
-            shipping_address: customer.shippingAddress || customer.address || {},
-            total_orders: customer.totalOrders || 1,
+            shipping_address: customer.shippingAddress || {},
+            total_orders: customer.totalOrders || 0,
             total_spent: customer.totalSpent || 0,
             updated_at: new Date().toISOString(),
         };
