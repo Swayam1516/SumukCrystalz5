@@ -2,28 +2,28 @@ import nodemailer from 'nodemailer';
 
 // Initialize Nodemailer Transport with Brevo SMTP
 function createEmailTransporter() {
-  const host = process.env.BREVO_SMTP_HOST || process.env.SMTP_HOST || 'smtp-relay.brevo.com';
-  const port = Number(process.env.BREVO_SMTP_PORT || process.env.SMTP_PORT || 587);
-  const user = process.env.EMAIL_USER || process.env.BREVO_SMTP_USER || process.env.SMTP_USER;
-  const pass = process.env.EMAIL_PASS || process.env.BREVO_SMTP_PASS || process.env.SMTP_PASS;
+    const host = process.env.BREVO_SMTP_HOST || process.env.SMTP_HOST || 'smtp-relay.brevo.com';
+    const port = Number(process.env.BREVO_SMTP_PORT || process.env.SMTP_PORT || 587);
+    const user = process.env.EMAIL_USER || process.env.BREVO_SMTP_USER || process.env.SMTP_USER;
+    const pass = process.env.EMAIL_PASS || process.env.BREVO_SMTP_PASS || process.env.SMTP_PASS;
 
-  if (!user || !pass || pass === 'mock_pass') {
+    if (!user || !pass || pass === 'mock_pass') {
+        return nodemailer.createTransport({
+            host: 'smtp.ethereal.email',
+            port: 587,
+            auth: { user: 'mock@ethereal.email', pass: 'mock_pass' },
+        });
+    }
+
     return nodemailer.createTransport({
-      host: 'smtp.ethereal.email',
-      port: 587,
-      auth: { user: 'mock@ethereal.email', pass: 'mock_pass' },
+        host,
+        port,
+        secure: false, // 587 uses STARTTLS
+        auth: { user, pass },
+        tls: {
+            rejectUnauthorized: false,
+        },
     });
-  }
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: false, // 587 uses STARTTLS
-    auth: { user, pass },
-    tls: {
-      rejectUnauthorized: false,
-    },
-  });
 }
 
 const mailTransport = createEmailTransporter();
@@ -35,7 +35,7 @@ const EMAIL_SENDER = `"${EMAIL_FROM_NAME}" <${EMAIL_FROM_ADDRESS}>`;
  * Shared Luxury Header
  */
 function getLuxuryEmailHeader() {
-  return `
+    return `
     <table width="100%" cellpadding="0" cellspacing="0" style="padding-bottom: 20px; border-bottom: 1px solid rgba(212,175,55,0.25);">
       <tr>
         <td align="left" style="vertical-align: middle;">
@@ -58,7 +58,7 @@ function getLuxuryEmailHeader() {
  * Shared Luxury Footer
  */
 function getLuxuryEmailFooter() {
-  return `
+    return `
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-top: 30px; padding-top: 25px; border-top: 1px solid rgba(212,175,55,0.2); text-align: center;">
       <tr>
         <td align="center">
@@ -83,7 +83,7 @@ function getLuxuryEmailFooter() {
  * Base Email Wrapper
  */
 function wrapEmailTemplate(content) {
-  return `
+    return `
 <!DOCTYPE html>
 <html>
 <head>
@@ -116,14 +116,14 @@ function wrapEmailTemplate(content) {
  * EMAIL 1: Welcome Email (New User Registration)
  */
 export function generateWelcomeEmailHtml(data) {
-  const customerName = data.customerName || data.fullName || data.name || 'Valued Customer';
-  const customerEmail = data.customerEmail || data.email;
-  const username = data.username || customerEmail?.split('@')[0] || customerName;
-  const registrationDate =
-    data.registrationDate ||
-    new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' });
+    const customerName = data.customerName || data.fullName || data.name || 'Valued Customer';
+    const customerEmail = data.customerEmail || data.email;
+    const username = data.username || customerEmail ? .split('@')[0] || customerName;
+    const registrationDate =
+        data.registrationDate ||
+        new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' });
 
-  const content = `
+    const content = `
     <!-- Title -->
     <div style="padding: 24px 0 16px;">
       <h2 style="margin: 0 0 8px; font-family: 'Cinzel', Georgia, serif; font-size: 20px; font-weight: bold; color: #FFFFFF;">
@@ -181,30 +181,30 @@ export function generateWelcomeEmailHtml(data) {
     </div>
   `;
 
-  return wrapEmailTemplate(content);
+    return wrapEmailTemplate(content);
 }
 
 /**
  * EMAIL 2: Order Confirmation Email
  */
 export function generateOrderConfirmationEmailHtml(order) {
-  const customerName = order.buyerName || order.shippingAddress?.fullName || 'Valued Collector';
-  const orderId = order.orderId || order._id || 'SC1025';
-  const paymentId = order.razorpayPaymentId || 'pay_RZP123456789';
-  const orderDate = new Date(order.paidAt || order.createdAt || Date.now()).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+    const customerName = order.buyerName || order.shippingAddress ? .fullName || 'Valued Collector';
+    const orderId = order.orderId || order._id || 'SC1025';
+    const paymentId = order.razorpayPaymentId || 'pay_RZP123456789';
+    const orderDate = new Date(order.paidAt || order.createdAt || Date.now()).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
 
-  const subtotal = Number(order.subtotal || order.total || 0);
-  const shippingFee = Number(order.shippingFee || 0);
-  const total = Number(order.total || subtotal + shippingFee);
-  const shipping = order.shippingAddress || {};
+    const subtotal = Number(order.subtotal || order.total || 0);
+    const shippingFee = Number(order.shippingFee || 0);
+    const total = Number(order.total || subtotal + shippingFee);
+    const shipping = order.shippingAddress || {};
 
-  const itemsHtml = (order.items || [])
-    .map(
-      (item) => `
+    const itemsHtml = (order.items || [])
+        .map(
+            (item) => `
       <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #161616; border: 1px solid #222222; border-radius: 12px; padding: 12px; margin-bottom: 8px;">
         <tr>
           <td width="60" style="vertical-align: middle;">
@@ -264,7 +264,7 @@ export function generateOrderConfirmationEmailHtml(order) {
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; color: #D4AF37; margin-bottom: 8px;">
       Your Items
     </div>
-    ${itemsHtml || '<p style="font-size:12px; color:#888;">Sacred Consecrated Specimen</p>'}
+    ${itemsHtml}
 
     <!-- Delivery Details Section -->
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; color: #D4AF37; margin: 18px 0 8px;">

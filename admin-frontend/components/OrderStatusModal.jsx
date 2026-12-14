@@ -15,7 +15,7 @@ export default function OrderStatusModal({
   if (!order) return null;
 
   const { token } = useAuthStore();
-  const [status, setStatus] = useState(order.order_status || order.status || 'pending');
+  const [status, setStatus] = useState(order.order_status || 'Confirmed');
   const [carrier, setCarrier] = useState(order.carrier || order.delivery_partner_name || '');
   const [trackingNumber, setTrackingNumber] = useState(order.tracking_number || order.awb_code || order.trackingNumber || '');
   const [saving, setSaving] = useState(false);
@@ -40,15 +40,13 @@ export default function OrderStatusModal({
           .update({
             status,
             order_status: status,
-            carrier: carrier.trim() || null,
-            delivery_partner_name: carrier.trim() || null,
+            courier_name: carrier.trim() || null,
             tracking_number: trackingNumber.trim() || null,
-            awb_code: trackingNumber.trim() || null,
+            status_updated_at: nowIso,
             updated_at: nowIso,
-            ...(status === 'confirmed' ? { confirmed_at: nowIso } : {}),
-            ...(status === 'delivered' ? { delivered_at: nowIso } : {}),
-            ...(status === 'shipped' || status === 'dispatched' ? { dispatched_at: nowIso } : {}),
-            ...(status === 'cancelled' ? { cancelled_at: nowIso } : {}),
+            ...(status === 'Delivered' ? { delivered_at: nowIso } : {}),
+            ...(status === 'Shipped' || status === 'In Transit' ? { dispatched_at: nowIso } : {}),
+            ...(status === 'Cancelled' ? { cancelled_at: nowIso } : {}),
           })
           .eq('id', orderId);
 
@@ -101,10 +99,10 @@ export default function OrderStatusModal({
             </div>
             <div>
               <h3 className="text-base font-serif font-bold text-slate-900">
-                Order #{order.order_number || order.orderId || 'ORD-001'}
+                Order #{order.order_number || order.orderId || '—'}
               </h3>
               <p className="text-xs text-slate-500">
-                {order.buyer_name || order.buyerName || 'Valued Customer'} • {order.buyer_email || order.buyerEmail}
+                {order.buyer_name || order.buyerName} • {order.buyer_email || order.buyerEmail}
               </p>
             </div>
           </div>
@@ -137,7 +135,7 @@ export default function OrderStatusModal({
           <div className="space-y-1">
             <span className="text-slate-500 font-medium block">Purchased Specimens:</span>
             {items.length === 0 ? (
-              <span className="text-slate-400 italic">Standard Crystal Specimen Masterwork</span>
+              <span className="text-slate-400 italic">No purchased items recorded</span>
             ) : (
               items.map((item, idx) => (
                 <div key={idx} className="flex justify-between text-slate-700 font-medium">
@@ -160,12 +158,13 @@ export default function OrderStatusModal({
               onChange={(e) => setStatus(e.target.value)}
               className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 cursor-pointer"
             >
-              <option value="pending">Pending Review</option>
-              <option value="confirmed">Payment Confirmed</option>
-              <option value="processing">Consecration &amp; Packing (Processing)</option>
-              <option value="shipped">Dispatched &amp; In Transit (Shipped)</option>
-              <option value="delivered">Delivered to Customer</option>
-              <option value="cancelled">Cancelled &amp; Refunded</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Processing">Processing</option>
+              <option value="Shipped">Shipped</option>
+              <option value="In Transit">In Transit</option>
+              <option value="Out for Delivery">Out for Delivery</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
             </select>
           </div>
 

@@ -186,7 +186,7 @@ function LoginFormContent() {
               window.location.href = 'http://localhost:3001';
             }, 1000);
           } else {
-            setSuccessMsg(`Welcome back, ${res?.user?.name || 'Patron'}!`);
+            setSuccessMsg(`Welcome back, ${res?.user?.name || 'Customer'}!`);
             setTimeout(() => {
               router.push('/account');
             }, 1000);
@@ -246,9 +246,9 @@ function LoginFormContent() {
               </h1>
               <p className="text-xs text-[#29242D]/60 mt-1 max-w-xs mx-auto">
                 {mode === 'login'
-                  ? 'Enter your patron credentials to access your consecrated crystal collection.'
+                  ? 'Enter your customer credentials to access your consecrated crystal collection.'
                   : mode === 'register'
-                  ? 'Create your dedicated patron account for consecrated orders and Vedic crystal attunements.'
+                  ? 'Create your dedicated customer account for consecrated orders and Vedic crystal attunements.'
                   : 'Provide your registered email to receive a secure recovery key.'}
               </p>
             </div>
@@ -397,7 +397,7 @@ function LoginFormContent() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="patron@sumukcrystalz5.com"
+                  placeholder="customer@example.com"
                   className="w-full bg-white/90 border border-[#EAE2F2] focus:border-[#79539B] focus:ring-2 focus:ring-[#79539B]/20 rounded-full pl-11 pr-4 py-3 text-sm text-[#29242D] placeholder-[#29242D]/40 focus:outline-none transition-all shadow-inner"
                 />
               </div>

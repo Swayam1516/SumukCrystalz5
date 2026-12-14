@@ -116,92 +116,19 @@ export default function CustomerAccountDashboard({ initialUser = null }) {
         avatar_url: effectiveProfile.avatar_url,
       });
 
-      // 3. Fetch Orders with Items
+      // 3. Fetch paid orders with line items — no mock records
       let userOrders = [];
       if (currentUser?.id) {
         const { orders: fetchedOrders } = await getUserOrdersWithItems(currentUser.id);
         userOrders = fetchedOrders || [];
       }
 
-      // If no orders found from Supabase, provide high-fidelity sample order data for instant visual preview
-      if (userOrders.length === 0) {
-        userOrders = [
-          {
-            id: 'ord_77492c10-91ae-4bf1-b9d2-7c6d1234abcd',
-            user_id: effectiveUserId,
-            status: 'delivered',
-            total_amount: 14500.00,
-            created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-            order_items: [
-              {
-                id: 'item_01',
-                product_id: 'prod_amethyst_01',
-                product_name: 'Celestial Amethyst Geode Cathedral 1.8kg',
-                product_image: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=500&auto=format&fit=crop&q=80',
-                price: 8500.00,
-                quantity: 1,
-                is_reviewed: false,
-              },
-              {
-                id: 'item_02',
-                product_id: 'prod_rosequartz_02',
-                product_name: 'Madagascar Raw Rose Quartz Harmony Obelisk',
-                product_image: 'https://images.unsplash.com/photo-1602173574767-37ac01994b2a?w=500&auto=format&fit=crop&q=80',
-                price: 6000.00,
-                quantity: 1,
-                is_reviewed: true,
-              },
-            ],
-          },
-          {
-            id: 'ord_88201a33-88bb-4bc3-a912-9988aabbccdd',
-            user_id: effectiveUserId,
-            status: 'shipped',
-            total_amount: 11200.00,
-            created_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-            order_items: [
-              {
-                id: 'item_03',
-                product_id: 'prod_pyrite_03',
-                product_name: 'Golden Pyrite Abundance Sphere 80mm',
-                product_image: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=500&auto=format&fit=crop&q=80',
-                price: 11200.00,
-                quantity: 1,
-                is_reviewed: false,
-              },
-            ],
-          },
-          {
-            id: 'ord_99312f44-11cc-4dd5-b223-112233445566',
-            user_id: effectiveUserId,
-            status: 'processing',
-            total_amount: 4500.00,
-            created_at: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
-            order_items: [
-              {
-                id: 'item_04',
-                product_id: 'prod_labradorite_04',
-                product_name: 'Spectral Aurora Labradorite Freeform',
-                product_image: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=500&auto=format&fit=crop&q=80',
-                price: 4500.00,
-                quantity: 1,
-                is_reviewed: false,
-              },
-            ],
-          },
-        ];
-      }
-
       setOrders(userOrders);
 
-      // 4. Fetch / Calculate Metrics
+      // 4. Fetch live metrics
       if (currentUser?.id) {
         const { metrics: metricsData } = await getUserAccountMetrics(currentUser.id);
-        if (metricsData) {
-          setMetrics(metricsData);
-        } else {
-          calculateLocalMetrics(userOrders);
-        }
+        setMetrics(metricsData || { totalOrders: 0, totalSpent: 0, totalReviews: 0, activeOrders: 0 });
       } else {
         calculateLocalMetrics(userOrders);
       }

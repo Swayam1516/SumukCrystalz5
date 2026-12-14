@@ -14,90 +14,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-// Curated authentic patron experiences with verified sacred purchases & consultations
-const CURATED_TESTIMONIALS = [
-  {
-    id: 't-1',
-    name: 'Dr. Aarav Sharma',
-    city: 'Bengaluru',
-    role: 'Cardiologist & Meditator',
-    offering: 'Consecrated 108 Clear Quartz Mala',
-    category: 'Sacred Jewellery & Attunement',
-    rating: 5,
-    quote:
-      'The energetic resonance of this consecrated mala is unlike anything I have encountered. The 432Hz attunement by Soumyaa Naveen creates an immediate stillness in my heart space before long surgical rotations.',
-    date: 'March 2026',
-    verified: true,
-  },
-  {
-    id: 't-2',
-    name: 'Priyanka Sengupta',
-    city: 'Kolkata',
-    role: 'Interior Architect',
-    offering: 'Amethyst Cathedral Geode & Vastu Consultation',
-    category: 'Home & Spatial Harmony',
-    rating: 5,
-    quote:
-      'We anchored the Amethyst geode in our studio’s North-East corner following Soumyaa’s spatial guidance. The shift was perceptible within hours — meetings feel calmer, creative blocks dissolved, and patrons remark on the serene air.',
-    date: 'February 2026',
-    verified: true,
-  },
-  {
-    id: 't-3',
-    name: 'Vikramaditya Rathore',
-    city: 'Jaipur',
-    role: 'Entrepreneur & Collector',
-    offering: 'Golden Pyrite Natural Wealth Specimen',
-    category: 'Raw Mineral Specimen',
-    rating: 5,
-    quote:
-      'After receiving synthetic-looking stones from various online sellers, finding Sumuk Crystalz 5 was a breath of fresh air. The raw cubic brassy brilliance of this Peruvian Pyrite is 100% untampered museum quality.',
-    date: 'April 2026',
-    verified: true,
-  },
-  {
-    id: 't-4',
-    name: 'Meera Krishnan',
-    city: 'Chennai',
-    role: 'Carnatic Vocalist',
-    offering: 'Madagascar Rose Quartz Heart Grid',
-    category: 'Heart Chakra Healing',
-    rating: 5,
-    quote:
-      'Every morning before riyaaz, sitting beside this glowing Rose Quartz brings profound warmth to my throat and Anahata chakras. The packaging was immaculate, accompanied by a handwritten Vedic blessing.',
-    date: 'January 2026',
-    verified: true,
-  },
-  {
-    id: 't-5',
-    name: 'Ananya Deshmukh',
-    city: 'Pune',
-    role: 'Yoga Acharya & Healer',
-    offering: 'Seven Chakra Alignment Disc Set',
-    category: 'Energy Systems',
-    rating: 5,
-    quote:
-      'I use these consecrated chakra stones during restorative savasana sessions. My practitioners consistently report feeling a soothing electric pulse. Sumuk Crystalz 5 is truly our chosen sacred source.',
-    date: 'February 2026',
-    verified: true,
-  },
-  {
-    id: 't-6',
-    name: 'Rohit Khandelwal',
-    city: 'Mumbai',
-    role: 'Creative Director',
-    offering: 'Black Tourmaline & Tiger’s Eye Protection Band',
-    category: 'Protection & Grounding',
-    rating: 5,
-    quote:
-      'Working in high-stress media environments often left me energetically depleted. Wearing this calibrated bead band has created a tangible boundary. I feel grounded, focused, and deeply shielded.',
-    date: 'March 2026',
-    verified: true,
-  },
-];
-
 export default function TestimonialSlideshow() {
-  const [testimonials, setTestimonials] = useState(CURATED_TESTIMONIALS);
+  const [testimonials, setTestimonials] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(0);
@@ -110,32 +28,31 @@ export default function TestimonialSlideshow() {
       try {
         if (!supabase) return;
         const { data, error } = await supabase
-          .from('reviews')
+          .from('product_reviews')
           .select('*')
+          .eq('status', 'approved')
           .order('created_at', { ascending: false })
           .limit(10);
 
         if (!error && data && data.length > 0 && isSubscribed) {
           const formatted = data.map((r, idx) => ({
             id: r.id || `live-${idx}`,
-            name: r.user_name || r.name || 'Sacred Patron',
-            city: r.city || 'Verified Buyer',
-            role: r.title || 'Crystal Patron',
-            offering: r.product_name || 'Sumuk Masterwork',
-            category: 'Patron Review',
+            name: r.customer_name || 'Customer',
+            city: 'Verified Buyer',
+            role: 'Verified Customer',
+            offering: r.title || 'Crystal Purchase',
+            category: 'Customer Review',
             rating: Number(r.rating || 5),
-            quote: r.comment || r.content || r.review_text || '',
+            quote: r.comment || '',
             date: r.created_at ? new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Verified',
             verified: true,
+            image_url: r.image_url || null,
           })).filter((item) => item.quote && item.quote.length > 10);
 
-          if (formatted.length > 0) {
-            // Prepend live reviews to curated showcase
-            setTestimonials([...formatted, ...CURATED_TESTIMONIALS]);
-          }
+          if (formatted.length > 0 && isSubscribed) setTestimonials(formatted);
         }
       } catch (err) {
-        // Fallback peacefully to curated patron stories
+        // Fallback remains empty when no approved reviews exist
       }
     }
 
@@ -180,12 +97,12 @@ export default function TestimonialSlideshow() {
     }
   };
 
-  const activeItem = testimonials[currentIndex] || CURATED_TESTIMONIALS[0];
+  const activeItem = testimonials[currentIndex] || {};
 
   return (
     <section
       className="relative z-20 my-12 sm:my-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 select-none"
-      aria-label="Patron Testimonials & Stories"
+      aria-label="Customer Testimonials & Stories"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -199,7 +116,7 @@ export default function TestimonialSlideshow() {
         <div>
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-sans uppercase tracking-widest text-[#792CA7] bg-[#F5EEFB] border border-[#E8D4F5] mb-3">
             <Sparkles className="w-3.5 h-3.5 text-[#B8860B]" />
-            <span>Patron Experiences &amp; Sacred Stories</span>
+            <span>Customer Experiences &amp; Sacred Stories</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1A1224] tracking-tight">
             Echoes of Transformation
@@ -289,7 +206,7 @@ export default function TestimonialSlideshow() {
                     {activeItem.verified && (
                       <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-sans font-semibold">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Verified Patron</span>
+                        <span>Verified Customer</span>
                       </span>
                     )}
                   </div>

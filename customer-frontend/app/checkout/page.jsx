@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCartStore } from '../../store/useCart';
 import { useAuthStore } from '../../store/useAuth';
-import { getSupabaseDeliverySettings } from '../../lib/supabase';
+import { getSupabaseDeliverySettings, supabase } from '../../lib/supabase';
 import { calculateDeliveryFee, DEFAULT_DELIVERY_SETTINGS } from '../../lib/shippingEngine';
 import {
   ShieldCheck,
@@ -106,9 +106,9 @@ export default function CheckoutPage() {
     phone: '',
     line1: '',
     line2: '',
-    city: 'Pune',
-    state: 'Maharashtra',
-    postalCode: '411001',
+    city: '',
+    state: '',
+    postalCode: '',
     country: 'India',
   });
 
@@ -137,6 +137,34 @@ export default function CheckoutPage() {
         phone: prev.phone || user.phone || '',
       }));
     }
+  }, [user]);
+
+  // Load the authenticated customer's default saved address and prefill checkout from Supabase
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from('customer_addresses')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (error) return;
+        const address = (data || []).find((row) => row.is_default) || data?.[0];
+        if (!address) return;
+        setFormData((prev) => ({
+          ...prev,
+          fullName: prev.fullName || address.full_name || '',
+          email: prev.email || address.email || user.email || '',
+          phone: prev.phone || address.phone || '',
+          line1: address.address_line_1 || '',
+          line2: address.address_line_2 || '',
+          city: address.city || '',
+          state: address.state || '',
+          postalCode: address.pincode || '',
+          country: address.country || 'India',
+        }));
+      });
   }, [user]);
 
   // Fetch live delivery settings directly from Supabase
@@ -250,6 +278,12 @@ export default function CheckoutPage() {
 
     if (!agreedUnboxingPolicy) {
       setErrorMessage('Please confirm and tick the compulsory unboxing video return policy checkbox to proceed.');
+      return;
+    }
+
+    if (!/^\d{10}$/.test(String(formData.phone).replace(/\D/g, '')) || !/^\d{6}$/.test(String(formData.postalCode).replace(/\D/g, ''))) {
+      setShowAddressDetails(true);
+      setErrorMessage('Phone must contain 10 digits and PIN code must contain 6 digits.');
       return;
     }
 

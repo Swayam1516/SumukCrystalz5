@@ -5,25 +5,25 @@ const paymentService = require('../services/paymentService');
  * Initializes official Razorpay Order for in-app Standard Checkout Popup
  */
 async function createOrder(req, res, next) {
-  try {
-    const { items, shippingAddress, buyerName, buyerEmail } = req.body;
-    const userId = req.user?.id;
+    try {
+        const { items, shippingAddress, buyerName, buyerEmail } = req.body;
+        const userId = req.user ? .id;
 
-    const result = await paymentService.createRazorpayOrder({
-      items,
-      shippingAddress,
-      buyerName,
-      buyerEmail,
-      userId,
-    });
+        const result = await paymentService.createRazorpayOrder({
+            items,
+            shippingAddress,
+            buyerName,
+            buyerEmail,
+            userId,
+        });
 
-    res.status(201).json({
-      success: true,
-      ...result,
-    });
-  } catch (err) {
-    next(err);
-  }
+        res.status(201).json({
+            success: true,
+            ...result,
+        });
+    } catch (err) {
+        next(err);
+    }
 }
 
 /**
@@ -31,33 +31,34 @@ async function createOrder(req, res, next) {
  * Cryptographically verifies Razorpay payment signature and fulfills order
  */
 async function verifyPayment(req, res, next) {
-  try {
-    const {
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-      orderId,
-      buyerName,
-      buyerEmail,
-      shippingAddress,
-      items,
-    } = req.body;
+    try {
+        const {
+            razorpay_order_id,
+            razorpay_payment_id,
+            razorpay_signature,
+            orderId,
+            buyerName,
+            buyerEmail,
+            shippingAddress,
+            items,
+        } = req.body;
 
-    const result = await paymentService.verifyAndFulfillPayment({
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-      orderId,
-      buyerName,
-      buyerEmail,
-      shippingAddress,
-      items,
-    });
+        const result = await paymentService.verifyAndFulfillPayment({
+            razorpay_order_id,
+            razorpay_payment_id,
+            razorpay_signature,
+            orderId,
+            buyerName,
+            buyerEmail,
+            shippingAddress,
+            items,
+            userId: req.user ? .id,
+        });
 
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
+        res.json(result);
+    } catch (err) {
+        next(err);
+    }
 }
 
 /**
@@ -65,24 +66,23 @@ async function verifyPayment(req, res, next) {
  * Verifies and handles server-to-server Razorpay webhooks
  */
 async function handleWebhook(req, res, next) {
-  try {
-    const signature = req.headers['x-razorpay-signature'];
-    const rawBuffer = req.rawBody
-      ? req.rawBody
-      : Buffer.isBuffer(req.body)
-      ? req.body
-      : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
+    try {
+        const signature = req.headers['x-razorpay-signature'];
+        const rawBuffer = req.rawBody ?
+            req.rawBody :
+            Buffer.isBuffer(req.body) ?
+            req.body :
+            Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
 
-    const result = await paymentService.processWebhookEvent(rawBuffer, signature);
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
+        const result = await paymentService.processWebhookEvent(rawBuffer, signature);
+        res.json(result);
+    } catch (err) {
+        next(err);
+    }
 }
 
 module.exports = {
-  createOrder,
-  verifyPayment,
-  handleWebhook,
+    createOrder,
+    verifyPayment,
+    handleWebhook,
 };
-

@@ -37,7 +37,7 @@ export default function OrderSuccessPage() {
       const count = 120;
       const defaults = {
         origin: { y: 0.6 },
-        colors: ['#E8C97C', '#D4AF37', '#9333EA', '#10B981', '#FFFFFF'],
+        colors: ['#E8C97K', '#D4AF37', '#9333EA', '#10B981', '#FFFFFF'],
       };
 
       function fire(particleRatio, opts) {
@@ -70,7 +70,23 @@ export default function OrderSuccessPage() {
       });
   }, [id, apiBase]);
 
-  const shipping = order?.shippingAddress || {};
+  const shipping = order?.shippingAddress || order?.shipping_address || {};
+  const shippingAddress = {
+    fullName: shipping.fullName || shipping.full_name || order?.buyer_name || '',
+    email: order?.buyer_email || shipping.email || '',
+    phone: shipping.phone || order?.buyer_phone || '',
+    line1: shipping.line1 || shipping.address_line_1 || '',
+    line2: shipping.line2 || shipping.address_line_2 || '',
+    city: shipping.city || '',
+    state: shipping.state || '',
+    postalCode: shipping.postalCode || shipping.pincode || '',
+    country: shipping.country || 'India',
+  };
+  const orderItems = order?.order_items || order?.items || [];
+  const subtotal = Number(order?.subtotal ?? 0);
+  const deliveryFee = Number(order?.delivery_fee ?? order?.shipping_fee ?? 0);
+  const totalPaid = Number(order?.total_amount ?? order?.total ?? subtotal + deliveryFee);
+  const paymentVerified = ['paid', 'verified'].includes(String(order?.payment_status || order?.status || '').toLowerCase());
 
   return (
     <div className="min-h-screen pb-24 text-white">
@@ -87,16 +103,16 @@ export default function OrderSuccessPage() {
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[#E8C97C] text-[11px] font-mono uppercase tracking-[0.2em] font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>AUTHENTICATED BY RAZORPAY &bull; CONSECRATION INITIATED</span>
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D7E9DF] border border-[#166534] text-[#14532D] text-[11px] font-mono uppercase tracking-[0.2em] font-semibold">
+            <Sparkles className="w-3.5 h-3.5 text-[#166534]" />
+            <span>{paymentVerified ? 'PAYMENT VERIFIED • ORDER CONFIRMED' : 'PAYMENT STATUS UNAVAILABLE'}</span>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-white tracking-wide">
-            Sacred Acquisition Confirmed
+          <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#1A1612] tracking-wide">
+            Your Order Has Been Confirmed!
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-300 max-w-xl mx-auto leading-relaxed font-sans-ui">
-            Thank you for honoring the sacred gemstone tradition. Your consecrated specimens are now registered in the Vedic gemological registry.
+          <p className="text-sm sm:text-base text-[#4B5563] max-w-xl mx-auto leading-relaxed font-sans-ui">
+            Thank you for your order. Your purchase has been securely registered and payment has been verified.
           </p>
         </div>
 
@@ -105,7 +121,7 @@ export default function OrderSuccessPage() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-white/10 gap-3">
             <div>
               <p className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">Sacred Order Number</p>
-              <p className="font-mono text-sm font-bold text-amber-300">{id}</p>
+              <p className="font-mono text-sm font-bold text-amber-300">{order?.order_number || id}</p>
             </div>
             <div className="text-left sm:text-right">
               <p className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">
@@ -113,7 +129,7 @@ export default function OrderSuccessPage() {
               </p>
               <p className="font-mono text-xs font-bold text-emerald-400 flex items-center gap-1.5 sm:justify-end">
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>{order?.razorpayPaymentId || 'Verified via Razorpay'}</span>
+                <span>{order?.razorpay_payment_id || 'Unavailable'}</span>
               </p>
             </div>
           </div>
@@ -160,7 +176,7 @@ export default function OrderSuccessPage() {
           <div className="lg:col-span-7 space-y-4">
             <div className="p-6 sm:p-7 rounded-[28px] bg-[#090812]/90 backdrop-blur-xl border border-amber-500/25 shadow-xl space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                <div className="flex items-center gap-2 text-[#E8C97C]">
+                <div className="flex items-center gap-2 text-[#E8C97K]">
                   <Award className="w-5 h-5" />
                   <h3 className="font-serif text-lg font-bold text-white">Acquired Masterworks</h3>
                 </div>
@@ -171,11 +187,16 @@ export default function OrderSuccessPage() {
 
               {/* Items */}
               <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                {(order?.items || [
-                  { name: 'Sacred Consecrated Specimen', quantity: 1, unitPrice: 1500, variantLabel: '8mm Regular' },
-                ]).map((item, idx) => (
+                {orderItems.length === 0 ? (
+                  <p className="text-xs text-neutral-400 py-4">No purchased items were found on this order.</p>
+                ) : orderItems.map((item, idx) => {
+                  const itemName = item.product_name || item.name || item.title;
+                  const variant = item.variant_label || item.variantLabel || '';
+                  const quantity = Number(item.quantity || 1);
+                  const unitPrice = Number(item.price || item.unit_price || item.unitPrice || 0);
+                  return (
                   <div
-                    key={idx}
+                    key={item.id || idx}
                     className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/[0.02] border border-white/10"
                   >
                     <div className="flex items-center gap-3">
@@ -183,42 +204,35 @@ export default function OrderSuccessPage() {
                         <Sparkles className="w-5 h-5" />
                       </div>
                       <div>
-                        <p className="text-xs font-serif font-bold text-white line-clamp-1">{item.name}</p>
+                        <p className="text-xs font-serif font-bold text-white line-clamp-1">{itemName}</p>
                         <p className="text-[10px] font-mono text-amber-300/80">
-                          Qty: {item.quantity || 1} {item.variantLabel && `• ${item.variantLabel}`}
+                          Qty: {quantity}{variant ? ` • ${variant}` : ''}
                         </p>
                       </div>
                     </div>
                     <span className="font-mono text-xs font-bold text-amber-300">
-                      ₹{Number((item.unitPrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}
+                      ₹{(unitPrice * quantity).toLocaleString('en-IN')}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Financial Breakdown */}
               <div className="space-y-2 pt-4 border-t border-white/10 text-xs text-neutral-300">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span className="font-mono">
-                    ₹{Number(order?.subtotal || order?.total || 1500).toLocaleString('en-IN')}
-                  </span>
+                  <span className="font-mono">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Insured Armored Delivery</span>
+                  <span>Delivery Fee</span>
                   <span className="font-mono text-emerald-400">
-                    {order?.shippingFee === 0 ? 'COMPLIMENTARY (₹0)' : `₹${order?.shippingFee || 0}`}
+                    {deliveryFee === 0 ? 'COMPLIMENTARY (₹0)' : `₹${deliveryFee.toLocaleString('en-IN')}`}
                   </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Gemological Provenance &amp; Sacred Attunement</span>
-                  <span className="font-mono text-amber-300">INCLUDED</span>
                 </div>
                 <div className="flex justify-between pt-3 border-t border-white/10 text-sm font-bold text-white">
-                  <span className="font-serif">Total Investment</span>
-                  <span className="font-mono text-xl text-[#E8C97C]">
-                    ₹{Number(order?.total || 1500).toLocaleString('en-IN')}
-                  </span>
+                  <span className="font-serif">Total Paid</span>
+                  <span className="font-mono text-xl text-[#E8C97K]">₹{totalPaid.toLocaleString('en-IN')}</span>
                 </div>
               </div>
             </div>
@@ -234,16 +248,18 @@ export default function OrderSuccessPage() {
               </div>
 
               <div className="space-y-1.5 text-xs text-neutral-300 leading-relaxed">
-                <p className="font-bold text-white text-sm">
-                  {order?.buyerName || shipping.fullName || 'Valued Collector'}
-                </p>
+                <p className="font-bold text-white text-sm">{shippingAddress.fullName || 'Customer'}</p>
                 <p className="font-mono text-[11px] text-neutral-400">
-                  {order?.buyerEmail || 'collector@sumuk-crystalz.com'} &bull; {shipping.phone || 'Phone verified'}
+                  {shippingAddress.email || order?.buyer_email || ''}{shippingAddress.phone ? ` • ${shippingAddress.phone}` : ''}
                 </p>
                 <p className="text-neutral-400 pt-1">
-                  {shipping.line1 || 'Indiranagar Sanctuary'} {shipping.line2 || ''}<br />
-                  {shipping.city || 'Bangalore'}, {shipping.state || 'Karnataka'} — {shipping.postalCode || '560038'}<br />
-                  {shipping.country || 'India'}
+                  {shippingAddress.line1}{shippingAddress.line2 ? ` ${shippingAddress.line2}` : ''}<br />
+                  {shippingAddress.city}, {shippingAddress.state} — {shippingAddress.postalCode}<br />
+                  {shippingAddress.country}
+                </p>
+                <p className="pt-2 text-[11px]">
+                  Courier: {order?.courier_name || 'Awaiting dispatch assignment'}<br />
+                  Tracking ID: {order?.tracking_number || 'Awaiting dispatch assignment'}
                 </p>
               </div>
 

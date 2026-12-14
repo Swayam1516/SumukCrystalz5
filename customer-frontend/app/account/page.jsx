@@ -8,7 +8,7 @@ import LuxuryInvoiceModal from '@/components/LuxuryInvoiceModal';
 import ProductReviewModal from '@/components/ProductReviewModal';
 import { useAuthStore } from '@/store/useAuth';
 import { useCartStore } from '@/store/useCart';
-import { getSupabaseOrdersByUser } from '@/lib/supabase';
+import { supabase, getSupabaseOrdersByUser } from '@/lib/supabase';
 import {
   Sparkles,
   Package,
@@ -82,8 +82,8 @@ export default function AccountPage() {
     name: '',
     phone: '',
     address: '',
-    city: 'Bengaluru',
-    state: 'Karnataka',
+    city: '',
+    state: '',
     pincode: '',
     isDefault: true,
   });
@@ -117,102 +117,87 @@ export default function AccountPage() {
     }
   }, [user]);
 
-  // Load wishlist from localStorage
+  // Load wishlist and saved addresses directly from Supabase and subscribe to live order updates
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sumuk_wishlist');
-      if (saved) {
-        setWishlist(JSON.parse(saved));
-      }
-    } catch (e) {}
-  }, []);
+    if (!user?.id) return;
 
-  // Fetch orders from Supabase & API & Local Storage
+    let cancelled = false;
+
+    const loadAccountData = async () => {
+      const [wishlistResult, addressResult] = await Promise.all([
+        supabase
+          .from('wishlists')
+          .select('id, product_id, products(*)')
+          .eq('user_id', user.id),
+        supabase
+          .from('customer_addresses')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('is_default', { ascending: false })
+          .order('created_at', { ascending: true }),
+      ]);
+
+      if (cancelled) return;
+      setWishlist((wishlistResult.data || []).map((row) => ({ ...row.products, wishlist_id: row.id })));
+      setAddresses(addressResult.data || []);
+    };
+
+    loadAccountData().catch(() => {});
+
+    const channel = supabase
+      .channel(`customer-orders-${user.id}`)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'orders',
+        filter: `user_id=eq.${user.id}`,
+      }, (payload) => {
+        setOrders((current) => current.map((order) => order.id === payload.new.id ? { ...order, ...payload.new } : order));
+      })
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
+  // Fetch paid/verified Supabase orders only
   useEffect(() => {
     const fetchOrders = async () => {
       setLoadingOrders(true);
       try {
-        let remoteOrders = [];
-
-        // 1. Fetch from Supabase directly
-        if (user) {
-          const supabaseOrders = await getSupabaseOrdersByUser(user.id || user._id, user.email);
-          if (supabaseOrders && supabaseOrders.length > 0) {
-            remoteOrders = supabaseOrders;
-          }
+        if (!user?.id) {
+          setOrders([]);
+          return;
         }
-
-        // 2. Fetch from Backend API if available
-        if (token && remoteOrders.length === 0) {
-          try {
-            const res = await fetch(`${API_BASE}/api/orders/my-orders`, {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (res.ok) {
-              const data = await res.json();
-              const apiOrders = Array.isArray(data) ? data : data.orders || [];
-              if (apiOrders.length > 0) {
-                remoteOrders = apiOrders;
-              }
-            }
-          } catch (e) {}
-        }
-
-        // 3. Fallback to Local Storage
-        let localOrders = [];
-        try {
-          const savedRaw = localStorage.getItem('sumuk_recent_orders');
-          if (savedRaw) {
-            localOrders = JSON.parse(savedRaw);
-          }
-        } catch (e) {}
-
-        // Merge & deduplicate orders by id / orderNumber
-        const combined = [...remoteOrders];
-        localOrders.forEach((loc) => {
-          const exists = combined.some(
-            (c) =>
-              (c.id && (c.id === loc.id || c.id === loc._id)) ||
-              (c._id && (c._id === loc.id || c._id === loc._id)) ||
-              (c.order_number && (c.order_number === loc.order_number || c.order_number === loc.orderId)) ||
-              (c.orderNumber && (c.orderNumber === loc.orderNumber || c.orderNumber === loc.orderId))
-          );
-          if (!exists) {
-            combined.push(loc);
-          }
-        });
-
-        // Ensure order_items or items array is populated for each order
-        const formatted = combined.map((ord) => {
-          const rawItems = ord.items || ord.order_items || [];
+        const remoteOrders = await getSupabaseOrdersByUser(user.id);
+        const formatted = remoteOrders.map((ord) => {
+          const rawItems = ord.order_items || ord.items || [];
           return {
             ...ord,
             items: rawItems.map((it) => ({
               id: it.id || it._id,
-              name: it.product_name || it.name || 'Sacred Crystal Specimen',
-              image: it.product_image || it.image || it.images?.[0] || '',
-              price: Number(it.price || it.unitPrice || 699),
+              product_id: it.product_id,
+              name: it.product_name || it.name,
+              image: it.product_image || it.image || '',
+              price: Number(it.price || it.unitPrice || 0),
               quantity: Number(it.quantity || 1),
               is_reviewed: it.is_reviewed || false,
-              selectedEnergization: it.selectedEnergization || false,
             })),
           };
         });
-
         setOrders(formatted);
       } catch (err) {
-        console.warn('Could not fetch remote orders, using local store:', err);
-        try {
-          const savedRaw = localStorage.getItem('sumuk_recent_orders');
-          if (savedRaw) setOrders(JSON.parse(savedRaw));
-        } catch (e) {}
+        console.warn('Could not fetch verified Supabase orders:', err);
+        setOrders([]);
       } finally {
         setLoadingOrders(false);
       }
     };
 
     fetchOrders();
-  }, [token, user]);
+  }, [user]);
 
   const handleCopyAwb = (awb) => {
     if (!awb) return;
@@ -227,71 +212,108 @@ export default function AccountPage() {
     setProfileMessage('');
 
     try {
-      if (token) {
-        await fetch(`${API_BASE}/api/auth/profile`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(profileData),
-        });
-      }
+      if (!user?.id) throw new Error('Please sign in before updating your profile.');
 
-      if (updateUser) {
-        updateUser(profileData);
-      }
+      const { error } = await supabase
+        .from('profiles')
+        .upsert({ id: user.id, full_name: profileData.name, phone: profileData.phone, updated_at: new Date().toISOString() })
+        .select()
+        .single();
+      if (error) throw error;
 
-      setProfileMessage('✨ Your Sanctuary Profile has been preserved.');
+      await supabase.auth.updateUser({ data: { full_name: profileData.name, name: profileData.name, phone: profileData.phone } });
+      if (updateUser) updateUser({ name: profileData.name, fullName: profileData.name, phone: profileData.phone });
+
+      setProfileMessage('Your customer profile has been saved.');
       setIsEditingProfile(false);
     } catch (err) {
-      setProfileMessage('Profile saved locally.');
-      setIsEditingProfile(false);
+      setProfileMessage(err.message || 'Unable to save profile.');
     } finally {
       setSavingProfile(false);
       setTimeout(() => setProfileMessage(''), 4000);
     }
   };
 
-  const handleRemoveFromWishlist = (productId) => {
-    const updated = wishlist.filter((item) => (item.id || item._id) !== productId);
-    setWishlist(updated);
-    localStorage.setItem('sumuk_wishlist', JSON.stringify(updated));
+  const handleRemoveFromWishlist = async (productId) => {
+    if (!user?.id) return;
+    await supabase.from('wishlists').delete().eq('user_id', user.id).eq('product_id', productId);
+    setWishlist((current) => current.filter((item) => (item.id || item._id) !== productId));
   };
 
   const handleMoveToCart = (item) => {
     addItem({
       ...item,
       quantity: 1,
-      selectedEnergization: true,
-      energizedPrice: item.energizedPrice || 100,
+      selectedEnergization: false,
     });
-    handleRemoveFromWishlist(item.id || item._id);
     openDrawer();
   };
 
-  const handleSaveAddress = (e) => {
+  const handleSaveAddress = async (e) => {
     e.preventDefault();
-    let updated;
-    if (editingAddressIndex !== null) {
-      updated = [...addresses];
-      updated[editingAddressIndex] = addressForm;
-    } else {
-      updated = [...addresses, addressForm];
+    if (!user?.id) return;
+
+    const phone = String(addressForm.phone || '').replace(/\D/g, '');
+    const pincode = String(addressForm.pincode || '').replace(/\D/g, '');
+    if (!/^\d{10}$/.test(phone) || !/^\d{6}$/.test(pincode)) {
+      setProfileMessage('Phone must be 10 digits and PIN code must be 6 digits.');
+      return;
     }
-    setAddresses(updated);
+
+    const payload = {
+      user_id: user.id,
+      label: addressForm.label,
+      full_name: addressForm.name,
+      phone,
+      email: user.email,
+      address_line_1: addressForm.address,
+      address_line_2: addressForm.addressLine2 || null,
+      city: addressForm.city,
+      state: addressForm.state,
+      pincode,
+      country: 'India',
+      is_default: addressForm.isDefault,
+    };
+
+    if (payload.is_default) {
+      await supabase.from('customer_addresses').update({ is_default: false }).eq('user_id', user.id);
+    }
+
+    const existing = editingAddressIndex !== null ? addresses[editingAddressIndex] : null;
+    const result = existing?.id
+      ? await supabase.from('customer_addresses').update(payload).eq('id', existing.id).eq('user_id', user.id).select().single()
+      : await supabase.from('customer_addresses').insert(payload).select().single();
+
+    if (result.error) {
+      setProfileMessage(result.error.message);
+      return;
+    }
+
+    const refreshed = await supabase
+      .from('customer_addresses')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('is_default', { ascending: false });
+    setAddresses(refreshed.data || []);
     setShowAddressModal(false);
     setEditingAddressIndex(null);
     setAddressForm({
-      label: 'Sacred Sanctuary',
-      name: '',
-      phone: '',
-      address: '',
-      city: 'Bengaluru',
-      state: 'Karnataka',
-      pincode: '',
-      isDefault: false,
+      label: 'Home', name: '', phone: '', address: '', addressLine2: '', city: '', state: '', pincode: '', isDefault: false,
     });
+  };
+
+  const handleSetDefaultAddress = async (addressId) => {
+    if (!user?.id) return;
+    await supabase.from('customer_addresses').update({ is_default: false }).eq('user_id', user.id);
+    await supabase.from('customer_addresses').update({ is_default: true }).eq('id', addressId).eq('user_id', user.id);
+    const refreshed = await supabase.from('customer_addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false });
+    setAddresses(refreshed.data || []);
+  };
+
+  const handleRemoveAddress = async (addressId) => {
+    if (!user?.id) return;
+    await supabase.from('customer_addresses').delete().eq('id', addressId).eq('user_id', user.id);
+    setAddresses((current) => current.filter((address) => address.id !== addressId));
   };
 
   if (!mounted) return null;
@@ -314,7 +336,7 @@ export default function AccountPage() {
                   <span>Sanctuary Customer Tier I</span>
                 </div>
                 <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-wide">
-                  {user ? user.name || 'Sacred Collector' : 'Collector Sanctuary'}
+                  {user ? user.name || 'Customer' : 'Customer Account'}
                 </h1>
                 <p className="text-xs sm:text-sm text-neutral-400 font-mono mt-1">
                   {user ? user.email : 'Sign in to access your consecrated orders & provenance vault'}
@@ -412,7 +434,7 @@ export default function AccountPage() {
                 >
                   <div className="flex items-center gap-3">
                     <User className="w-4 h-4" />
-                    <span>Collector Profile</span>
+                    <span>Customer Profile</span>
                   </div>
                   <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
                 </button>
@@ -427,7 +449,7 @@ export default function AccountPage() {
                 >
                   <div className="flex items-center gap-3">
                     <Heart className="w-4 h-4" />
-                    <span>Sacred Wishlist</span>
+                    <span>Wishlist</span>
                   </div>
                   {wishlist.length > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px]">
@@ -534,9 +556,9 @@ export default function AccountPage() {
                     <div className="py-16 text-center rounded-3xl bg-[#0e0a19] border border-white/10 p-8 space-y-4">
                       <Package className="w-12 h-12 text-neutral-600 mx-auto" />
                       <div className="space-y-1">
-                        <p className="font-serif text-lg font-bold text-white">No Orders Yet</p>
+                        <p className="font-serif text-lg font-bold text-white">No orders placed yet</p>
                         <p className="text-xs font-mono text-neutral-400 max-w-sm mx-auto">
-                          You have not placed any orders yet. Discover our rare crystals and personalized energization rituals.
+                          Visit the shop to place your first order.
                         </p>
                       </div>
                       <Link
@@ -550,22 +572,20 @@ export default function AccountPage() {
                   ) : (
                     <div className="space-y-6">
                       {orders.map((order, idx) => {
-                        const orderNum = order.orderNumber || order.order_number || order.razorpayOrderId || `ORD-${(order._id || order.id || idx).toString().slice(-6)}`;
-                        const orderDate = new Date(order.createdAt || order.created_at || Date.now()).toLocaleDateString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        });
+                        const orderNum = order.orderNumber || order.order_number || order.razorpay_order_id || 'Order number unavailable';
+                        const orderDate = order.createdAt || order.created_at
+                          ? new Date(order.createdAt || order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                          : 'Date unavailable';
                         const items = order.items || [];
-                        const status = order.status || 'paid';
-                        const awbNumber = order.awbNumber || order.shipping?.awb_code || order.shipping_address?.awb;
-
-                        // Timeline Step Calculation
+                        const status = String(order.order_status || order.status || 'Confirmed').toLowerCase();
+                        const awbNumber = order.tracking_number || order.awbNumber || order.shipping?.awb_code;
+                        const courierName = order.courier_name || 'Awaiting dispatch assignment';
+                        const totalAmount = Number(order.total_amount ?? order.total ?? 0);
                         const steps = [
                           { label: 'Order Confirmed', completed: true },
-                          { label: 'Vedic Consecration', completed: ['consecrated', 'shipped', 'delivered'].includes(status) },
-                          { label: 'Velvet Packaging', completed: ['shipped', 'delivered'].includes(status) },
-                          { label: 'In Transit', completed: ['shipped', 'delivered'].includes(status) },
+                          { label: 'Processing', completed: ['processing','shipped','in transit','out for delivery','delivered'].includes(status) },
+                          { label: 'Shipped', completed: ['shipped','in transit','out for delivery','delivered'].includes(status) },
+                          { label: 'Out for Delivery', completed: ['out for delivery','delivered'].includes(status) },
                           { label: 'Delivered', completed: status === 'delivered' },
                         ];
 
@@ -592,7 +612,7 @@ export default function AccountPage() {
                                   </span>
                                 </div>
                                 <p className="text-[11px] text-neutral-400 font-mono">
-                                  Placed on {orderDate} &bull; Total: <span className="text-amber-300 font-bold">₹{Number(order.total || 699).toLocaleString('en-IN')}</span>
+                                  Placed on {orderDate} • Total: <span className="text-amber-300 font-bold">₹{totalAmount.toLocaleString('en-IN')}</span>
                                 </p>
                               </div>
 
@@ -617,7 +637,7 @@ export default function AccountPage() {
                                   <Truck className="w-4 h-4 text-cyan-400" />
                                   <span>Courier Logistics (Shiprocket Verified)</span>
                                 </div>
-                                {awbNumber && (
+                                {awbNumber ? (
                                   <div className="flex items-center gap-2 text-[11px] font-mono">
                                     <span className="text-neutral-400">AWB:</span>
                                     <span className="text-cyan-300 font-bold">{awbNumber}</span>
@@ -631,7 +651,11 @@ export default function AccountPage() {
                                       ) : (
                                         <Copy className="w-3.5 h-3.5" />
                                       )}
-                                    </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="text-xs font-mono text-neutral-500">
+                                    {courierName}
                                   </div>
                                 )}
                               </div>
@@ -674,16 +698,10 @@ export default function AccountPage() {
 
                                       <div>
                                         <h4 className="font-serif text-sm font-bold text-white">
-                                          {item.name || 'Masterwork Crystal'}
+                                          {item.name || 'Product name unavailable'}
                                         </h4>
                                         <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-400 mt-0.5">
                                           <span>Qty: {item.quantity || 1}</span>
-                                          {item.selectedEnergization && (
-                                            <span className="text-amber-400 font-semibold flex items-center gap-1">
-                                              <Sparkles className="w-2.5 h-2.5" />
-                                              Vedic Consecrated
-                                            </span>
-                                          )}
                                         </div>
                                       </div>
                                     </div>
@@ -691,38 +709,40 @@ export default function AccountPage() {
                                     <div className="flex items-center gap-3 text-right">
                                       <div className="font-mono">
                                         <span className="text-sm font-bold text-amber-300">
-                                          ₹{(Number(item.price || 699) * Number(item.quantity || 1)).toLocaleString('en-IN')}
+                                          ₹{Number(item.price || item.selling_price || item.sellingPrice || 0).toLocaleString('en-IN')}
                                         </span>
                                       </div>
 
-                                      {status === 'delivered' && (
+                                      {status === 'delivered' ? (
                                         item.is_reviewed ? (
                                           <button
                                             disabled
                                             className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-mono font-bold bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 cursor-default opacity-80"
                                           >
                                             <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                                            <span>Reviewed</span>
+                                            <span>Review Submitted</span>
                                           </button>
                                         ) : (
                                           <button
                                             onClick={() => {
                                               setSelectedReviewItem({
-                                                id: item.id || item._id || `${order._id || order.id}-${itIdx}`,
-                                                product_id: item.productId || item.product_id || item._id,
-                                                product_name: item.name || item.product_name || 'Sacred Crystal',
-                                                product_image: item.image || item.images?.[0] || item.product_image,
-                                                price: item.price || 699,
+                                                id: item.id || item._id,
+                                                product_id: item.product_id,
+                                                product_name: item.name,
+                                                product_image: item.image,
+                                                price: item.price || 0,
                                               });
-                                              setSelectedReviewOrderId(order._id || order.id);
+                                              setSelectedReviewOrderId(order.id);
                                               setIsReviewModalOpen(true);
                                             }}
                                             className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-mono font-bold bg-gradient-to-r from-amber-400 to-amber-300 text-black hover:brightness-110 active:scale-95 transition shadow-sm"
                                           >
                                             <Star className="w-3 h-3 fill-black" />
-                                            <span>Write Review</span>
+                                            <span>Write Review &amp; Upload Photo</span>
                                           </button>
                                         )
+                                      ) : (
+                                        <span className="text-[10px] font-mono text-neutral-500">Review available after delivery</span>
                                       )}
                                     </div>
                                   </div>
@@ -741,7 +761,7 @@ export default function AccountPage() {
               {/* TAB 2: COLLECTOR PROFILE                                        */}
               {/* ============================================================== */}
               {activeTab === 'profile' && (
-                <div className="bg-[#0e0a19] rounded-3xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
+                <div className="bg-[#0e0a19] rounded-2xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
                   <div className="flex items-center justify-between border-b border-white/10 pb-5">
                     <div>
                       <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
@@ -894,7 +914,7 @@ export default function AccountPage() {
               {/* TAB 3: SACRED WISHLIST                                          */}
               {/* ============================================================== */}
               {activeTab === 'wishlist' && (
-                <div className="bg-[#0e0a19] rounded-3xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
+                <div className="bg-[#0e0a19] rounded-2xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
                   <div className="border-b border-white/10 pb-5">
                     <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
                       Sacred Wishlist
@@ -974,7 +994,7 @@ export default function AccountPage() {
               {/* TAB 4: SAVED SANCTUARIES (ADDRESSES)                            */}
               {/* ============================================================== */}
               {activeTab === 'addresses' && (
-                <div className="bg-[#0e0a19] rounded-3xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
+                <div className="bg-[#0e0a19] rounded-2xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
                   <div className="flex items-center justify-between border-b border-white/10 pb-5">
                     <div>
                       <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
@@ -993,8 +1013,8 @@ export default function AccountPage() {
                           name: user.name || '',
                           phone: user.phone || '',
                           address: '',
-                          city: 'Bengaluru',
-                          state: 'Karnataka',
+                          city: '',
+                          state: '',
                           pincode: '',
                           isDefault: addresses.length === 0,
                         });
@@ -1015,19 +1035,24 @@ export default function AccountPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {addresses.map((addr, idx) => (
                         <div
-                          key={idx}
+                          key={addr.id || idx}
                           className="p-5 rounded-2xl bg-[#090712] border border-white/10 space-y-2 relative"
                         >
-                          {addr.isDefault && (
+                          {addr.is_default && (
                             <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-mono font-bold uppercase">
-                              Primary Sanctuary
+                              Default Address
                             </span>
                           )}
                           <h4 className="font-serif text-sm font-bold text-white">{addr.label || 'Delivery Address'}</h4>
-                          <p className="text-xs font-mono text-neutral-300 font-bold">{addr.name} &bull; {addr.phone}</p>
+                          <p className="text-xs font-mono text-neutral-300 font-bold">{addr.full_name} • {addr.phone}</p>
                           <p className="text-xs font-mono text-neutral-400 leading-relaxed">
-                            {addr.address}, {addr.city}, {addr.state} — {addr.pincode}
+                            {addr.address_line_1}{addr.address_line_2 ? `, ${addr.address_line_2}` : ''}, {addr.city}, {addr.state} — {addr.pincode}
                           </p>
+                          <div className="flex flex-wrap gap-2 pt-2">
+                            <button type="button" onClick={() => { setEditingAddressIndex(idx); setAddressForm({ label: addr.label, name: addr.full_name, phone: addr.phone, address: addr.address_line_1, addressLine2: addr.address_line_2 || '', city: addr.city, state: addr.state, pincode: addr.pincode, isDefault: addr.is_default }); setShowAddressModal(true); }} className="px-3 py-1.5 rounded-lg border border-white/15 text-xs">Edit</button>
+                            {!addr.is_default && <button type="button" onClick={() => handleSetDefaultAddress(addr.id)} className="px-3 py-1.5 rounded-lg border border-amber-500/30 text-amber-300 text-xs">Set as Default</button>}
+                            <button type="button" onClick={() => handleRemoveAddress(addr.id)} className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs">Remove</button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1127,7 +1152,7 @@ export default function AccountPage() {
               {/* TAB 5: NOTIFICATIONS & VEDIC PREFERENCES                        */}
               {/* ============================================================== */}
               {activeTab === 'notifications' && (
-                <div className="bg-[#0e0a19] rounded-3xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
+                <div className="bg-[#0e0a19] rounded-2xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
                   <div className="border-b border-white/10 pb-5">
                     <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
                       Sacred Notifications &amp; Alerts
