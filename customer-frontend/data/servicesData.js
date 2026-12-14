@@ -591,21 +591,38 @@ export function normalizeService(raw) {
     ? raw.keywords
     : (Array.isArray(raw.keywordsList) ? raw.keywordsList : (extra.keywords || canonical.keywords || []));
 
+  const hasExplicitNullPrice = raw.price === null || raw.price === '';
+  const numericPrice = hasExplicitNullPrice
+    ? null
+    : Number(raw.price !== undefined ? raw.price : canonical.price || 0);
+  const priceDisplay = hasExplicitNullPrice
+    ? 'Contact for Pricing'
+    : raw.price_display ||
+      raw.priceDisplay ||
+      extra.priceDisplay ||
+      (raw.price !== undefined && raw.price !== null
+        ? `₹${Number(raw.price).toLocaleString('en-IN')}`
+        : canonical.priceDisplay || `₹${numericPrice}`);
+  const isActive =
+    raw.is_active !== undefined ? Boolean(raw.is_active) : (raw.status || canonical.status) !== 'currently unavailable';
+
   return {
     ...canonical,
     ...raw,
     id: raw.id || canonical.id,
     name: raw.name || raw.title || canonical.name,
     title: raw.title || raw.name || canonical.title,
-    shortTitle: raw.short_title || raw.shortTitle || canonical.shortTitle || raw.name,
+    shortTitle: raw.short_title || raw.shortTitle || canonical.shortTitle || raw.title || raw.name,
     badge: raw.badge || extra.badge || canonical.badge || 'Sacred Modality',
-    category: raw.category || canonical.category || 'readings',
-    price: Number(raw.price || canonical.price || 0),
-    priceDisplay: raw.price_display || raw.priceDisplay || extra.priceDisplay || canonical.priceDisplay || `₹${raw.price || canonical.price}`,
-    startingPrice: Number(raw.price || canonical.startingPrice || 0),
-    status: raw.status || canonical.status || 'available',
-    duration: raw.duration || extra.duration || canonical.duration || '20–30 Minutes',
-    format: raw.format || extra.format || canonical.format || 'Remote WhatsApp Consultation',
+    category: raw.category || canonical.category || 'holistic',
+    price: numericPrice,
+    priceDisplay,
+    startingPrice: numericPrice ?? 0,
+    image_url: raw.image_url || canonical.image_url || '',
+    is_active: isActive,
+    status: !isActive ? 'currently unavailable' : raw.status || canonical.status || 'available',
+    duration: raw.duration || extra.duration || canonical.duration || '45 mins • Online/In-Person',
+    format: raw.format || extra.format || canonical.format || raw.duration || 'Online / In-Person',
     tagline: raw.tagline || extra.tagline || canonical.tagline || '',
     description: raw.description || canonical.description || '',
     broadDescription: raw.broad_description || raw.broadDescription || extra.broadDescription || canonical.broadDescription || raw.description || '',

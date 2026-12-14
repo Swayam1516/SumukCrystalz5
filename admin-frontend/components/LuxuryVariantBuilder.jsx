@@ -121,6 +121,15 @@ export default function LuxuryVariantBuilder({
     }
   };
 
+  const handleSyncAllVariantsToBasePrice = () => {
+    const updated = variants.map((v) => ({
+      ...v,
+      price: Number(basePrice) || 0,
+      originalPrice: Number(baseOriginalPrice || basePrice) || 0,
+    }));
+    onChange(updated);
+  };
+
   // Delete variant
   const handleDeleteVariant = (index) => {
     const updated = variants.filter((_, i) => i !== index);
@@ -185,13 +194,24 @@ export default function LuxuryVariantBuilder({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleAddVariant}
-            className="px-4 py-2 bg-gradient-to-r from-[#D4AF37] to-[#B8860B] text-black font-semibold text-xs rounded-xl hover:brightness-110 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-[#D4AF37]/10"
-          >
-            <Plus className="w-4 h-4" /> Add Bespoke Variant
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {variants.length > 0 && (
+              <button
+                type="button"
+                onClick={handleSyncAllVariantsToBasePrice}
+                className="px-3.5 py-2 bg-stone-950 border border-[#D4AF37]/40 hover:border-[#D4AF37] text-[#F3E5AB] font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-[#D4AF37]" /> Sync ₹{basePrice} to All
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleAddVariant}
+              className="px-4 py-2 bg-gradient-to-r from-[#D4AF37] to-[#B8860B] text-black font-semibold text-xs rounded-xl hover:brightness-110 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-[#D4AF37]/10"
+            >
+              <Plus className="w-4 h-4" /> Add Bespoke Variant
+            </button>
+          </div>
         </div>
 
         {/* Preset Chips */}

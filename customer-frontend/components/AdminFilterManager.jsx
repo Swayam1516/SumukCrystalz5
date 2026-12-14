@@ -18,6 +18,7 @@ import {
   Tag,
   Hash,
   Compass,
+  ArrowRight,
   RefreshCw,
   Search,
   Filter,

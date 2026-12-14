@@ -23,7 +23,7 @@ const ProductSchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true, lowercase: true, index: true },
     subtitle: { type: String },
     category: { type: String, default: 'Energy Bands', index: true },
-    collection: { type: String, default: 'Masterworks Collection', index: true },
+    collection: { type: String, default: '', index: true },
     description: { type: String, required: true },
     shortDescription: { type: String },
 

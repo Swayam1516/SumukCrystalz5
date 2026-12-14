@@ -5,6 +5,7 @@ const { optionalAuth } = require('../middleware/auth');
 const { paymentLimiter } = require('../middleware/rateLimiter');
 
 router.post('/create-order', optionalAuth, paymentLimiter, paymentController.createOrder);
+router.post('/create-cod-order', optionalAuth, paymentLimiter, paymentController.createCodOrder);
 router.post('/verify', optionalAuth, paymentController.verifyPayment);
 router.post('/webhook', paymentController.handleWebhook);
 

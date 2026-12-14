@@ -29,8 +29,13 @@ router.patch('/services/:id', adminController.updateServiceStatus);
 router.get('/announcements', adminController.getAnnouncement);
 router.post('/announcements', adminController.saveAnnouncement);
 
-// Delivery & Logistics
+// Delivery & Store Settings
 router.get('/delivery-settings', adminController.getDeliverySettings);
 router.post('/delivery-settings', adminController.saveDeliverySettings);
+router.get('/store-settings', adminController.getDeliverySettings);
+router.post('/store-settings', adminController.saveDeliverySettings);
+
+// Media upload helper for admin buckets (store-banners, service-images, testimonials, brand-assets)
+router.post('/media/upload', adminController.uploadAdminMedia);
 
 module.exports = router;

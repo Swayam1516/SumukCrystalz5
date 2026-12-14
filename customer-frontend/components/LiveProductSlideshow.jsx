@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCartStore } from '../store/useCart';
 import { getSupabaseProducts } from '../lib/supabase';
-import { ENERGY_STONES_CATALOG } from '../data/energyStones';
 import { formatProductMultiTags } from '../lib/discoveryTaxonomy';
 import { crystalAudio } from '../utils/harmonicResonance';
 import {
@@ -24,7 +23,7 @@ import {
 } from 'lucide-react';
 
 export default function LiveProductSlideshow({ className = '' }) {
-  const [products, setProducts] = useState(ENERGY_STONES_CATALOG);
+  const [products, setProducts] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
@@ -94,19 +93,31 @@ export default function LiveProductSlideshow({ className = '' }) {
     e?.preventDefault();
     e?.stopPropagation();
     const prodId = product.id || product._id;
-    const price = Number(product.price || product.sellingPrice || product.selling_price || 699);
-    const origPrice = Number(product.originalPrice || product.original_price || price * 1.3);
+    const maxStock = Number(product.stockCount ?? 0);
+    if (maxStock <= 0) return;
+    const price = Number(product.selling_price ?? product.sellingPrice ?? product.price ?? 699);
+    const origPrice = Number(product.original_price ?? product.originalPrice ?? 0);
+    const matchingVariant =
+      product.variants?.[0] &&
+      Number(product.variants[0].selling_price ?? product.variants[0].price ?? price) === price
+        ? product.variants[0]
+        : null;
     const img = product.images?.[0] || product.heroImage || product.image || 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?auto=format&fit=crop&w=800&q=80';
 
     addItem({
       productId: prodId,
       id: prodId,
+      slug: product.slug,
       name: product.name,
       price: price,
       unitPrice: price,
+      selling_price: price,
       originalPrice: origPrice,
+      original_price: origPrice,
+      stockCount: maxStock,
       quantity: 1,
-      variantLabel: product.variants?.[0]?.name || product.beadSize || '8mm Regular Standard',
+      variantId: matchingVariant?.id || null,
+      variantLabel: matchingVariant?.name || product.beadSize || '',
       image: img,
     });
 
@@ -117,6 +128,10 @@ export default function LiveProductSlideshow({ className = '' }) {
     setTimeout(() => setQuickAddedId(null), 1800);
     openDrawer();
   };
+
+  if (!products || products.length === 0) {
+    return null;
+  }
 
   return (
     <div
@@ -138,7 +153,7 @@ export default function LiveProductSlideshow({ className = '' }) {
           </h2>
 
           <p className="text-xs sm:text-sm text-neutral-400 max-w-xl font-sans-ui">
-            Handcrafted natural gemstones, Vedic energy bands, and rare collector geodes sliding live from our consecrated sanctuary vault.
+            Handcrafted natural gemstones, Vedic energy bands, and rare collector geodes sliding live from our consecrated sanctuary collection.
           </p>
         </div>
 
@@ -194,9 +209,9 @@ export default function LiveProductSlideshow({ className = '' }) {
             const prodSlug = prod.slug || prodId;
             const prodImg = prod.images?.[0] || prod.heroImage || prod.image || 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?auto=format&fit=crop&w=800&q=80';
             const price = Number(prod.price || prod.sellingPrice || prod.selling_price || 699);
-            const origPrice = Number(prod.originalPrice || prod.original_price || price * 1.3);
+            const origPrice = Number(prod.originalPrice || prod.original_price || 0);
             const discount = prod.discountPercent || (origPrice > price ? Math.round(((origPrice - price) / origPrice) * 100) : 0);
-            const badge = prod.badge || (prod.isNewArrival ? 'New Arrival' : prod.isBestSeller ? 'Best Seller' : 'Sacred Masterwork');
+            const badge = prod.badge || (prod.isNewArrival ? 'New Arrival' : prod.isBestSeller ? 'Best Seller' : '');
             const multiTags = formatProductMultiTags(prod, 4);
 
             return (
@@ -218,16 +233,20 @@ export default function LiveProductSlideshow({ className = '' }) {
                   />
 
                   {/* Top Badges */}
-                  <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10">
-                    <span className="px-2 py-0.5 rounded-md bg-amber-500/90 text-black text-[9px] font-mono font-extrabold uppercase tracking-wider shadow-md">
-                      {badge}
-                    </span>
-                    {(prod.beadSize || prod.category) && (
-                      <span className="px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-md text-amber-300 text-[9px] font-mono border border-amber-500/30">
-                        {prod.beadSize || prod.category}
-                      </span>
-                    )}
-                  </div>
+                  {(badge || prod.beadSize || (prod.category && prod.category.toLowerCase() !== 'none')) && (
+                    <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10">
+                      {badge && (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-500/90 text-black text-[9px] font-mono font-extrabold uppercase tracking-wider shadow-md">
+                          {badge}
+                        </span>
+                      )}
+                      {(prod.beadSize || (prod.category && prod.category.toLowerCase() !== 'none' && prod.category)) && (
+                        <span className="px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-md text-amber-300 text-[9px] font-mono border border-amber-500/30">
+                          {prod.beadSize || prod.category}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Discount Pill */}
                   {discount > 0 && (
@@ -246,7 +265,7 @@ export default function LiveProductSlideshow({ className = '' }) {
                       {quickAddedId === prodId ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-black" />
-                          <span>Added to Vault!</span>
+                          <span>Added to Your Cart!</span>
                         </>
                       ) : (
                         <>
@@ -262,15 +281,26 @@ export default function LiveProductSlideshow({ className = '' }) {
                 <div className="p-4 sm:p-4.5 flex-1 flex flex-col justify-between space-y-3 bg-[#0d0b17]">
                   <div className="space-y-1.5">
                     {/* Rating */}
-                    <div className="flex items-center gap-1.5 text-xs text-amber-400">
-                      <div className="flex items-center">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star key={s} className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        ))}
+                    {Number(prod.rating) > 0 && (
+                      <div className="flex items-center gap-1.5 text-xs text-amber-400">
+                        <div className="flex items-center">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3 h-3 ${
+                                s <= Math.round(Number(prod.rating))
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-neutral-600'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-[11px] font-bold text-white">{Number(prod.rating).toFixed(1)}</span>
+                        {Number(prod.reviewsCount) > 0 && (
+                          <span className="text-[10px] text-neutral-400">({prod.reviewsCount})</span>
+                        )}
                       </div>
-                      <span className="text-[11px] font-bold text-white">{prod.rating || 5.0}</span>
-                      <span className="text-[10px] text-neutral-400">({prod.reviewsCount || 128})</span>
-                    </div>
+                    )}
 
                     {/* Title */}
                     <Link href={`/product/${prodSlug}`}>
@@ -280,9 +310,11 @@ export default function LiveProductSlideshow({ className = '' }) {
                     </Link>
 
                     {/* Subtitle */}
-                    <p className="text-[11px] text-neutral-400 line-clamp-1 font-sans-ui">
-                      {prod.subtitle || prod.shortDescription || prod.category || 'High-Vibrational Energy Specimen'}
-                    </p>
+                    {(prod.subtitle || prod.shortDescription || (prod.category && prod.category.toLowerCase() !== 'none')) && (
+                      <p className="text-[11px] text-neutral-400 line-clamp-1 font-sans-ui">
+                        {prod.subtitle || prod.shortDescription || prod.category}
+                      </p>
+                    )}
 
                     {/* Multi-Discovery Tags underneath title */}
                     <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px] font-sans-ui leading-tight text-amber-300/90">

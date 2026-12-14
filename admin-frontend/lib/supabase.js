@@ -54,39 +54,60 @@ export function normalizeProduct(raw) {
     selling_price: Number(v.selling_price || 0),
     originalPrice: Number(v.original_price || 0),
     original_price: Number(v.original_price || 0),
-    stock: Number(v.stock || 0),
+    stock: v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0,
     sku: v.sku || '',
     available: v.available !== false,
   }));
 
   const sellingPrice = Number(raw.selling_price || raw.price || raw.base_price || 0);
-  const originalPrice = Number(raw.original_price || raw.originalPrice || (sellingPrice * 1.5));
-  const discountPercent = originalPrice > sellingPrice
+  const originalPrice = Number(raw.original_price || raw.originalPrice || 0);
+  const discountPercent = originalPrice > sellingPrice && sellingPrice > 0
     ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
     : Number(raw.discount_percentage || 0);
+
+  let parsedCustomAttrs = [];
+  if (Array.isArray(raw.custom_attributes)) parsedCustomAttrs = raw.custom_attributes;
+  else if (Array.isArray(raw.customAttributes)) parsedCustomAttrs = raw.customAttributes;
+  else if (typeof raw.custom_attributes === 'string') {
+    try { parsedCustomAttrs = JSON.parse(raw.custom_attributes); } catch (_) { parsedCustomAttrs = []; }
+  }
+
+  const resolvedTotalStock = variantsList.length > 0
+    ? variantsList.reduce((sum, v) => sum + (Number(v.stock) || 0), 0)
+    : (raw.total_stock !== undefined && raw.total_stock !== null
+        ? Number(raw.total_stock)
+        : (raw.stock_quantity !== undefined && raw.stock_quantity !== null
+            ? Number(raw.stock_quantity)
+            : (raw.stockCount !== undefined && raw.stockCount !== null ? Number(raw.stockCount) : 0)));
 
   return {
     ...raw,
     id: raw.id,
     slug: raw.slug || (raw.name ? raw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `specimen-${raw.id}`),
-    name: raw.name || raw.title || 'Sacred Crystal Specimen',
-    title: raw.name || raw.title || 'Sacred Crystal Specimen',
-    subtitle: raw.short_description || raw.subtitle || '',
+    name: raw.name || raw.title || '',
+    title: raw.name || raw.title || '',
+    subtitle: raw.subtitle || raw.short_description || '',
     shortDescription: raw.short_description || raw.subtitle || '',
     short_description: raw.short_description || raw.subtitle || '',
     description: raw.description || '',
-    category: raw.category || 'Energy Bands',
-    collection: raw.collection || 'Masterworks Collection',
-    crystalType: raw.crystal_type || 'Pyrite',
-    crystal_type: raw.crystal_type || 'Pyrite',
+    category: raw.category || '',
+    collection: raw.collection || '',
+    crystalType: raw.crystal_type || '',
+    crystal_type: raw.crystal_type || '',
     zodiac: raw.zodiac || '',
-    chakra: raw.chakra || 'Crown & Third Eye',
+    chakra: raw.chakra || '',
+    element: raw.element || '',
+    healingCleansing:
+      raw.healing_cleansing_instructions ||
+      [raw.healing_benefits, raw.care_instructions].filter((v) => v && String(v).trim()).join('\n\n') ||
+      '',
+    healing_cleansing_instructions: raw.healing_cleansing_instructions || '',
     healingBenefits: raw.healing_benefits || '',
     healing_benefits: raw.healing_benefits || '',
     careInstructions: raw.care_instructions || '',
     care_instructions: raw.care_instructions || '',
-    authenticityInfo: raw.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
-    authenticity_info: raw.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
+    authenticityInfo: raw.authenticity_info || '',
+    authenticity_info: raw.authenticity_info || '',
     price: sellingPrice,
     sellingPrice,
     selling_price: sellingPrice,
@@ -94,13 +115,19 @@ export function normalizeProduct(raw) {
     original_price: originalPrice,
     discountPercent,
     discount_percentage: discountPercent,
-    badge: raw.bestseller ? 'BESTSELLER' : (raw.new_arrival ? 'NEW' : (raw.limited_edition ? 'LIMITED' : 'MASTERWORK')),
+    isOnSale: Boolean(raw.is_on_sale || raw.isOnSale),
+    isNewArrival: Boolean(raw.new_arrival || raw.isNewArrival),
+    isBestSeller: Boolean(raw.bestseller || raw.isBestSeller),
+    isLimitedEdition: Boolean(raw.limited_edition || raw.isLimitedEdition),
+    isPremiumCollection: Boolean(raw.premium_collection || raw.isPremiumCollection),
+    isFeatured: Boolean(raw.featured || raw.isFeatured),
+    badge: raw.bestseller ? 'BESTSELLER' : (raw.new_arrival ? 'NEW' : (raw.limited_edition ? 'LIMITED' : (raw.premium_collection ? 'PREMIUM' : ''))),
     badgeColor: raw.bestseller ? 'bg-[#B8860B] text-white' : 'bg-purple-900 text-white',
-    rating: 5.0,
-    reviewsCount: 108,
+    rating: Number(raw.rating || 0),
+    reviewsCount: Number(raw.reviewsCount || 0),
     active: raw.active !== false,
     isActive: raw.active !== false,
-    inStock: raw.active !== false,
+    inStock: raw.active !== false && resolvedTotalStock > 0,
     heroImage: imagesList[0],
     hero_image: imagesList[0],
     image: imagesList[0],
@@ -108,7 +135,11 @@ export function normalizeProduct(raw) {
     variants: variantsList,
     product_variants: variantsList,
     product_images: imagesList.map((url, idx) => ({ image_url: url, display_order: idx + 1 })),
-    stockCount: variantsList.length > 0 ? variantsList.reduce((sum, v) => sum + (v.stock || 0), 0) : 50,
+    stockCount: resolvedTotalStock,
+    totalStock: resolvedTotalStock,
+    total_stock: resolvedTotalStock,
+    customAttributes: parsedCustomAttrs,
+    custom_attributes: parsedCustomAttrs,
     assigned_filters: raw.assigned_filters || raw.assignedFilters || raw.tags || [],
     assignedFilters: raw.assigned_filters || raw.assignedFilters || raw.tags || [],
     tags: raw.assigned_filters || raw.assignedFilters || raw.tags || [],
@@ -141,27 +172,64 @@ export async function saveProductToSupabase(productPayload) {
 
     const heroImage = images[0] || productPayload.hero_image || productPayload.heroImage || productPayload.image || '';
 
+    const computedTotalStock =
+      Array.isArray(productPayload.variants) && productPayload.variants.length > 0
+        ? productPayload.variants.reduce(
+            (sum, v) => sum + (v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0),
+            0
+          )
+        : Math.max(
+            0,
+            parseInt(
+              productPayload.stockCount ?? productPayload.totalStock ?? productPayload.total_stock ?? 0,
+              10
+            ) || 0
+          );
+
+    const assignedFiltersList = Array.isArray(productPayload.assignedFilters)
+      ? productPayload.assignedFilters
+      : (Array.isArray(productPayload.assigned_filters) ? productPayload.assigned_filters : []);
+
+    const customAttrsList = Array.isArray(productPayload.customAttributes)
+      ? productPayload.customAttributes
+      : (Array.isArray(productPayload.custom_attributes) ? productPayload.custom_attributes : []);
+
+    const healingCleansingText =
+      productPayload.healingCleansing ||
+      productPayload.healing_cleansing_instructions ||
+      productPayload.healingBenefits ||
+      productPayload.healing_benefits ||
+      '';
+
     const productRecord = {
       name,
       slug,
-      category: productPayload.category || 'Energy Bands',
-      collection: productPayload.collection || 'Masterworks Collection',
-      crystal_type: productPayload.crystalType || productPayload.crystal_type || 'Pyrite',
+      category: productPayload.category || 'None',
+      collection: productPayload.collection || 'None',
+      crystal_type: productPayload.crystalType || productPayload.crystal_type || 'None',
       zodiac: productPayload.zodiac || '',
-      chakra: productPayload.chakra || 'Crown & Third Eye',
-      short_description: productPayload.shortDescription || productPayload.short_description || productPayload.subtitle || '',
+      chakra: productPayload.chakra || '',
+      element: productPayload.element || '',
+      subtitle: productPayload.subtitle || '',
+      short_description: productPayload.shortDescription || productPayload.short_description || '',
       description: productPayload.description || '',
-      healing_benefits: productPayload.healingBenefits || productPayload.healing_benefits || (Array.isArray(productPayload.vedicBenefits) ? productPayload.vedicBenefits.join('\n') : ''),
+      healing_cleansing_instructions: healingCleansingText,
+      healing_benefits: healingCleansingText,
       care_instructions: productPayload.careInstructions || productPayload.care_instructions || '',
-      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || '100% Certified Authentic Natural Crystal & Sacredly Consecrated',
+      authenticity_info: productPayload.authenticityInfo || productPayload.authenticity_info || '',
       selling_price: sellingPrice,
       original_price: originalPrice,
       discount_percentage: discountPercent,
-      featured: Boolean(productPayload.featured),
-      bestseller: Boolean(productPayload.bestseller),
-      new_arrival: Boolean(productPayload.newArrival || productPayload.new_arrival),
-      premium_collection: Boolean(productPayload.premiumCollection || productPayload.premium_collection),
-      limited_edition: Boolean(productPayload.limitedEdition || productPayload.limited_edition),
+      total_stock: computedTotalStock,
+      assigned_filters: assignedFiltersList,
+      tags: assignedFiltersList,
+      custom_attributes: customAttrsList,
+      featured: Boolean(productPayload.featured ?? productPayload.isFeatured),
+      bestseller: Boolean(productPayload.bestseller ?? productPayload.isBestSeller),
+      new_arrival: Boolean(productPayload.newArrival ?? productPayload.new_arrival ?? productPayload.isNewArrival),
+      premium_collection: Boolean(productPayload.premiumCollection ?? productPayload.premium_collection ?? productPayload.isPremiumCollection),
+      limited_edition: Boolean(productPayload.limitedEdition ?? productPayload.limited_edition ?? productPayload.isLimitedEdition),
+      is_on_sale: Boolean(productPayload.isOnSale ?? productPayload.is_on_sale),
       active: productPayload.active !== undefined ? Boolean(productPayload.active) : (productPayload.isActive !== undefined ? Boolean(productPayload.isActive) : true),
       hero_image: heroImage,
       updated_at: new Date().toISOString(),
@@ -223,13 +291,13 @@ export async function saveProductToSupabase(productPayload) {
           isCloudSaved = true;
           const productId = savedProduct.id;
 
-          // Sync Variants (explicitly check Supabase error, never use .catch() on builder)
-          if (productPayload.variants && Array.isArray(productPayload.variants) && productPayload.variants.length > 0) {
-            const { error: delVarErr } = await supabase.from('product_variants').delete().eq('product_id', productId);
-            if (delVarErr) {
-              console.warn('Supabase variant delete notice:', delVarErr.message);
-            }
+          // Always clear old variants first so removing all variants persists cleanly
+          const { error: delVarErr } = await supabase.from('product_variants').delete().eq('product_id', productId);
+          if (delVarErr) {
+            console.warn('Supabase variant delete notice:', delVarErr.message);
+          }
 
+          if (productPayload.variants && Array.isArray(productPayload.variants) && productPayload.variants.length > 0) {
             const variantsToInsert = productPayload.variants.map((v, i) => ({
               product_id: productId,
               variant_name: v.name || v.variant_name || 'Standard',
@@ -239,9 +307,9 @@ export async function saveProductToSupabase(productPayload) {
               color_finish: v.colorFinish || v.color_finish || '',
               selling_price: Number(v.price || v.selling_price || sellingPrice),
               original_price: Number(v.originalPrice || v.original_price || originalPrice),
-              stock: Number(v.stock || v.stockCount || 20),
+              stock: v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0,
               sku: v.sku || `${slug.toUpperCase()}-${i + 1}`,
-              available: v.available !== false,
+              available: v.available !== false && v.isAvailable !== false,
             }));
 
             const { error: insVarErr } = await supabase.from('product_variants').insert(variantsToInsert);
@@ -293,8 +361,9 @@ export async function saveProductToSupabase(productPayload) {
         bead_size: v.beadSize || v.bead_size || '',
         selling_price: Number(v.price || v.selling_price || sellingPrice),
         original_price: Number(v.originalPrice || v.original_price || originalPrice),
-        stock: Number(v.stock || v.stockCount || 20),
+        stock: v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0,
         sku: v.sku || `${slug.toUpperCase()}-${idx + 1}`,
+        available: v.available !== false && v.isAvailable !== false,
       })),
     });
 
@@ -392,22 +461,48 @@ export async function getSupabaseProductBySlug(slugOrId) {
 /**
  * Delete product and cascading variants / images from Supabase
  */
-export async function deleteProductFromSupabase(productId) {
+export async function deleteProductFromSupabase(productId, productSlug = '') {
   try {
-    if (!productId) throw new Error('Product ID is required.');
-    const { error } = await supabase.from('products').delete().eq('id', productId);
-    if (error) throw error;
+    if (!productId && !productSlug) throw new Error('Product ID is required.');
+    const idStr = String(productId || '').trim();
+    const slugStr = String(productSlug || '').trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr);
+
+    if (isUuid) {
+      // Remove child variants/images first to prevent foreign-key 400/409 errors
+      await Promise.allSettled([
+        supabase.from('product_variants').delete().eq('product_id', idStr),
+        supabase.from('product_images').delete().eq('product_id', idStr),
+      ]);
+
+      const { error } = await supabase.from('products').delete().eq('id', idStr);
+      if (error) {
+        // Fallback: if referenced by past orders/reviews, archive gracefully instead of throwing 400
+        if (error.code === '23503' || String(error.message || '').toLowerCase().includes('foreign key')) {
+          await supabase.from('products').update({ active: false, updated_at: new Date().toISOString() }).eq('id', idStr);
+        } else {
+          throw error;
+        }
+      }
+    } else if (slugStr || idStr) {
+      // Non-UUID local/catalog IDs cannot match UUID `id` column; match by `slug` only if present
+      const targetSlug = slugStr || idStr;
+      await supabase.from('products').delete().eq('slug', targetSlug);
+    }
+
     if (typeof window !== 'undefined') {
       try {
         const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-        const updated = stored.filter((p) => p.id !== productId && p.slug !== productId);
+        const updated = stored.filter(
+          (p) => p.id !== idStr && p.slug !== idStr && (!slugStr || (p.id !== slugStr && p.slug !== slugStr))
+        );
         localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
       } catch (_) {}
     }
     return { success: true, error: null };
   } catch (err) {
-    console.error('Delete product error:', err);
-    return { success: false, error: err.message || err };
+    console.warn('Delete product notice:', err?.message || err);
+    return { success: false, error: err?.message || String(err) };
   }
 }
 
@@ -416,19 +511,21 @@ export async function deleteProductFromSupabase(productId) {
  */
 export async function toggleProductStatusInSupabase(productId, active) {
   try {
+    const idStr = String(productId || '').trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr);
     const { data, error } = await supabase
       .from('products')
       .update({ active, updated_at: new Date().toISOString() })
-      .eq('id', productId)
+      .eq(isUuid ? 'id' : 'slug', idStr)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
-    const normalized = normalizeProduct(data);
+    const normalized = data ? normalizeProduct(data) : null;
     if (typeof window !== 'undefined') {
       try {
         const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-        const updated = stored.map((p) => (p.id === productId ? { ...p, active, isActive: active } : p));
+        const updated = stored.map((p) => (p.id === idStr || p.slug === idStr ? { ...p, active, isActive: active } : p));
         localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
       } catch (_) {}
     }
@@ -670,6 +767,11 @@ export async function updateServiceStatusInSupabase(serviceId, status) {
 
 export const DEFAULT_DELIVERY_SETTINGS = {
   id: 'global',
+  delivery_charges_enabled: true,
+  delivery_charge_amount: 80,
+  free_delivery_threshold: 5000,
+  free_threshold_enabled: false,
+  cod_enabled: false,
   origin_city: 'Pune',
   origin_state: 'Maharashtra',
   origin_lat: 18.5204,
@@ -680,36 +782,48 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   tier_2_fee: 100,
   interstate_fee: 150,
   free_shipping_threshold: 5000,
-  is_free_shipping_enabled: true,
+  is_free_shipping_enabled: false,
 };
 
 /**
- * Fetch delivery configuration from Supabase
+ * Fetch delivery & store configuration from Supabase (`store_settings` + `delivery_settings`)
  */
 export async function getSupabaseDeliverySettings() {
+  let merged = { ...DEFAULT_DELIVERY_SETTINGS };
+
   try {
-    const { data, error } = await supabase
-      .from('delivery_settings')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data: storeData }, { data: deliveryData }] = await Promise.all([
+      supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('delivery_settings').select('*').order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
 
-    if (error) throw error;
-
-    if (data) {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('sumuk_delivery_settings', JSON.stringify(data));
-        } catch (_) {}
-      }
-      return { ...DEFAULT_DELIVERY_SETTINGS, ...data };
+    if (deliveryData) {
+      merged = { ...merged, ...deliveryData };
     }
-  } catch (err) {
-    // Fallback gracefully
-  }
+    if (storeData) {
+      merged = {
+        ...merged,
+        delivery_charges_enabled: Boolean(storeData.delivery_charges_enabled),
+        delivery_charge_amount: Number(storeData.delivery_charge_amount ?? merged.delivery_charge_amount ?? 80),
+        free_delivery_threshold: Number(storeData.free_delivery_threshold ?? merged.free_shipping_threshold ?? 5000),
+        free_threshold_enabled: Boolean(storeData.free_threshold_enabled),
+        cod_enabled: Boolean(storeData.cod_enabled),
+        shipping_enabled: Boolean(storeData.delivery_charges_enabled),
+        shipping_fee: Number(storeData.delivery_charge_amount ?? 80),
+        free_shipping_threshold: Number(storeData.free_delivery_threshold ?? 5000),
+        is_free_shipping_enabled: Boolean(storeData.free_threshold_enabled),
+        updated_at: storeData.updated_at || merged.updated_at,
+      };
+    }
 
-  // Defensive fallback from localStorage
+    if ((storeData || deliveryData) && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('sumuk_delivery_settings', JSON.stringify(merged));
+      } catch (_) {}
+      return merged;
+    }
+  } catch (_) {}
+
   if (typeof window !== 'undefined') {
     try {
       const cached = localStorage.getItem('sumuk_delivery_settings');
@@ -717,53 +831,124 @@ export async function getSupabaseDeliverySettings() {
     } catch (_) {}
   }
 
-  return DEFAULT_DELIVERY_SETTINGS;
+  return merged;
 }
 
 /**
- * Update delivery configuration in Supabase
+ * Update delivery & store configuration in Supabase (`store_settings` & `delivery_settings`)
  */
 export async function updateSupabaseDeliverySettings(payload) {
-  const record = {
+  const now = new Date().toISOString();
+  const enabled = payload.delivery_charges_enabled !== undefined
+    ? Boolean(payload.delivery_charges_enabled)
+    : payload.shipping_enabled !== undefined
+    ? Boolean(payload.shipping_enabled)
+    : true;
+  const amount = Number(
+    payload.delivery_charge_amount !== undefined
+      ? payload.delivery_charge_amount
+      : payload.shipping_fee !== undefined
+      ? payload.shipping_fee
+      : 80
+  );
+  const threshold = Number(
+    payload.free_delivery_threshold ?? payload.free_shipping_threshold ?? 5000
+  );
+  const thresholdEnabled = Boolean(
+    payload.free_threshold_enabled !== undefined
+      ? payload.free_threshold_enabled
+      : payload.is_free_shipping_enabled
+  );
+  const codEnabled = Boolean(payload.cod_enabled);
+
+  const storeRecord = {
+    id: 1,
+    delivery_charges_enabled: enabled,
+    delivery_charge_amount: amount,
+    free_delivery_threshold: threshold,
+    free_threshold_enabled: thresholdEnabled,
+    cod_enabled: codEnabled,
+    updated_at: now,
+  };
+
+  const deliveryRecord = {
     id: 'global',
     origin_city: payload.origin_city || 'Pune',
     origin_state: payload.origin_state || 'Maharashtra',
     origin_lat: Number(payload.origin_lat || 18.5204),
     origin_lng: Number(payload.origin_lng || 73.8567),
     tier_1_max_km: Number(payload.tier_1_max_km || 50),
-    tier_1_fee: Number(payload.tier_1_fee || 50),
+    tier_1_fee: Number(payload.tier_1_fee ?? 50),
     tier_2_max_km: Number(payload.tier_2_max_km || 150),
-    tier_2_fee: Number(payload.tier_2_fee || 100),
-    interstate_fee: Number(payload.interstate_fee || 150),
-    free_shipping_threshold: Number(payload.free_shipping_threshold || 5000),
-    is_free_shipping_enabled: Boolean(payload.is_free_shipping_enabled),
-    updated_at: new Date().toISOString(),
+    tier_2_fee: Number(payload.tier_2_fee ?? 100),
+    interstate_fee: Number(payload.interstate_fee ?? 150),
+    free_shipping_threshold: threshold,
+    is_free_shipping_enabled: thresholdEnabled,
+    cod_enabled: codEnabled,
+    updated_at: now,
   };
 
+  const combined = {
+    ...deliveryRecord,
+    ...storeRecord,
+    shipping_enabled: enabled,
+    shipping_fee: amount,
+  };
+
+  let storeErr = null;
+  let schemaNeedsMigration = false;
   try {
-    const { data, error } = await supabase
-      .from('delivery_settings')
-      .upsert(record, { onConflict: 'id' })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_delivery_settings', JSON.stringify(data || record));
-      } catch (_) {}
+    const { error } = await supabase
+      .from('store_settings')
+      .upsert(storeRecord, { onConflict: 'id' });
+    if (error) {
+      const msg = String(error.message || '');
+      if (msg.includes('cod_enabled') || error.code === 'PGRST204' || error.code === '42703') {
+        schemaNeedsMigration = true;
+        const { cod_enabled: _omit, ...storeWithoutCod } = storeRecord;
+        const retryRes = await supabase
+          .from('store_settings')
+          .upsert(storeWithoutCod, { onConflict: 'id' });
+        if (retryRes.error) storeErr = retryRes.error;
+      } else {
+        storeErr = error;
+      }
     }
-
-    return { success: true, settings: data || record, error: null };
   } catch (err) {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sumuk_delivery_settings', JSON.stringify(record));
-      } catch (_) {}
-    }
-    return { success: true, settings: record, error: null };
+    storeErr = err;
   }
+
+  try {
+    const { cod_enabled: _omitDelivCod, ...deliveryBase } = deliveryRecord;
+    await supabase
+      .from('delivery_settings')
+      .upsert(deliveryBase, { onConflict: 'id' });
+  } catch (_) {}
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem('sumuk_delivery_settings', JSON.stringify(combined));
+    } catch (_) {}
+  }
+
+  if (storeErr) {
+    return {
+      success: false,
+      settings: combined,
+      error: storeErr.message || 'Run supabase-admin-storefront-controls.sql to create store_settings table.',
+    };
+  }
+
+  if (schemaNeedsMigration) {
+    return {
+      success: true,
+      settings: combined,
+      warning: 'Delivery settings saved, but cod_enabled column is missing in Supabase. Re-run supabase-admin-storefront-controls.sql to sync COD.',
+      error: null,
+    };
+  }
+
+  return { success: true, settings: combined, error: null };
 }
 
 /**
@@ -959,5 +1144,361 @@ export async function saveSupabaseStoreFilters(filters) {
  */
 export async function resetDefaultStoreFilters() {
   return saveSupabaseStoreFilters(DEFAULT_STORE_FILTERS);
+}
+
+/**
+ * ============================================================================
+ * 1. EVENT BANNERS MANAGEMENT (`event_banners`)
+ * ============================================================================
+ */
+export async function getAdminEventBanners() {
+  const { data, error } = await supabase
+    .from('event_banners')
+    .select('*')
+    .order('display_order', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveAdminEventBanner(banner) {
+  const payload = {
+    event_name: (banner.event_name || '').trim(),
+    title: (banner.title || '').trim(),
+    subtitle: (banner.subtitle || '').trim(),
+    cta_label: (banner.cta_label || 'Explore Collection').trim(),
+    cta_link: (banner.cta_link || '/shop').trim(),
+    image_url: (banner.image_url || '').trim(),
+    is_active: Boolean(banner.is_active),
+    display_order: Number(banner.display_order || 0),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (banner.id) {
+    const { data, error } = await supabase
+      .from('event_banners')
+      .update(payload)
+      .eq('id', banner.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  const { data, error } = await supabase
+    .from('event_banners')
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleAdminEventBanner(id, isActive) {
+  const { data, error } = await supabase
+    .from('event_banners')
+    .update({ is_active: Boolean(isActive), updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminEventBanner(id) {
+  const { error } = await supabase
+    .from('event_banners')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * ============================================================================
+ * 2. DYNAMIC SERVICES MANAGEMENT (`services`)
+ * ============================================================================
+ */
+export async function getAdminServicesFull() {
+  const { data, error } = await supabase
+    .from('services')
+    .select('*')
+    .order('display_order', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    ...row,
+    title: row.title || row.name || '',
+    is_active: row.is_active !== undefined ? Boolean(row.is_active) : row.status !== 'currently unavailable',
+  }));
+}
+
+export async function saveAdminService(service) {
+  const title = (service.title || service.name || '').trim();
+  const isActive = service.is_active !== false;
+  const priceValue =
+    service.contact_for_pricing || service.price === '' || service.price === null || service.price === undefined
+      ? null
+      : Number(service.price);
+
+  const payload = {
+    name: title,
+    title,
+    short_title: title.slice(0, 40),
+    description: (service.description || '').trim(),
+    tagline: (service.description || '').trim().slice(0, 140),
+    price: priceValue !== null && !Number.isNaN(priceValue) ? priceValue : null,
+    duration: (service.duration || '45 mins • Online/In-Person').trim(),
+    format: (service.duration || 'Online / In-Person').trim(),
+    image_url: (service.image_url || '').trim(),
+    is_active: isActive,
+    status: isActive ? 'available' : 'currently unavailable',
+    category: (service.category || 'holistic').trim(),
+    display_order: Number(service.display_order || 0),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (service.id) {
+    const { data, error } = await supabase
+      .from('services')
+      .update(payload)
+      .eq('id', service.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  const slugId =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 48) +
+    '-' +
+    Date.now().toString(36);
+
+  const { data, error } = await supabase
+    .from('services')
+    .insert({ id: slugId, ...payload })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleAdminService(id, isActive) {
+  const active = Boolean(isActive);
+  const { data, error } = await supabase
+    .from('services')
+    .update({
+      is_active: active,
+      status: active ? 'available' : 'currently unavailable',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminService(id) {
+  const { error } = await supabase
+    .from('services')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * ============================================================================
+ * 3. CUSTOMER TESTIMONIALS MANAGER (`testimonials`)
+ * ============================================================================
+ */
+export async function getAdminTestimonials() {
+  const { data, error } = await supabase
+    .from('testimonials')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveAdminTestimonial(item) {
+  const payload = {
+    customer_name: (item.customer_name || '').trim(),
+    category: (item.category || 'Product').trim(),
+    description: (item.description || '').trim(),
+    rating: Math.min(5, Math.max(1, Number(item.rating || 5))),
+    photo_url: (item.photo_url || '').trim(),
+    is_visible: item.is_visible !== false,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (item.id) {
+    const { data, error } = await supabase
+      .from('testimonials')
+      .update(payload)
+      .eq('id', item.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  const { data, error } = await supabase
+    .from('testimonials')
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleAdminTestimonial(id, isVisible) {
+  const { data, error } = await supabase
+    .from('testimonials')
+    .update({ is_visible: Boolean(isVisible), updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminTestimonial(id) {
+  const { error } = await supabase
+    .from('testimonials')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * ============================================================================
+ * 5. BRAND STORY EDITOR (`brand_story`)
+ * ============================================================================
+ */
+export const DEFAULT_BRAND_STORY = {
+  id: 1,
+  heading: 'Where Beauty Meets Sacred Intention.',
+  subtitle: 'The Story Behind Sumuk Crystalz 5',
+  body_content:
+    'Discover the passion, holistic healing mastery, and conscious energy alignment behind Sumuk Crystalz 5 and founder Soumyaa Naveen.\n\nEach mineral specimen at Sumuk Crystalz 5 is hand-selected for natural geological purity, vibrant aura resonance, and energetic clarity. Before leaving our sanctuary in Pune, every crystal undergoes gentle cleansing and Vedic mantra consecration so it arrives ready to support your space and daily intention.\n\nWhether you are welcoming an amethyst geode for quiet contemplation, a pyrite cluster for abundance focus, or a personalized healing consultation, our commitment remains rooted in authenticity, transparency, and heartfelt care for every customer.',
+  founder_note:
+    'Crystals are silent companions along your spiritual and everyday path. When chosen with clarity and consecrated with gratitude, they remind us of the steadiness already living within us. — Soumyaa Naveen',
+  hero_image_url: '/images/soumya-profile.jpeg',
+};
+
+export async function getAdminBrandStory() {
+  const { data, error } = await supabase
+    .from('brand_story')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? { ...DEFAULT_BRAND_STORY, ...data } : DEFAULT_BRAND_STORY;
+}
+
+export async function saveAdminBrandStory(story) {
+  const payload = {
+    id: 1,
+    heading: (story.heading || DEFAULT_BRAND_STORY.heading).trim(),
+    subtitle: (story.subtitle || DEFAULT_BRAND_STORY.subtitle).trim(),
+    body_content: (story.body_content || DEFAULT_BRAND_STORY.body_content).trim(),
+    founder_note: (story.founder_note || DEFAULT_BRAND_STORY.founder_note).trim(),
+    hero_image_url: (story.hero_image_url || DEFAULT_BRAND_STORY.hero_image_url).trim(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from('brand_story')
+    .upsert(payload, { onConflict: 'id' })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * ============================================================================
+ * 6. CUSTOMER PRODUCT REVIEWS & APPROVALS (`reviews`)
+ * ============================================================================
+ */
+export async function getAdminProductReviews(productsList = [], ordersList = []) {
+  const { data, error } = await supabase
+    .from('reviews')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((row) => {
+    const matchedProd = (Array.isArray(productsList) ? productsList : []).find(
+      (p) => row.product_id && String(p.id) === String(row.product_id)
+    );
+    const matchedOrd = (Array.isArray(ordersList) ? ordersList : []).find(
+      (o) =>
+        (row.order_id && String(o.id) === String(row.order_id)) ||
+        (row.order_number && String(o.order_number) === String(row.order_number))
+    );
+
+    let imgs = [];
+    if (Array.isArray(row.image_urls)) {
+      imgs = row.image_urls.filter(Boolean);
+    } else if (typeof row.image_urls === 'string') {
+      try {
+        const parsed = JSON.parse(row.image_urls);
+        if (Array.isArray(parsed)) imgs = parsed.filter(Boolean);
+      } catch (_) {}
+    }
+    if (imgs.length === 0 && row.photo_url) {
+      imgs = [row.photo_url];
+    }
+
+    return {
+      ...row,
+      productName: row.product_name || matchedProd?.name || 'Product',
+      productDisplayId: row.product_id || matchedProd?.id || 'N/A',
+      customerName: row.customer_name || row.user_name || matchedOrd?.buyer_name || 'Verified Customer',
+      customerEmail: row.customer_email || matchedOrd?.buyer_email || '',
+      orderDisplayId: row.order_number || matchedOrd?.order_number || row.order_id || 'N/A',
+      feedbackText: row.feedback || row.comment || '',
+      imageUrls: imgs.slice(0, 3),
+      status: String(row.status || 'pending').toLowerCase(),
+    };
+  });
+}
+
+export async function updateAdminProductReviewStatus(reviewId, nextStatus) {
+  const cleanStatus = ['approved', 'rejected', 'pending'].includes(String(nextStatus).toLowerCase())
+    ? String(nextStatus).toLowerCase()
+    : 'pending';
+
+  const { data, error } = await supabase
+    .from('reviews')
+    .update({ status: cleanStatus, updated_at: new Date().toISOString() })
+    .eq('id', reviewId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminProductReview(reviewId) {
+  const { error } = await supabase
+    .from('reviews')
+    .delete()
+    .eq('id', reviewId);
+  if (error) throw error;
+  return true;
 }
 

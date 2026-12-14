@@ -12,6 +12,13 @@
 
 export const DEFAULT_DELIVERY_SETTINGS = {
   id: 'global',
+  delivery_charges_enabled: true,
+  delivery_charge_amount: 80,
+  free_delivery_threshold: 5000,
+  free_threshold_enabled: false,
+  shipping_enabled: true,
+  shipping_fee: 80,
+  currency: 'INR',
   origin_city: 'Pune',
   origin_state: 'Maharashtra',
   origin_lat: 18.5204,
@@ -22,7 +29,7 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   tier_2_fee: 100,
   interstate_fee: 150,
   free_shipping_threshold: 5000,
-  is_free_shipping_enabled: true,
+  is_free_shipping_enabled: false,
 };
 
 // Known coordinate reference points for major Indian postal zones & Maharashtra hubs
@@ -202,6 +209,79 @@ export async function calculateDeliveryFee(
   customSettings = DEFAULT_DELIVERY_SETTINGS
 ) {
   const settings = { ...DEFAULT_DELIVERY_SETTINGS, ...customSettings };
+
+  // Master Shipping Switch: When delivery charges are OFF, free shipping everywhere
+  if (
+    settings.delivery_charges_enabled === false ||
+    settings.delivery_charges_enabled === 'false' ||
+    settings.shipping_enabled === false ||
+    settings.shipping_enabled === 'false'
+  ) {
+    return {
+      valid: true,
+      pincode: pincode || '',
+      city: 'Sanctuary Destination',
+      state: 'India',
+      distanceKm: 0,
+      isInterstate: false,
+      tierName: 'Free Delivery',
+      estimatedDays: '3-5 Working Days',
+      baseFee: 0,
+      fee: 0,
+      isFree: true,
+      freeThreshold: 0,
+    };
+  }
+
+  // Optional Free Delivery Threshold
+  const thresholdEnabled = Boolean(
+    settings.free_threshold_enabled !== undefined
+      ? settings.free_threshold_enabled
+      : settings.is_free_shipping_enabled
+  );
+  const freeThreshold = Number(
+    settings.free_delivery_threshold ?? settings.free_shipping_threshold ?? 5000
+  );
+  if (thresholdEnabled && Number(subtotal) >= freeThreshold) {
+    return {
+      valid: true,
+      pincode: pincode || '',
+      city: 'Sanctuary Destination',
+      state: 'India',
+      distanceKm: 0,
+      isInterstate: false,
+      tierName: `Free Delivery (Orders ≥ ₹${freeThreshold.toLocaleString('en-IN')})`,
+      estimatedDays: '3-5 Working Days',
+      baseFee: 0,
+      fee: 0,
+      isFree: true,
+      freeThreshold,
+    };
+  }
+
+  // When delivery charges are ON with configured standard charge amount
+  const configuredFeeRaw =
+    settings.delivery_charge_amount !== undefined && settings.delivery_charge_amount !== null
+      ? settings.delivery_charge_amount
+      : settings.shipping_fee;
+  if (configuredFeeRaw !== undefined && configuredFeeRaw !== null) {
+    const configuredFee = Math.max(0, Number(configuredFeeRaw));
+    return {
+      valid: true,
+      pincode: pincode || '',
+      city: 'Sanctuary Destination',
+      state: 'India',
+      distanceKm: 0,
+      isInterstate: false,
+      tierName: 'Standard Insured Delivery',
+      estimatedDays: '3-5 Working Days',
+      baseFee: configuredFee,
+      fee: configuredFee,
+      isFree: configuredFee === 0,
+      freeThreshold,
+    };
+  }
+
   const originLat = Number(settings.origin_lat || 18.5204);
   const originLng = Number(settings.origin_lng || 73.8567);
   const originState = (settings.origin_state || 'Maharashtra').toLowerCase();
@@ -213,7 +293,7 @@ export async function calculateDeliveryFee(
       message: geo.message || 'Invalid PIN code',
       fee: Number(settings.interstate_fee || 150),
       tierName: 'Standard Shipping',
-      estimatedDays: '3-5 Business Days',
+      estimatedDays: '6-8 Working Days',
       isFree: false,
     };
   }
@@ -227,29 +307,29 @@ export async function calculateDeliveryFee(
 
   let baseTierFee = Number(settings.interstate_fee || 150);
   let tierName = 'Interstate Express';
-  let estimatedDays = '3-5 Business Days';
+  let estimatedDays = '6-8 Working Days';
 
   if (!isInterstate) {
     // Within Maharashtra
     if (distance <= Number(settings.tier_1_max_km || 50)) {
       baseTierFee = Number(settings.tier_1_fee || 50);
       tierName = `Tier 1: ${settings.origin_city || 'Pune'} Local (≤ ${settings.tier_1_max_km} km)`;
-      estimatedDays = '1-2 Business Days';
+      estimatedDays = '6-8 Working Days';
     } else if (distance <= Number(settings.tier_2_max_km || 150)) {
       baseTierFee = Number(settings.tier_2_fee || 100);
       tierName = `Tier 2: Maharashtra Regional (≤ ${settings.tier_2_max_km} km)`;
-      estimatedDays = '2-3 Business Days';
+      estimatedDays = '6-8 Working Days';
     } else {
       // Over Tier 2 limit within state
       baseTierFee = Number(settings.interstate_fee || 150);
       tierName = `Maharashtra Outer Region (${distance} km)`;
-      estimatedDays = '3-4 Business Days';
+      estimatedDays = '6-8 Working Days';
     }
   } else {
     // Interstate outside origin state
     baseTierFee = Number(settings.interstate_fee || 150);
     tierName = `Interstate: ${geo.state}`;
-    estimatedDays = '3-5 Business Days';
+    estimatedDays = '6-8 Working Days';
   }
 
   const finalFee = isFreeEligible ? 0 : baseTierFee;

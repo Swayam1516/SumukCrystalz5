@@ -1,20 +1,20 @@
 /**
  * ============================================================================
- * SUMUK CRYSTALZ 5 — LUXURY PDF & PRINTABLE REPORT ENGINE
+ * SUMUK CRYSTALZ 5 — REAL PDF GENERATOR ENGINE (jsPDF + jspdf-autotable)
  * ============================================================================
- * Generates high-fidelity business reports, customer profiles, order histories,
- * and date-wise financial dossiers with official Sumuk Crystalz5 branding.
- * Uses native vector HTML/CSS print engine with ₹ Indian currency support,
- * automatic pagination, header/footer, and auto-print/download dialog.
+ * Generates & downloads real multi-page vector `.pdf` files directly on click
+ * without relying on browser popups or window.print() dialogs.
  */
 
-// Helper to format currency in Indian numbering system
-function formatINR(amount) {
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+// Format INR using ASCII-safe "Rs." prefix so standard PDF fonts never garble ₹ glyphs
+function formatINRForPdf(amount) {
   const num = Number(amount || 0);
-  return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return 'Rs. ' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
-// Helper to format date in Indian Standard Time (IST)
 function formatISTDate(dateInput) {
   if (!dateInput) return 'N/A';
   try {
@@ -50,332 +50,124 @@ function formatISTDateTime(dateInput) {
   }
 }
 
-// Common CSS Styles for Luxury PDF Documents
-const REPORT_BASE_STYLES = `
-  @page {
-    size: A4 portrait;
-    margin: 14mm 12mm 16mm 12mm;
-  }
-  * {
-    box-sizing: border-box;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: #1e293b;
-    background-color: #ffffff;
-    margin: 0;
-    padding: 0;
-    font-size: 11px;
-    line-height: 1.45;
-  }
-  .report-header {
-    border-bottom: 2px solid #b45309;
-    padding-bottom: 12px;
-    margin-bottom: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-  .brand-title {
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: 1px;
-    color: #0f172a;
-    font-family: Georgia, serif;
-    margin: 0;
-    text-transform: uppercase;
-  }
-  .brand-subtitle {
-    font-size: 10px;
-    color: #b45309;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    margin-top: 2px;
-  }
-  .brand-address {
-    font-size: 9px;
-    color: #64748b;
-    margin-top: 4px;
-    line-height: 1.3;
-  }
-  .report-meta {
-    text-align: right;
-    font-size: 10px;
-    color: #475569;
-  }
-  .report-meta-badge {
-    display: inline-block;
-    padding: 3px 8px;
-    background-color: #fef3c7;
-    border: 1px solid #fde68a;
-    color: #92400e;
-    font-weight: 700;
-    font-size: 10px;
-    border-radius: 4px;
-    margin-bottom: 4px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  .report-title-bar {
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-    color: #ffffff;
-    padding: 10px 14px;
-    border-radius: 6px;
-    margin-bottom: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .report-title {
-    font-size: 13px;
-    font-weight: 700;
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.75px;
-    color: #f8fafc;
-  }
-  .report-period {
-    font-size: 11px;
-    color: #cbd5e1;
-    font-family: monospace;
-  }
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-    margin-bottom: 18px;
-  }
-  .summary-card {
-    background-color: #f8fafc;
-    border: 1px solid #e2e8f0;
-    padding: 8px 10px;
-    border-radius: 6px;
-    text-align: center;
-  }
-  .summary-card.highlight {
-    background-color: #fffbeb;
-    border-color: #fde68a;
-  }
-  .summary-label {
-    font-size: 9px;
-    color: #64748b;
-    text-transform: uppercase;
-    font-weight: 600;
-    letter-spacing: 0.4px;
-    margin-bottom: 3px;
-  }
-  .summary-value {
-    font-size: 14px;
-    font-weight: 800;
-    color: #0f172a;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
-  }
-  .summary-value.gold {
-    color: #b45309;
-  }
-  .summary-value.green {
-    color: #059669;
-  }
-  .summary-value.amber {
-    color: #d97706;
-  }
-  .summary-value.rose {
-    color: #e11d48;
-  }
-  .customer-details-card {
-    background-color: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 12px 14px;
-    margin-bottom: 16px;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-  }
-  .detail-group {
-    margin-bottom: 4px;
-  }
-  .detail-label {
-    font-size: 9px;
-    color: #64748b;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-  }
-  .detail-value {
-    font-size: 11px;
-    color: #0f172a;
-    font-weight: 600;
-    margin-top: 1px;
-  }
-  .detail-value.mono {
-    font-family: monospace;
-    font-size: 10px;
-  }
-  table.data-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 18px;
-    font-size: 10px;
-  }
-  table.data-table th {
-    background-color: #f1f5f9;
-    color: #334155;
-    font-weight: 700;
-    text-transform: uppercase;
-    font-size: 9px;
-    letter-spacing: 0.5px;
-    padding: 8px 6px;
-    border-top: 1px solid #cbd5e1;
-    border-bottom: 2px solid #94a3b8;
-    text-align: left;
-  }
-  table.data-table td {
-    padding: 7px 6px;
-    border-bottom: 1px solid #e2e8f0;
-    vertical-align: top;
-  }
-  table.data-table tr:nth-child(even) td {
-    background-color: #f8fafc;
-  }
-  table.data-table tr:hover td {
-    background-color: #f1f5f9;
-  }
-  .badge {
-    display: inline-block;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 8.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-  }
-  .badge-paid, .badge-delivered, .badge-active {
-    background-color: #ecfdf5;
-    color: #065f46;
-    border: 1px solid #a7f3d0;
-  }
-  .badge-pending, .badge-processing, .badge-created {
-    background-color: #fffbeb;
-    color: #92400e;
-    border: 1px solid #fde68a;
-  }
-  .badge-cancelled, .badge-failed, .badge-inactive {
-    background-color: #fff1f2;
-    color: #9f1239;
-    border: 1px solid #fecdd3;
-  }
-  .badge-vip {
-    background-color: #f5f3ff;
-    color: #5b21b6;
-    border: 1px solid #ddd6fe;
-  }
-  .report-footer {
-    border-top: 1px solid #e2e8f0;
-    padding-top: 8px;
-    margin-top: 18px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 9px;
-    color: #94a3b8;
-  }
-  .footer-stamp {
-    font-weight: 600;
-    color: #b45309;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  .print-actions {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    background: #ffffff;
-    padding: 8px 12px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    border: 1px solid #cbd5e1;
-    z-index: 9999;
-    display: flex;
-    gap: 8px;
-  }
-  .print-btn {
-    background-color: #b45309;
-    color: #ffffff;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 6px;
-    font-weight: 700;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .print-btn:hover {
-    background-color: #92400e;
-  }
-  .close-btn {
-    background-color: #f1f5f9;
-    color: #334155;
-    border: 1px solid #cbd5e1;
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-weight: 600;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  @media print {
-    .print-actions { display: none !important; }
-    body { padding: 0; }
-  }
-`;
+function addPdfBrandingHeader(doc, reportTitle, periodText, rightMetaLines = []) {
+  const pageWidth = doc.internal.pageSize.getWidth();
 
-/**
- * Open printable window and trigger print / PDF save dialog
- */
-function openPrintWindow(htmlContent, windowTitle = 'Sumuk Crystalz5 Report') {
-  const printWindow = window.open('', '_blank', 'width=950,height=800,menubar=no,toolbar=no,location=no,status=no');
-  if (!printWindow) {
-    alert('Please allow popups in your browser to view and download the PDF report.');
-    return;
-  }
+  // Top gold accent rule
+  doc.setFillColor(180, 83, 9);
+  doc.rect(0, 0, pageWidth, 4, 'F');
 
-  printWindow.document.open();
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <title>${windowTitle}</title>
-      <style>${REPORT_BASE_STYLES}</style>
-    </head>
-    <body>
-      <div class="print-actions">
-        <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
-        <button class="close-btn" onclick="window.close()">Close</button>
-      </div>
-      ${htmlContent}
-      <script>
-        // Auto open print dialog after assets load
-        window.onload = function() {
-          setTimeout(function() {
-            window.focus();
-            window.print();
-          }, 450);
-        };
-      </script>
-    </body>
-    </html>
-  `);
-  printWindow.document.close();
+  // Brand title
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(15, 23, 42);
+  doc.text('SUMUK CRYSTALZ 5', 14, 16);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(180, 83, 9);
+  doc.text('SACRED GEMOLOGICAL SANCTUARY & VEDIC CONSECRATION LABS', 14, 21.5);
+
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Admin Audit & Financial Report  |  Contact: sumukcrystalz5@gmail.com', 14, 26.5);
+
+  // Right meta block
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  rightMetaLines.forEach((line, idx) => {
+    doc.text(line, pageWidth - 14, 15 + idx * 4.5, { align: 'right' });
+  });
+
+  // Divider line
+  doc.setDrawColor(217, 119, 6);
+  doc.setLineWidth(0.5);
+  doc.line(14, 30, pageWidth - 14, 30);
+
+  // Report title bar
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(14, 34, pageWidth - 28, 12, 2, 2, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(reportTitle, 18, 41.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(periodText, pageWidth - 18, 41.5, { align: 'right' });
+
+  return 52;
+}
+
+function drawSummaryStrip(doc, startY, cards = []) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const usableWidth = pageWidth - 28;
+  const gap = 3;
+  const cardWidth = (usableWidth - gap * (cards.length - 1)) / cards.length;
+
+  cards.forEach((card, i) => {
+    const x = 14 + i * (cardWidth + gap);
+    if (card.highlight) {
+      doc.setFillColor(255, 251, 235);
+      doc.setDrawColor(245, 158, 11);
+    } else {
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(226, 232, 240);
+    }
+    doc.roundedRect(x, startY, cardWidth, 16, 2, 2, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(String(card.label || '').toUpperCase(), x + 3, startY + 5.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    if (card.color === 'amber') doc.setTextColor(180, 83, 9);
+    else if (card.color === 'green') doc.setTextColor(4, 120, 87);
+    else if (card.color === 'rose') doc.setTextColor(190, 18, 60);
+    else doc.setTextColor(15, 23, 42);
+
+    doc.text(String(card.value ?? ''), x + 3, startY + 12.5);
+  });
+
+  return startY + 22;
+}
+
+function finalizePdfFooters(doc, footerNote) {
+  const pageCount = doc.internal.getNumberOfPages();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(14, pageHeight - 13, pageWidth - 14, pageHeight - 13);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text(footerNote, 14, pageHeight - 8);
+    doc.text(`Page ${i} of ${pageCount}`, pageWidth - 14, pageHeight - 8, { align: 'right' });
+  }
 }
 
 /**
- * MODULE 4A: INDIVIDUAL CUSTOMER REPORT PDF
+ * MODULE 4A: INDIVIDUAL CUSTOMER REPORT PDF (Direct Download)
  */
 export function generateCustomerReportPDF(customer, customerOrders = []) {
   if (!customer) return;
+
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const customerId = String(customer.id || customer.customer_id || 'CUST-0001');
+  const fullName = customer.full_name || customer.fullName || customer.name || 'Valued Customer';
+  const email = customer.email || 'N/A';
+  const phone = customer.phone || 'N/A';
+  const regDate = formatISTDate(customer.created_at || customer.createdAt);
 
   const totalOrders = customerOrders.length;
   const totalSpent = customerOrders.reduce((sum, o) => {
@@ -386,192 +178,142 @@ export function generateCustomerReportPDF(customer, customerOrders = []) {
     return sum;
   }, 0);
 
-  const successfulOrders = customerOrders.filter((o) => {
-    const s = (o.status || o.payment_status || '').toLowerCase();
-    return ['paid', 'delivered', 'confirmed', 'completed'].includes(s);
-  }).length;
-
-  const pendingOrders = customerOrders.filter((o) => {
-    const s = (o.status || o.payment_status || '').toLowerCase();
-    return ['pending', 'created', 'processing'].includes(s);
-  }).length;
-
+  const successfulOrders = customerOrders.filter((o) =>
+    ['paid', 'delivered', 'confirmed', 'completed'].includes((o.status || o.payment_status || '').toLowerCase())
+  ).length;
+  const pendingOrders = customerOrders.filter((o) =>
+    ['pending', 'created', 'processing'].includes((o.status || o.payment_status || '').toLowerCase())
+  ).length;
   const avgOrderValue = totalOrders > 0 ? totalSpent / totalOrders : 0;
 
-  // Extract address
   const addr = customer.shipping_address || customer.address || {};
-  const formattedAddress = typeof addr === 'string'
-    ? addr
-    : [
-        addr.line1 || addr.address1 || addr.street,
-        addr.line2 || addr.address2,
-        addr.city,
-        addr.state,
-        addr.postalCode || addr.pincode,
-        addr.country || 'India',
-      ].filter(Boolean).join(', ') || 'Not on file';
+  const formattedAddress =
+    typeof addr === 'string'
+      ? addr
+      : [
+          addr.line1 || addr.address1 || addr.street,
+          addr.line2 || addr.address2,
+          addr.city,
+          addr.state,
+          addr.postalCode || addr.pincode,
+          addr.country || 'India',
+        ]
+          .filter(Boolean)
+          .join(', ') || 'Not on file';
 
-  const customerId = customer.id || customer.customer_id || 'CUST-' + Math.floor(1000 + Math.random() * 9000);
-  const fullName = customer.full_name || customer.fullName || customer.name || 'Valued Customer';
-  const email = customer.email || 'N/A';
-  const phone = customer.phone || 'N/A';
-  const regDate = formatISTDate(customer.created_at || customer.createdAt);
-  const statusBadgeClass = totalSpent > 5000 ? 'badge-vip' : 'badge-active';
-  const statusLabel = totalSpent > 5000 ? 'VIP Collector' : 'Active Customer';
+  let cursorY = addPdfBrandingHeader(
+    doc,
+    `Customer Dossier: ${fullName}`,
+    `Customer ID: ${customerId.slice(0, 18)}`,
+    [
+      `Generated: ${formatISTDateTime(new Date())}`,
+      `Timezone: Asia/Kolkata (IST)`,
+      `Standing: ${totalSpent > 5000 ? 'VIP Collector' : 'Active Customer'}`,
+    ]
+  );
 
-  // Order rows
-  const orderRowsHtml = customerOrders.length === 0
-    ? `<tr><td colspan="7" style="text-align: center; padding: 24px; color: #94a3b8;">No purchase history found for this customer.</td></tr>`
-    : customerOrders.map((ord, idx) => {
-        const ordId = ord.order_number || ord.orderId || ord.id?.slice(0, 8) || `ORD-${idx + 1}`;
-        const ordDate = formatISTDateTime(ord.created_at || ord.createdAt);
-        const pStatus = (ord.payment_status || ord.paymentStatus || 'pending').toLowerCase();
-        const oStatus = (ord.order_status || ord.status || 'pending').toLowerCase();
-        const pMethod = ord.payment_method || ord.paymentMethod || 'Razorpay';
-        const finalAmt = Number(ord.total || ord.total_amount || ord.subtotal || 0);
+  // Customer info box
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(14, cursorY, pageWidth - 28, 28, 2, 2, 'FD');
 
-        const items = Array.isArray(ord.items) ? ord.items : [];
-        const itemsSummary = items.map((it) => `${it.name || it.product_name || 'Specimen'} (${it.quantity || 1}x ${it.variantLabel ? '• ' + it.variantLabel : ''})`).join('<br/>') || '1 Crystal Specimen';
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(71, 85, 105);
+  doc.text('FULL NAME:', 18, cursorY + 7);
+  doc.text('EMAIL ADDRESS:', 18, cursorY + 13);
+  doc.text('PHONE NUMBER:', 18, cursorY + 19);
+  doc.text('REGISTERED:', 18, cursorY + 25);
 
-        const pBadgeClass = pStatus === 'paid' ? 'badge-paid' : pStatus === 'failed' ? 'badge-failed' : 'badge-pending';
-        const oBadgeClass = oStatus === 'delivered' ? 'badge-delivered' : oStatus === 'cancelled' ? 'badge-cancelled' : 'badge-processing';
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  doc.text(fullName, 50, cursorY + 7);
+  doc.text(email, 50, cursorY + 13);
+  doc.text(phone, 50, cursorY + 19);
+  doc.text(regDate, 50, cursorY + 25);
 
-        return `
-          <tr>
-            <td style="font-family: monospace; font-weight: 700;">#${ordId}</td>
-            <td style="white-space: nowrap;">${ordDate}</td>
-            <td style="line-height: 1.35;">${itemsSummary}</td>
-            <td><span class="badge ${pBadgeClass}">${pStatus}</span><br/><span style="font-size: 8.5px; color: #64748b;">${pMethod}</span></td>
-            <td><span class="badge ${oBadgeClass}">${oStatus}</span></td>
-            <td style="text-align: right; font-weight: 700; font-family: monospace; color: #b45309;">${formatINR(finalAmt)}</td>
-          </tr>
-        `;
-      }).join('');
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(71, 85, 105);
+  doc.text('SHIPPING ADDRESS:', 108, cursorY + 7);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  const addrLines = doc.splitTextToSize(formattedAddress, pageWidth - 126);
+  doc.text(addrLines.slice(0, 3), 108, cursorY + 13);
 
-  const html = `
-    <div class="report-header">
-      <div>
-        <h1 class="brand-title">Sumuk Crystalz 5</h1>
-        <div class="brand-subtitle">Founder Administration &amp; Customer Valuation Dossier</div>
-        <div class="brand-address">
-          Sacred Gemological Sanctuary • Vedic Consecration Labs • ISO 9001:2015 Registered<br/>
-          Bengaluru Sanctuary Hub • Contact: Sumukcrystalz5@gmail.com
-        </div>
-      </div>
-      <div class="report-meta">
-        <div class="report-meta-badge">Confidential Customer Profile</div>
-        <div><strong>Generated:</strong> ${formatISTDateTime(new Date())}</div>
-        <div><strong>Report Ref:</strong> DOSSIER-${customerId.slice(0, 8).toUpperCase()}</div>
-      </div>
-    </div>
+  cursorY += 34;
 
-    <div class="report-title-bar">
-      <div class="report-title">Customer Dossier: ${fullName}</div>
-      <div class="report-period">Customer ID: ${customerId}</div>
-    </div>
+  cursorY = drawSummaryStrip(doc, cursorY, [
+    { label: 'Total Orders', value: totalOrders },
+    { label: 'Total Spent', value: formatINRForPdf(totalSpent), color: 'amber', highlight: true },
+    { label: 'Avg Order Value', value: formatINRForPdf(avgOrderValue) },
+    { label: 'Successful', value: successfulOrders, color: 'green' },
+    { label: 'Pending', value: pendingOrders, color: 'amber' },
+  ]);
 
-    <!-- Customer Overview Card -->
-    <div class="customer-details-card">
-      <div>
-        <div class="detail-group">
-          <div class="detail-label">Full Name</div>
-          <div class="detail-value">${fullName}</div>
-        </div>
-        <div class="detail-group">
-          <div class="detail-label">Email Address</div>
-          <div class="detail-value">${email}</div>
-        </div>
-        <div class="detail-group">
-          <div class="detail-label">Phone Number</div>
-          <div class="detail-value">${phone}</div>
-        </div>
-        <div class="detail-group">
-          <div class="detail-label">Registration Date</div>
-          <div class="detail-value">${regDate}</div>
-        </div>
-      </div>
-      <div>
-        <div class="detail-group">
-          <div class="detail-label">Customer Standing</div>
-          <div class="detail-value"><span class="badge ${statusBadgeClass}">${statusLabel}</span></div>
-        </div>
-        <div class="detail-group">
-          <div class="detail-label">Shipping Address</div>
-          <div class="detail-value" style="line-height: 1.35;">${formattedAddress}</div>
-        </div>
-        <div class="detail-group">
-          <div class="detail-label">Billing Address</div>
-          <div class="detail-value" style="color: #64748b;">Same as Shipping Address</div>
-        </div>
-      </div>
-    </div>
+  const rows =
+    customerOrders.length === 0
+      ? [['—', '—', 'No purchase history recorded for this customer.', '—', '—', 'Rs. 0']]
+      : customerOrders.map((ord, idx) => {
+          const ordId = ord.order_number || ord.orderId || ord.id?.slice(0, 8) || `ORD-${idx + 1}`;
+          const ordDate = formatISTDateTime(ord.created_at || ord.createdAt);
+          const pStatus = (ord.payment_status || ord.paymentStatus || 'pending').toUpperCase();
+          const oStatus = (ord.order_status || ord.status || 'pending').toUpperCase();
+          const pMethod = String(ord.payment_method || ord.paymentMethod || 'Razorpay').toUpperCase();
+          const finalAmt = Number(ord.total || ord.total_amount || ord.subtotal || 0);
+          const items = Array.isArray(ord.items) ? ord.items : [];
+          const itemsSummary =
+            items
+              .map(
+                (it) =>
+                  `${it.name || it.product_name || 'Specimen'} (${it.quantity || 1}x${
+                    it.variantLabel ? ' - ' + it.variantLabel : ''
+                  })`
+              )
+              .join('\n') || '1 Crystal Specimen';
 
-    <!-- Executive Financial Metrics -->
-    <div class="summary-grid">
-      <div class="summary-card">
-        <div class="summary-label">Total Orders</div>
-        <div class="summary-value">${totalOrders}</div>
-      </div>
-      <div class="summary-card highlight">
-        <div class="summary-label">Total Spent</div>
-        <div class="summary-value gold">${formatINR(totalSpent)}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">Avg Order Value</div>
-        <div class="summary-value">${formatINR(avgOrderValue)}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">Successful Orders</div>
-        <div class="summary-value green">${successfulOrders}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">Pending / Processing</div>
-        <div class="summary-value amber">${pendingOrders}</div>
-      </div>
-    </div>
+          return [`#${ordId}`, ordDate, itemsSummary, `${pStatus} (${pMethod})`, oStatus, formatINRForPdf(finalAmt)];
+        });
 
-    <!-- Order History Table -->
-    <div style="margin-top: 10px; margin-bottom: 6px; font-weight: 700; font-size: 11px; text-transform: uppercase; color: #334155;">
-      Customer Order History (${customerOrders.length} Records)
-    </div>
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th style="width: 14%;">Order ID</th>
-          <th style="width: 16%;">Date &amp; Time (IST)</th>
-          <th style="width: 38%;">Specimens &amp; Variants</th>
-          <th style="width: 12%;">Payment</th>
-          <th style="width: 10%;">Fulfillment</th>
-          <th style="width: 10%; text-align: right;">Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${orderRowsHtml}
-      </tbody>
-    </table>
+  autoTable(doc, {
+    startY: cursorY,
+    head: [['Order ID', 'Date & Time (IST)', 'Specimens & Variants', 'Payment', 'Fulfillment', 'Amount']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2.5, textColor: [30, 41, 59], valign: 'middle' },
+    headStyles: { fillColor: [241, 245, 249], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 7.5 },
+    columnStyles: {
+      0: { cellWidth: 26, fontStyle: 'bold' },
+      1: { cellWidth: 32 },
+      2: { cellWidth: 56 },
+      3: { cellWidth: 28 },
+      4: { cellWidth: 22 },
+      5: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
+    },
+    margin: { left: 14, right: 14, bottom: 18 },
+  });
 
-    <div class="report-footer">
-      <div>This is a system-generated customer dossier issued from the Sumuk Crystalz 5 Founder Administration Portal.</div>
-      <div class="footer-stamp">Sumuk Crystalz 5 • Consecrated Crystal Sanctuary</div>
-    </div>
-  `;
-
-  openPrintWindow(html, `Customer_Report_${fullName.replace(/[^a-zA-Z0-9]/g, '_')}`);
+  finalizePdfFooters(doc, 'Sumuk Crystalz 5 • Customer Valuation & Order History Dossier');
+  const safeName = fullName.replace(/[^a-zA-Z0-9_-]/g, '_');
+  doc.save(`Sumuk_Customer_Report_${safeName}.pdf`);
 }
 
 /**
- * MODULE 4B: DATE-WISE ORDERS REPORT PDF
+ * MODULE 4B: DATE-WISE ORDERS REPORT PDF (Direct Download)
  */
-export function generateDateWiseReportPDF(orders = [], { startDate, endDate, datePreset = 'Custom Range' } = {}) {
-  const filteredOrders = orders;
-  const totalOrders = filteredOrders.length;
+export function generateDateWiseReportPDF(
+  orders = [],
+  { startDate, endDate, datePreset = 'Custom Range' } = {}
+) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const totalOrders = orders.length;
 
   let totalRevenue = 0;
   let successfulPayments = 0;
   let pendingPayments = 0;
   let cancelledOrders = 0;
 
-  filteredOrders.forEach((o) => {
+  orders.forEach((o) => {
     const pStatus = (o.payment_status || o.paymentStatus || '').toLowerCase();
     const oStatus = (o.status || o.order_status || '').toLowerCase();
     const amt = Number(o.total || o.total_amount || o.subtotal || 0);
@@ -586,128 +328,78 @@ export function generateDateWiseReportPDF(orders = [], { startDate, endDate, dat
     }
   });
 
-  const periodLabel = startDate && endDate
-    ? `${formatISTDate(startDate)} — ${formatISTDate(endDate)}`
-    : datePreset;
+  const periodLabel =
+    startDate && endDate ? `${formatISTDate(startDate)} to ${formatISTDate(endDate)}` : datePreset;
 
-  const orderRowsHtml = filteredOrders.length === 0
-    ? `<tr><td colspan="7" style="text-align: center; padding: 28px; color: #94a3b8;">No orders recorded for the selected date range (${periodLabel}).</td></tr>`
-    : filteredOrders.map((ord, idx) => {
-        const ordId = ord.order_number || ord.orderId || ord.id?.slice(0, 8) || `ORD-${idx + 1}`;
-        const ordDate = formatISTDateTime(ord.created_at || ord.createdAt);
-        const buyer = ord.buyer_name || ord.buyerName || 'Valued Customer';
-        const email = ord.buyer_email || ord.buyerEmail || 'N/A';
-        const pStatus = (ord.payment_status || ord.paymentStatus || 'pending').toLowerCase();
-        const oStatus = (ord.order_status || ord.status || 'pending').toLowerCase();
-        const pMethod = ord.payment_method || ord.paymentMethod || 'Razorpay';
-        const finalAmt = Number(ord.total || ord.total_amount || ord.subtotal || 0);
+  let cursorY = addPdfBrandingHeader(
+    doc,
+    `Orders Audit Report: ${datePreset}`,
+    `Period: ${periodLabel}`,
+    [`Generated: ${formatISTDateTime(new Date())}`, `Timezone: Asia/Kolkata (IST)`]
+  );
 
-        const items = Array.isArray(ord.items) ? ord.items : [];
-        const itemsSummary = items.map((it) => `${it.name || it.product_name || 'Specimen'} (${it.quantity || 1}x)`).join(', ') || '1 Crystal Specimen';
+  cursorY = drawSummaryStrip(doc, cursorY, [
+    { label: 'Total Orders', value: totalOrders },
+    { label: 'Settled Revenue', value: formatINRForPdf(totalRevenue), color: 'amber', highlight: true },
+    { label: 'Paid / Confirmed', value: successfulPayments, color: 'green' },
+    { label: 'Pending', value: pendingPayments, color: 'amber' },
+    { label: 'Cancelled / Failed', value: cancelledOrders, color: 'rose' },
+  ]);
 
-        const pBadgeClass = pStatus === 'paid' ? 'badge-paid' : pStatus === 'failed' ? 'badge-failed' : 'badge-pending';
-        const oBadgeClass = oStatus === 'delivered' ? 'badge-delivered' : oStatus === 'cancelled' ? 'badge-cancelled' : 'badge-processing';
+  const rows =
+    orders.length === 0
+      ? [['—', '—', `No orders recorded for ${periodLabel}.`, '—', '—', '—', 'Rs. 0']]
+      : orders.map((ord, idx) => {
+          const ordId = ord.order_number || ord.orderId || ord.id?.slice(0, 8) || `ORD-${idx + 1}`;
+          const ordDate = formatISTDateTime(ord.created_at || ord.createdAt);
+          const buyer = ord.buyer_name || ord.buyerName || 'Valued Customer';
+          const email = ord.buyer_email || ord.buyerEmail || '';
+          const pStatus = (ord.payment_status || ord.paymentStatus || 'pending').toUpperCase();
+          const oStatus = (ord.order_status || ord.status || 'pending').toUpperCase();
+          const pMethod = String(ord.payment_method || ord.paymentMethod || 'Razorpay').toUpperCase();
+          const finalAmt = Number(ord.total || ord.total_amount || ord.subtotal || 0);
+          const items = Array.isArray(ord.items) ? ord.items : [];
+          const itemsSummary =
+            items.map((it) => `${it.name || it.product_name || 'Specimen'} (${it.quantity || 1}x)`).join(', ') ||
+            '1 Crystal Specimen';
 
-        return `
-          <tr>
-            <td style="font-family: monospace; font-weight: 700;">#${ordId}</td>
-            <td style="white-space: nowrap;">${ordDate}</td>
-            <td><strong>${buyer}</strong><br/><span style="color: #64748b; font-size: 8.5px;">${email}</span></td>
-            <td style="font-size: 9px; line-height: 1.3;">${itemsSummary}</td>
-            <td><span class="badge ${pBadgeClass}">${pStatus}</span><br/><span style="font-size: 8.5px; color: #64748b;">${pMethod}</span></td>
-            <td><span class="badge ${oBadgeClass}">${oStatus}</span></td>
-            <td style="text-align: right; font-weight: 700; font-family: monospace; color: #b45309;">${formatINR(finalAmt)}</td>
-          </tr>
-        `;
-      }).join('');
+          return [
+            `#${ordId}`,
+            ordDate,
+            email ? `${buyer}\n${email}` : buyer,
+            itemsSummary,
+            `${pStatus} (${pMethod})`,
+            oStatus,
+            formatINRForPdf(finalAmt),
+          ];
+        });
 
-  const html = `
-    <div class="report-header">
-      <div>
-        <h1 class="brand-title">Sumuk Crystalz 5</h1>
-        <div class="brand-subtitle">Periodic Financial Ledger &amp; Order Audit Report</div>
-        <div class="brand-address">
-          Sacred Gemological Sanctuary • Vedic Consecration Labs • ISO 9001:2015 Registered<br/>
-          Bengaluru Sanctuary Hub • Contact: Sumukcrystalz5@gmail.com
-        </div>
-      </div>
-      <div class="report-meta">
-        <div class="report-meta-badge">Financial Audit Document</div>
-        <div><strong>Generated:</strong> ${formatISTDateTime(new Date())}</div>
-        <div><strong>Timezone:</strong> Asia/Kolkata (IST)</div>
-      </div>
-    </div>
+  autoTable(doc, {
+    startY: cursorY,
+    head: [['Order ID', 'Date & Time (IST)', 'Customer', 'Items Summary', 'Payment', 'Status', 'Amount']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 2.2, textColor: [30, 41, 59], valign: 'middle' },
+    headStyles: { fillColor: [241, 245, 249], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 7.5 },
+    columnStyles: {
+      0: { cellWidth: 23, fontStyle: 'bold' },
+      1: { cellWidth: 29 },
+      2: { cellWidth: 34 },
+      3: { cellWidth: 40 },
+      4: { cellWidth: 23 },
+      5: { cellWidth: 18 },
+      6: { cellWidth: 19, halign: 'right', fontStyle: 'bold' },
+    },
+    margin: { left: 14, right: 14, bottom: 18 },
+  });
 
-    <div class="report-title-bar">
-      <div class="report-title">Date-Wise Order Report: ${datePreset}</div>
-      <div class="report-period">Period: ${periodLabel}</div>
-    </div>
-
-    <!-- Executive Metrics Strip -->
-    <div class="summary-grid">
-      <div class="summary-card">
-        <div class="summary-label">Total Orders</div>
-        <div class="summary-value">${totalOrders}</div>
-      </div>
-      <div class="summary-card highlight">
-        <div class="summary-label">Total Revenue</div>
-        <div class="summary-value gold">${formatINR(totalRevenue)}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">Paid Orders</div>
-        <div class="summary-value green">${successfulPayments}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">Pending Orders</div>
-        <div class="summary-value amber">${pendingPayments}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">Cancelled / Failed</div>
-        <div class="summary-value rose">${cancelledOrders}</div>
-      </div>
-    </div>
-
-    <!-- Order Ledger Table -->
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th style="width: 14%;">Order ID</th>
-          <th style="width: 14%;">Date &amp; Time (IST)</th>
-          <th style="width: 20%;">Customer Info</th>
-          <th style="width: 26%;">Items Summary</th>
-          <th style="width: 9%;">Payment</th>
-          <th style="width: 8%;">Status</th>
-          <th style="width: 9%; text-align: right;">Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${orderRowsHtml}
-      </tbody>
-    </table>
-
-    <!-- Final Reconciliation Block -->
-    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
-      <div>
-        <div style="font-weight: 700; font-size: 11px; text-transform: uppercase; color: #0f172a;">Periodic Reconciliation Summary</div>
-        <div style="font-size: 9px; color: #64748b;">Includes all confirmed, pending, and fulfilled orders during ${periodLabel}.</div>
-      </div>
-      <div style="text-align: right;">
-        <div style="font-size: 10px; color: #64748b; text-transform: uppercase;">Net Settled Revenue</div>
-        <div style="font-size: 16px; font-weight: 800; color: #b45309; font-family: monospace;">${formatINR(totalRevenue)}</div>
-      </div>
-    </div>
-
-    <div class="report-footer">
-      <div>Official financial and fulfillment audit statement from the Sumuk Crystalz 5 Admin Portal.</div>
-      <div class="footer-stamp">Sumuk Crystalz 5 • Consecrated Crystal Sanctuary</div>
-    </div>
-  `;
-
-  openPrintWindow(html, `Orders_Report_${(periodLabel || 'all').replace(/[^a-zA-Z0-9]/g, '_')}`);
+  finalizePdfFooters(doc, `Sumuk Crystalz 5 • Financial & Fulfillment Audit (${periodLabel})`);
+  const safePeriod = String(datePreset || 'Orders').replace(/[^a-zA-Z0-9_-]/g, '_');
+  doc.save(`Sumuk_Orders_Report_${safePeriod}.pdf`);
 }
 
 /**
- * MODULE 4C: ALL ORDERS MASTER REPORT PDF
+ * MODULE 4C: ALL ORDERS MASTER REPORT PDF (Direct Download)
  */
 export function generateAllOrdersReportPDF(orders = []) {
   generateDateWiseReportPDF(orders, {
@@ -716,4 +408,3 @@ export function generateAllOrdersReportPDF(orders = []) {
     datePreset: 'All Orders Historical Ledger',
   });
 }
-

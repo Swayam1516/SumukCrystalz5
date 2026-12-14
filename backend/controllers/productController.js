@@ -15,7 +15,7 @@ const SEED_CATALOG = [
     shortDescription: 'Engineered to unlock multi-directional financial channels, business magnetism, and sovereign confidence with 8mm natural gemstones.',
     description: 'The Money Magnet Fusion Band is crafted with certified Peruvian Pyrite (The Abundance Stone), Green Aventurine (The Gambler’s Stone of Opportunity), and Golden Tiger’s Eye (Sovereign Will & Solar Plexus Power). Handcrafted with high-tensile silicone elastic and sacredly consecrated by Reiki Master Soumyaa Naveen.',
     category: 'Energy Bands',
-    collection: 'Masterworks Collection',
+    collection: 'Celestial Sanctuary',
     crystalType: 'Pyrite',
     chakra: 'Solar Plexus, Heart, Root',
     zodiac: 'Leo, Sagittarius, Taurus',
