@@ -78,6 +78,11 @@ insert into storage.buckets (id, name, public)
 values ('review-images', 'review-images', true)
 on conflict (id) do update set public = true;
 
+-- Ensure the profile role column exists before admin RLS helpers reference it.
+alter table public.profiles add column if not exists role text not null default 'customer';
+
+-- Admin access is granted through profiles.role or JWT user_metadata.role.
+
 -- Ownership policy helper. Profiles with role=admin or metadata role=admin are admins.
 create or replace function public.is_admin_user()
 returns boolean
