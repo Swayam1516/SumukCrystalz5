@@ -111,9 +111,6 @@ export default function AccountPage() {
         zodiac: user.zodiac || 'Leo',
         spiritualIntent: user.spiritualIntent || 'Wealth & Abundance',
       });
-      if (user.addresses && user.addresses.length > 0) {
-        setAddresses(user.addresses);
-      }
     }
   }, [user]);
 
@@ -651,7 +648,7 @@ export default function AccountPage() {
                                       ) : (
                                         <Copy className="w-3.5 h-3.5" />
                                       )}
-                                    </div>
+                                    </button>
                                   </div>
                                 ) : (
                                   <div className="text-xs font-mono text-neutral-500">

@@ -243,142 +243,13 @@ export default function AdminPage() {
         console.warn('Supabase fetch orders notice:', e);
       }
 
-      // Merge localStorage orders
-      try {
-        const localRaw = localStorage.getItem('sumuk_recent_orders');
-        if (localRaw) {
-          const localList = JSON.parse(localRaw);
-          localList.forEach((loc) => {
-            const exists = fetchedOrders.some(
-              (f) =>
-                (f.id && (f.id === loc.id || f.id === loc._id)) ||
-                (f.order_number && (f.order_number === loc.order_number || f.order_number === loc.orderId))
-            );
-            if (!exists) {
-              fetchedOrders.push(loc);
-            }
-          });
-        }
-      } catch (e) {}
-
-      // Fallback demo orders if none exist
-      if (fetchedOrders.length === 0) {
-        fetchedOrders = [
-          {
-            id: 'ord_77492c10-91ae-4bf1-b9d2-7c6d1234abcd',
-            order_number: 'ORD-108842',
-            buyer_name: 'Dr. Soumya Sharma',
-            buyer_email: 'soumya.sharma@sumukcrystalz.com',
-            buyer_phone: '+91 98765 43210',
-            status: 'delivered',
-            total_amount: 14500.00,
-            total: 14500.00,
-            created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-            shipping_address: {
-              fullName: 'Dr. Soumya Sharma',
-              line1: '7th Sanctuary Sanctum, Indiranagar',
-              city: 'Bengaluru',
-              state: 'Karnataka',
-              postalCode: '560038',
-            },
-            items: [
-              {
-                id: 'it_01',
-                name: 'Celestial Amethyst Geode Cathedral 1.8kg',
-                price: 8500,
-                quantity: 1,
-                image: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=500&auto=format&fit=crop&q=80',
-                is_reviewed: true,
-              },
-              {
-                id: 'it_02',
-                name: 'Madagascar Raw Rose Quartz Harmony Obelisk',
-                price: 6000,
-                quantity: 1,
-                image: 'https://images.unsplash.com/photo-1602173574767-37ac01994b2a?w=500&auto=format&fit=crop&q=80',
-                is_reviewed: false,
-              },
-            ],
-          },
-          {
-            id: 'ord_88201a33-88bb-4bc3-a912-9988aabbccdd',
-            order_number: 'ORD-108843',
-            buyer_name: 'Aarav Singhania',
-            buyer_email: 'aarav.singh@gmail.com',
-            buyer_phone: '+91 99887 76655',
-            status: 'shipped',
-            total_amount: 11200.00,
-            total: 11200.00,
-            created_at: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
-            shipping_address: {
-              fullName: 'Aarav Singhania',
-              line1: 'B-402, Highline Sky Villas, Whitefield',
-              city: 'Bengaluru',
-              state: 'Karnataka',
-              postalCode: '560066',
-            },
-            items: [
-              {
-                id: 'it_03',
-                name: 'Golden Pyrite Abundance Sphere 80mm',
-                price: 11200,
-                quantity: 1,
-                image: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=500&auto=format&fit=crop&q=80',
-                is_reviewed: false,
-              },
-            ],
-          },
-          {
-            id: 'ord_99312f44-11cc-4dd5-b223-112233445566',
-            order_number: 'ORD-108844',
-            buyer_name: 'Priyanka Sen',
-            buyer_email: 'priyanka.sen@outlook.com',
-            buyer_phone: '+91 97112 33445',
-            status: 'processing',
-            total_amount: 4500.00,
-            total: 4500.00,
-            created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-            shipping_address: {
-              fullName: 'Priyanka Sen',
-              line1: 'Flat 12A, Palm Meadows, Jayanagar',
-              city: 'Bengaluru',
-              state: 'Karnataka',
-              postalCode: '560041',
-            },
-            items: [
-              {
-                id: 'it_04',
-                name: 'Spectral Aurora Labradorite Freeform',
-                price: 4500,
-                quantity: 1,
-                image: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=500&auto=format&fit=crop&q=80',
-                is_reviewed: false,
-              },
-            ],
-          },
-        ];
-      }
-
+      // Do not merge localStorage orders; Supabase is the only order source.
       setOrders(fetchedOrders);
 
       // 3. Load Reviews from Supabase
       try {
         const { data: revs } = await supabase.from('reviews').select('*').order('created_at', { ascending: false });
-        if (revs && revs.length > 0) {
-          setReviews(revs);
-        } else {
-          setReviews([
-            {
-              id: 'rev_1',
-              user_id: 'usr_1',
-              product_id: 'prod_amethyst',
-              rating: 5,
-              comment: 'The crystal aura in our meditation room was transformed instantaneously. Sound attunement certificate included was authentic and beautifully sealed.',
-              photo_url: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=500&auto=format&fit=crop&q=80',
-              created_at: new Date().toISOString(),
-            },
-          ]);
-        }
+        if (revs) setReviews(revs);
       } catch (e) {}
 
       // 4. Load Customers
@@ -387,24 +258,7 @@ export default function AdminPage() {
         if (custs && custs.length > 0) {
           setCustomers(custs);
         } else {
-          setCustomers([
-            {
-              full_name: 'Dr. Soumya Sharma',
-              email: 'soumya.sharma@sumukcrystalz.com',
-              phone: '+91 98765 43210',
-              total_orders: 4,
-              total_spent: 42500,
-              updated_at: new Date().toISOString(),
-            },
-            {
-              full_name: 'Aarav Singhania',
-              email: 'aarav.singh@gmail.com',
-              phone: '+91 99887 76655',
-              total_orders: 1,
-              total_spent: 11200,
-              updated_at: new Date().toISOString(),
-            },
-          ]);
+          setCustomers([]);
         }
       } catch (e) {}
     } catch (err) {
@@ -1652,36 +1506,21 @@ export default function AdminPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 5: PATRON DIRECTORY                                                   */}
+        {/* TAB 5: CUSTOMER DIRECTORY                                               */}
         {/* ========================================================================= */}
         {activeTab === 'customers' && (
           <section className="space-y-6">
             <div>
               <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
                 <Users className="w-5 h-5 text-amber-400" />
-                Registered Crystal Patrons &amp; Lifetime Value
+                Registered Customers &amp; Lifetime Value
               </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Directory of authenticated collectors and sanctuary shipping destinations.
-              </p>
             </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {customers.map((cust, cIdx) => (
-                <div key={cIdx} className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center font-bold text-amber-300">
-                      {cust.full_name ? cust.full_name.charAt(0) : 'C'}
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-mono font-bold text-white">{cust.full_name}</h4>
-                      <p className="text-[10px] font-mono text-zinc-400 truncate">{cust.email}</p>
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-zinc-800 flex items-center justify-between text-xs font-mono">
-                    <span className="text-zinc-500">Total Spent:</span>
-                    <span className="font-bold text-emerald-400">₹{Number(cust.total_spent || 0).toLocaleString('en-IN')}</span>
-                  </div>
+                <div key={cust.id || cust.email || cIdx} className="p-5 rounded-2xl border border-zinc-800 bg-zinc-900/60">
+                  <p className="font-semibold text-white">{cust.full_name || cust.name || 'Customer'}</p>
+                  <p className="text-xs text-zinc-400 mt-1">{cust.email || '—'}</p>
                 </div>
               ))}
             </div>
@@ -1689,14 +1528,38 @@ export default function AdminPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 6: FILTERS MATRIX MANAGER                                            */}
+        {/* TAB 6: SETTINGS                                                         */}
         {/* ========================================================================= */}
-        {activeTab === 'filters' && (
+        {activeTab === 'settings' && (
           <section className="space-y-6">
-            <AdminFilterManager onToast={addToast} />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-mono font-bold text-zinc-200">Top Header Announcement Bar</h4>
+                <button
+                  onClick={() => handleSaveFeatureSettings({ ...siteFeatures, announcementActive: !siteFeatures.announcementActive })}
+                  className={`px-3 py-1 rounded-xl text-xs font-mono font-bold ${siteFeatures.announcementActive ? 'bg-amber-400 text-black' : 'bg-zinc-800 text-zinc-400'}`}
+                >
+                  {siteFeatures.announcementActive ? 'ACTIVE' : 'OFF'}
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={siteFeatures.announcementText}
+                onChange={(e) => setSiteFeatures({ ...siteFeatures, announcementText: e.target.value })}
+                onBlur={() => handleSaveFeatureSettings(siteFeatures)}
+                className="w-full bg-black border border-zinc-700 rounded-xl p-3 text-xs font-mono text-zinc-100 resize-none focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <button
+              onClick={() => handleSaveFeatureSettings(siteFeatures)}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 text-black font-mono font-bold text-xs hover:brightness-110 shadow-md"
+            >
+              <Save className="w-4 h-4" />
+              <span>Save &amp; Broadcast All Settings</span>
+            </button>
           </section>
         )}
-
+        
         {/* ========================================================================= */}
         {/* TAB 7: OCCASION & FESTIVAL SALE BANNER PROVISION                         */}
         {/* ========================================================================= */}

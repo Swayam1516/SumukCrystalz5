@@ -86,24 +86,25 @@ export default function CustomerAccountDashboard({ initialUser = null }) {
       // 1. Get Auth User
       let currentUser = authUser;
       if (!currentUser?.id) {
-        const { user } = await getAuthUser();
-        currentUser = user;
-        setAuthUser(user);
+        setProfile(null);
+        setOrders([]);
+        setMetrics({ totalOrders: 0, totalSpent: 0, totalReviews: 0, activeOrders: 0 });
+        return;
       }
 
-      const effectiveUserId = currentUser?.id || 'demo-user-id';
-      const userEmail = currentUser?.email || 'collector@sumukcrystalz.com';
-      const userCreatedAt = currentUser?.created_at || new Date().toISOString();
+      const effectiveUserId = currentUser.id;
+      const userEmail = currentUser.email || '';
+      const userCreatedAt = currentUser.created_at || '';
 
       // 2. Fetch Profile from Supabase
-      const { profile: profileData } = await getUserProfile(currentUser?.id);
+      const { profile: profileData } = await getUserProfile(effectiveUserId);
 
       const effectiveProfile = {
         id: effectiveUserId,
-        full_name: profileData?.full_name || currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || 'Valued Crystal Collector',
-        phone: profileData?.phone || '+91 98765 43210',
-        address: profileData?.address || '7th Harmonic Sanctum, Indiranagar, Bengaluru, Karnataka - 560038',
-        avatar_url: profileData?.avatar_url || currentUser?.user_metadata?.avatar_url || '',
+        full_name: profileData?.full_name || currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || '',
+        phone: profileData?.phone || currentUser.user_metadata?.phone || '',
+        address: profileData?.address || '',
+        avatar_url: profileData?.avatar_url || currentUser.user_metadata?.avatar_url || '',
         email: userEmail,
         created_at: profileData?.created_at || userCreatedAt,
       };
@@ -307,7 +308,7 @@ export default function CustomerAccountDashboard({ initialUser = null }) {
               <div>
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl sm:text-3xl font-display font-bold text-white tracking-wide">
-                    {profile?.full_name || 'Valued Crystal Collector'}
+                    {profile?.full_name}
                   </h1>
                   <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
                     <ShieldCheck className="w-3 h-3 text-amber-400" />
@@ -467,7 +468,7 @@ export default function CustomerAccountDashboard({ initialUser = null }) {
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                         className="w-full bg-zinc-950 border border-zinc-700 focus:border-amber-400 rounded-xl p-3 text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-amber-400/50"
-                        placeholder="+91 98765 43210"
+                        placeholder="Phone number"
                       />
                     </div>
 

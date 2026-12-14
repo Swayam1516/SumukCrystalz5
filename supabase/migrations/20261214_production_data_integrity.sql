@@ -176,3 +176,17 @@ check (order_status in ('Confirmed','Processing','Shipped','In Transit','Out for
 
 create index if not exists orders_paid_user_idx
 on public.orders(user_id, payment_status, created_at desc);
+
+-- Remove known legacy demo records left from previous deployments.
+delete from public.customer_addresses
+where lower(coalesce(address_line_1,'')) like '%villa 14%'
+   or lower(coalesce(address_line_1,'')) like '%suite 402%'
+   or pincode in ('411045');
+
+delete from public.orders
+where order_number in ('ORD-100284','ORD-100192','ORD-108842','ORD-108843','ORD-108844')
+   or id::text in (
+     'ord_77492c10-91ae-4bf1-b9d2-7c6d1234abcd',
+     'ord_88201a33-88bb-4bc3-a912-9988aabbccdd',
+     'ord_99312f44-11cc-4dd5-b223-112233445566'
+   );
