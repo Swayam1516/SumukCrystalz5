@@ -127,7 +127,7 @@ drop policy if exists orders_insert_own on public.orders;
 drop policy if exists orders_update_own on public.orders;
 drop policy if exists orders_admin_all on public.orders;
 drop policy if exists users_read_own_orders on public.orders;
-drop policy if exists Users can read own orders or by email on public.orders;
+drop policy if exists "Users can read own orders or by email" on public.orders;
 create policy orders_select_own on public.orders for select using (auth.uid() = user_id or buyer_email = lower(coalesce(auth.jwt() ->> 'email','')) or public.is_admin_user());
 create policy orders_admin_all on public.orders for all using (public.is_admin_user()) with check (public.is_admin_user());
 
