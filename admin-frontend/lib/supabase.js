@@ -1449,18 +1449,34 @@ export async function saveAdminBrandStory(story) {
 
 /**
  * ============================================================================
- * 6. CUSTOMER PRODUCT REVIEWS & APPROVALS (`reviews`)
+ * 6. CUSTOMER PRODUCT REVIEWS & APPROVALS (`product_reviews` + `reviews`)
  * ============================================================================
  */
 export async function getAdminProductReviews(productsList = [], ordersList = []) {
-  const { data, error } = await supabase
-    .from('reviews')
-    .select('*')
-    .order('created_at', { ascending: false });
+  const [prodRevRes, revRes] = await Promise.all([
+    supabase.from('product_reviews').select('*').order('created_at', { ascending: false }),
+    supabase.from('reviews').select('*').order('created_at', { ascending: false }),
+  ]);
 
-  if (error) throw error;
+  if (prodRevRes.error && revRes.error) {
+    throw prodRevRes.error || revRes.error;
+  }
 
-  return (data || []).map((row) => {
+  const combined = [];
+  const seen = new Set();
+  const pushRows = (rows, sourceTable) => {
+    (rows || []).forEach((row) => {
+      if (!row || seen.has(`${sourceTable}:${row.id}`)) return;
+      seen.add(`${sourceTable}:${row.id}`);
+      combined.push({ ...row, _sourceTable: sourceTable });
+    });
+  };
+
+  pushRows(prodRevRes.data, 'product_reviews');
+  pushRows(revRes.data, 'reviews');
+  combined.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+
+  return combined.map((row) => {
     const matchedProd = (Array.isArray(productsList) ? productsList : []).find(
       (p) => row.product_id && String(p.id) === String(row.product_id)
     );
@@ -1479,6 +1495,9 @@ export async function getAdminProductReviews(productsList = [], ordersList = [])
         if (Array.isArray(parsed)) imgs = parsed.filter(Boolean);
       } catch (_) {}
     }
+    if (imgs.length === 0 && row.image_url) {
+      imgs = [row.image_url];
+    }
     if (imgs.length === 0 && row.photo_url) {
       imgs = [row.photo_url];
     }
@@ -1490,6 +1509,7 @@ export async function getAdminProductReviews(productsList = [], ordersList = [])
       customerName: row.customer_name || row.user_name || matchedOrd?.buyer_name || 'Verified Customer',
       customerEmail: row.customer_email || matchedOrd?.buyer_email || '',
       orderDisplayId: row.order_number || matchedOrd?.order_number || row.order_id || 'N/A',
+      title: row.title || '',
       feedbackText: row.feedback || row.comment || '',
       imageUrls: imgs.slice(0, 3),
       status: String(row.status || 'pending').toLowerCase(),
@@ -1497,28 +1517,41 @@ export async function getAdminProductReviews(productsList = [], ordersList = [])
   });
 }
 
-export async function updateAdminProductReviewStatus(reviewId, nextStatus) {
+export async function updateAdminProductReviewStatus(reviewId, nextStatus, sourceTable = null) {
   const cleanStatus = ['approved', 'rejected', 'pending'].includes(String(nextStatus).toLowerCase())
     ? String(nextStatus).toLowerCase()
     : 'pending';
 
-  const { data, error } = await supabase
-    .from('reviews')
-    .update({ status: cleanStatus, updated_at: new Date().toISOString() })
-    .eq('id', reviewId)
-    .select()
-    .single();
+  const tables = sourceTable ? [sourceTable] : ['product_reviews', 'reviews'];
+  let lastError = null;
+  for (const tbl of tables) {
+    const payload =
+      tbl === 'product_reviews'
+        ? { status: cleanStatus }
+        : { status: cleanStatus, updated_at: new Date().toISOString() };
+    const { data, error } = await supabase
+      .from(tbl)
+      .update(payload)
+      .eq('id', reviewId)
+      .select()
+      .maybeSingle();
+    if (!error && data) return data;
+    if (error) lastError = error;
+  }
 
-  if (error) throw error;
-  return data;
+  if (lastError) throw lastError;
+  return null;
 }
 
-export async function deleteAdminProductReview(reviewId) {
-  const { error } = await supabase
-    .from('reviews')
-    .delete()
-    .eq('id', reviewId);
-  if (error) throw error;
+export async function deleteAdminProductReview(reviewId, sourceTable = null) {
+  const tables = sourceTable ? [sourceTable] : ['product_reviews', 'reviews'];
+  let lastError = null;
+  for (const tbl of tables) {
+    const { error } = await supabase.from(tbl).delete().eq('id', reviewId);
+    if (!error) return true;
+    lastError = error;
+  }
+  if (lastError) throw lastError;
   return true;
 }
 

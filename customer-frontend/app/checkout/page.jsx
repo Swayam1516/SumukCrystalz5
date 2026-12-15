@@ -113,6 +113,9 @@ export default function CheckoutPage() {
   });
 
   const [showAddressDetails, setShowAddressDetails] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('new');
+  const [saveNewAddress, setSaveNewAddress] = useState(true);
   const [deliverySettings, setDeliverySettings] = useState(DEFAULT_DELIVERY_SETTINGS);
   const [shippingCalculation, setShippingCalculation] = useState({
     valid: true,
@@ -139,9 +142,13 @@ export default function CheckoutPage() {
     }
   }, [user]);
 
-  // Load the authenticated customer's default saved address and prefill checkout from Supabase
+  // Load the authenticated customer's saved addresses from Supabase
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      setSavedAddresses([]);
+      setSelectedAddressId('new');
+      return;
+    }
     supabase
       .from('customer_addresses')
       .select('*')
@@ -150,22 +157,73 @@ export default function CheckoutPage() {
       .order('created_at', { ascending: true })
       .then(({ data, error }) => {
         if (error) return;
-        const address = (data || []).find((row) => row.is_default) || data?.[0];
-        if (!address) return;
+        const cleanRows = (data || []).filter((addr) => {
+          const l1 = String(addr.address_line_1 || '').toLowerCase();
+          const l2 = String(addr.address_line_2 || '').toLowerCase();
+          return (
+            !l1.includes('villa 14') &&
+            !l1.includes('suite 402') &&
+            !l2.includes('sus gaon') &&
+            String(addr.pincode || '') !== '411045'
+          );
+        });
+        setSavedAddresses(cleanRows);
+        const preferred = cleanRows.find((row) => row.is_default) || cleanRows[0];
+        if (!preferred) {
+          setSelectedAddressId('new');
+          setShowAddressDetails(true);
+          return;
+        }
+        setSelectedAddressId(preferred.id);
         setFormData((prev) => ({
           ...prev,
-          fullName: prev.fullName || address.full_name || '',
-          email: prev.email || address.email || user.email || '',
-          phone: prev.phone || address.phone || '',
-          line1: address.address_line_1 || '',
-          line2: address.address_line_2 || '',
-          city: address.city || '',
-          state: address.state || '',
-          postalCode: address.pincode || '',
-          country: address.country || 'India',
+          fullName: preferred.full_name || prev.fullName || '',
+          email: preferred.email || prev.email || user.email || '',
+          phone: preferred.phone || prev.phone || '',
+          line1: preferred.address_line_1 || '',
+          line2: preferred.address_line_2 || '',
+          city: preferred.city || '',
+          state: preferred.state || '',
+          postalCode: preferred.pincode || '',
+          country: preferred.country || 'India',
         }));
       });
   }, [user]);
+
+  const applySavedAddress = (addr) => {
+    setSelectedAddressId(addr.id);
+    setShowAddressDetails(false);
+    setErrorMessage('');
+    setFormData((prev) => ({
+      ...prev,
+      fullName: addr.full_name || prev.fullName || user?.name || '',
+      email: addr.email || prev.email || user?.email || '',
+      phone: addr.phone || prev.phone || '',
+      line1: addr.address_line_1 || '',
+      line2: addr.address_line_2 || '',
+      city: addr.city || '',
+      state: addr.state || '',
+      postalCode: addr.pincode || '',
+      country: addr.country || 'India',
+    }));
+  };
+
+  const selectNewAddressMode = () => {
+    setSelectedAddressId('new');
+    setShowAddressDetails(true);
+    setFormData((prev) => ({
+      ...prev,
+      fullName: user?.fullName || user?.name || prev.fullName || '',
+      email: user?.email || prev.email || '',
+      phone: user?.phone || prev.phone || '',
+      line1: '',
+      line2: '',
+      city: '',
+      state: '',
+      postalCode: '',
+      country: 'India',
+    }));
+  };
 
   // Fetch live delivery settings directly from Supabase
   useEffect(() => {
@@ -287,36 +345,87 @@ export default function CheckoutPage() {
       return;
     }
 
+    const lowerLine1 = formData.line1.trim().toLowerCase();
+    const cleanPinCheck = String(formData.postalCode).replace(/\D/g, '');
+    if (lowerLine1.includes('villa 14') || lowerLine1.includes('suite 402') || cleanPinCheck === '411045') {
+      setShowAddressDetails(true);
+      setErrorMessage('Please enter your actual delivery address and PIN code.');
+      return;
+    }
+
     setStatus('processing');
     setErrorMessage('');
 
     try {
+      // Save new entered address to Supabase customer_addresses when requested
+      if (user?.id && selectedAddressId === 'new' && saveNewAddress) {
+        try {
+          const shouldSetDefault = savedAddresses.length === 0;
+          const cleanPhoneDigits = String(formData.phone).replace(/\D/g, '');
+          const { data: insertedAddr } = await supabase
+            .from('customer_addresses')
+            .insert([
+              {
+                user_id: user.id,
+                label: 'Shipping Address',
+                full_name: formData.fullName.trim(),
+                phone: cleanPhoneDigits,
+                email: formData.email.trim().toLowerCase(),
+                address_line_1: formData.line1.trim(),
+                address_line_2: formData.line2 ? formData.line2.trim() : null,
+                city: formData.city.trim(),
+                state: formData.state.trim(),
+                pincode: cleanPinCheck,
+                country: formData.country || 'India',
+                is_default: shouldSetDefault,
+              },
+            ])
+            .select()
+            .maybeSingle();
+          if (insertedAddr?.id) {
+            setSavedAddresses((prev) => [...prev, insertedAddr]);
+            setSelectedAddressId(insertedAddr.id);
+          }
+        } catch (_) {}
+      }
+
       const authHeaders = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
+      const cleanShippingAddress = {
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: String(formData.phone).replace(/\D/g, ''),
+        line1: formData.line1.trim(),
+        line2: formData.line2 ? formData.line2.trim() : '',
+        city: formData.city.trim(),
+        state: formData.state.trim(),
+        postalCode: cleanPinCheck,
+        pincode: cleanPinCheck,
+        country: formData.country || 'India',
+      };
+
       const orderPayload = {
+        userId: user?.id || null,
         items: items.map((i) => ({
           productId: i.productId || i.id,
           name: i.name,
-          unitPrice: i.unitPrice || i.price,
-          price: i.unitPrice || i.price,
+          image: i.image || '',
+          unitPrice: Number(i.unitPrice || i.price || 0),
+          price: Number(i.unitPrice || i.price || 0),
+          variantId: i.variantId || null,
           variantLabel: i.variantLabel || undefined,
-          quantity: i.quantity || 1,
+          quantity: Number(i.quantity || 1),
         })),
         buyerName: formData.fullName.trim(),
-        buyerEmail: formData.email.trim(),
-        shippingAddress: {
-          fullName: formData.fullName.trim(),
-          phone: formData.phone.trim(),
-          line1: formData.line1.trim(),
-          line2: formData.line2 ? formData.line2.trim() : '',
-          city: formData.city.trim(),
-          state: formData.state.trim(),
-          postalCode: formData.postalCode.trim(),
-          country: formData.country || 'India',
-        },
+        buyerEmail: formData.email.trim().toLowerCase(),
+        buyerPhone: cleanShippingAddress.phone,
+        subtotal,
+        shippingFee,
+        total,
+        shippingAddress: cleanShippingAddress,
       };
 
       // 1. Create Verified Razorpay Order from server-side engine
@@ -377,13 +486,15 @@ export default function CheckoutPage() {
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
                 orderId: finalOrderId,
+                userId: user?.id || null,
                 buyerName: formData.fullName.trim(),
-                buyerEmail: formData.email.trim(),
-                shippingAddress: {
-                  ...formData,
-                  phone: formData.phone.trim(),
-                },
-                items,
+                buyerEmail: formData.email.trim().toLowerCase(),
+                buyerPhone: cleanShippingAddress.phone,
+                shippingAddress: cleanShippingAddress,
+                subtotal: orderData.subtotal ?? subtotal,
+                shippingFee: orderData.shippingFee ?? shippingFee,
+                total: orderData.amountInRupees ?? total,
+                items: orderPayload.items,
               }),
             });
 
@@ -573,12 +684,12 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        {/* Delivery Address Collapsible Toggle Bar */}
-        <div className="rounded-2xl bg-white/90 backdrop-blur-md border border-purple-100 shadow-sm overflow-hidden">
+        {/* Delivery Address Selection & Form Panel */}
+        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-purple-100 shadow-sm overflow-hidden">
           <button
             type="button"
             onClick={() => setShowAddressDetails(!showAddressDetails)}
-            className="w-full p-4 flex items-center justify-between text-left hover:bg-purple-50/40 transition-colors"
+            className="w-full p-4 flex items-center justify-between text-left hover:bg-purple-50/40 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3">
               <MapPin className="w-4 h-4 text-purple-600" />
@@ -586,7 +697,9 @@ export default function CheckoutPage() {
                 <span className="text-xs font-bold text-[#1E1B4B] block">
                   Delivery Destination:{' '}
                   <span className="font-normal text-[#4B5563]">
-                    {formData.line1 ? `${formData.line1}, ` : ''}{formData.city}, {formData.state} - {formData.postalCode}
+                    {formData.line1
+                      ? `${formData.fullName ? `${formData.fullName} — ` : ''}${formData.line1}, ${formData.city}, ${formData.state} - ${formData.postalCode}`
+                      : 'Select a saved address or enter delivery details'}
                   </span>
                 </span>
                 <span className="text-[10px] text-purple-600 font-mono">
@@ -596,22 +709,88 @@ export default function CheckoutPage() {
             </div>
 
             <div className="flex items-center gap-2 text-xs text-purple-700 font-semibold">
-              <span>{showAddressDetails ? 'Hide Address Form' : 'Edit Delivery Details'}</span>
+              <span>{showAddressDetails ? 'Hide Address Form' : 'Change / Edit Address'}</span>
               {showAddressDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </div>
           </button>
 
+          {savedAddresses.length > 0 && (
+            <div className="px-4 pb-4 pt-1 border-t border-purple-100/80 space-y-2.5 bg-[#FAF8FD]">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#5B21B6]">
+                  Saved Delivery Addresses ({savedAddresses.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={selectNewAddressMode}
+                  className="text-[11px] font-bold text-[#7C3AED] hover:underline cursor-pointer"
+                >
+                  + Use a New Shipping Address
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {savedAddresses.map((addr) => {
+                  const isPicked = selectedAddressId === addr.id;
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => applySavedAddress(addr)}
+                      className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                        isPicked
+                          ? 'bg-purple-50 border-purple-500 ring-1 ring-purple-400 shadow-xs'
+                          : 'bg-white border-purple-100 hover:border-purple-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-xs font-bold text-[#1E1B4B] truncate">
+                          {addr.label || 'Saved Address'}
+                        </span>
+                        {addr.is_default && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                            DEFAULT
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] font-semibold text-[#1F1A15] truncate">
+                        {addr.full_name} &bull; {addr.phone}
+                      </p>
+                      <p className="text-[11px] text-[#4B5563] line-clamp-2 mt-0.5">
+                        {addr.address_line_1}
+                        {addr.address_line_2 ? `, ${addr.address_line_2}` : ''}, {addr.city}, {addr.state} — {addr.pincode}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {showAddressDetails && (
-            <div className="p-2 sm:p-4 border-t border-purple-100 bg-[#FAF8FD] animate-in fade-in duration-200">
+            <div className="p-2 sm:p-4 border-t border-purple-100 bg-[#FAF8FD] space-y-3 animate-in fade-in duration-200">
               <InsuredDeliveryDetails
                 formData={formData}
-                onChange={handleChange}
+                onChange={(e) => {
+                  if (selectedAddressId !== 'new') setSelectedAddressId('new');
+                  handleChange(e);
+                }}
                 onSubmit={() => setShowAddressDetails(false)}
                 onClose={() => setShowAddressDetails(false)}
                 shippingCalculation={shippingCalculation}
                 submitLabel="Confirm & Apply Delivery Details"
                 showClose={true}
               />
+              {user?.id && selectedAddressId === 'new' && (
+                <label className="flex items-center gap-2 px-4 pb-2 text-xs text-[#1E1B4B] font-medium cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={saveNewAddress}
+                    onChange={(e) => setSaveNewAddress(e.target.checked)}
+                    className="w-4 h-4 accent-[#7C3AED] rounded cursor-pointer"
+                  />
+                  <span>Save this address to my account for future orders</span>
+                </label>
+              )}
             </div>
           )}
         </div>

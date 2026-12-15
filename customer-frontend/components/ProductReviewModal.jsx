@@ -17,6 +17,7 @@ export default function ProductReviewModal({
   const activeItem = productItem || item;
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
+  const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -29,6 +30,7 @@ export default function ProductReviewModal({
     if (isOpen) {
       setRating(5);
       setHoverRating(0);
+      setTitle('');
       setComment('');
       setSelectedFile(null);
       setPreviewUrl(null);
@@ -121,6 +123,7 @@ export default function ProductReviewModal({
         orderId: orderId,
         orderItemId: activeItem.id || activeItem.orderItemId || null,
         rating,
+        title,
         comment,
         photoFile: selectedFile,
       });
@@ -241,6 +244,21 @@ export default function ProductReviewModal({
             <p className="text-xs text-amber-300/80 mt-1.5 font-medium">
               {getRatingLabel(hoverRating || rating)}
             </p>
+          </div>
+
+          <div>
+            <label htmlFor="modal-review-title" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Review Title
+            </label>
+            <input
+              id="modal-review-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Summarize your experience (e.g. Authentic quality & fast delivery)"
+              className="w-full bg-zinc-900/80 border border-zinc-700/70 focus:border-amber-400 rounded-xl px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-400/50 transition-all"
+              disabled={isSubmitting}
+            />
           </div>
 
           <div>

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCartStore } from '../../store/useCart';
+import { useAuthStore } from '../../store/useAuth';
+import { useWishlistStore } from '../../store/useWishlist';
 import {
   getSupabaseProducts,
   getSupabaseStoreFilters,
@@ -141,6 +143,12 @@ function StorefrontContent() {
   const searchParams = useSearchParams();
 
   const { addItem, openDrawer, getTotalCount } = useCartStore();
+  const { user, openAuthModal } = useAuthStore();
+  const { productIds: wishlistIds, loadWishlist, toggleWishlist } = useWishlistStore();
+
+  useEffect(() => {
+    if (user?.id) loadWishlist(user.id);
+  }, [user?.id, loadWishlist]);
 
   // Strict Admin-Only Catalog (Zero Mock Products)
   const [catalog, setCatalog] = useState([]);
@@ -571,8 +579,15 @@ function StorefrontContent() {
               <span>Filters ({selectedDiscoveryFilters.length})</span>
             </button>
 
-            <Link href="/account?tab=wishlist" className="flex flex-col items-center gap-1 hover:text-[#79539B] transition">
-              <Heart className="w-5 h-5 stroke-[1.8]" />
+            <Link href="/account?tab=wishlist" className="flex flex-col items-center gap-1 hover:text-[#79539B] transition relative">
+              <div className="relative">
+                <Heart className="w-5 h-5 stroke-[1.8]" />
+                {mounted && wishlistIds.length > 0 && (
+                  <span className="absolute -top-1.5 -right-2 w-4 h-4 rounded-full bg-rose-600 text-white font-extrabold text-[10px] flex items-center justify-center shadow-xs">
+                    {wishlistIds.length}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] font-medium font-sans">Wishlist</span>
             </Link>
 
@@ -926,13 +941,26 @@ function StorefrontContent() {
                       </Link>
 
                       {/* Top-Right Heart Wishlist */}
-                      <button
-                        type="button"
-                        className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-white/85 hover:bg-white flex items-center justify-center text-stone-600 hover:text-red-500 transition shadow-xs cursor-pointer"
-                        title="Save to Wishlist"
-                      >
-                        <Heart className="w-3.5 h-3.5 stroke-[2]" />
-                      </button>
+                      {(() => {
+                        const isSaved = mounted && wishlistIds.includes(String(prodId));
+                        return (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              toggleWishlist(user?.id, prodId, () => openAuthModal('login'));
+                            }}
+                            className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-white/90 hover:bg-white flex items-center justify-center transition shadow-xs cursor-pointer ${
+                              isSaved ? 'text-rose-600' : 'text-stone-600 hover:text-rose-500'
+                            }`}
+                            title={isSaved ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                            aria-label={isSaved ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                          >
+                            <Heart className={`w-3.5 h-3.5 stroke-[2] ${isSaved ? 'fill-rose-500 text-rose-600' : ''}`} />
+                          </button>
+                        );
+                      })()}
 
                       {/* Bottom-Left Rating Pill */}
                       {Number(prod.rating) > 0 && (

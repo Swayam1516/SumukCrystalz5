@@ -208,3 +208,28 @@ delete from public.orders
 where user_id in (
   select id from auth.users where lower(coalesce(email,'')) = 'pavank@gmail.com'
 );
+
+-- Allow authenticated customers to insert verified orders belonging to their own user_id when server uses JWT forwarding
+drop policy if exists orders_insert_own on public.orders;
+create policy orders_insert_own on public.orders
+  for insert to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists order_items_insert_own on public.order_items;
+create policy order_items_insert_own on public.order_items
+  for insert to authenticated
+  with check (
+    exists(
+      select 1 from public.orders o
+      where o.id = order_items.order_id and o.user_id = auth.uid()
+    )
+  );
+
+-- Enable Supabase Realtime replication on public.orders for live Admin -> Customer sync
+do $$
+begin
+  alter publication supabase_realtime add table public.orders;
+exception
+  when duplicate_object then null;
+  when others then null;
+end $$;

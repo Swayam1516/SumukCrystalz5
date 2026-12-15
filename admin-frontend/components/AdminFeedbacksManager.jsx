@@ -97,7 +97,7 @@ export default function AdminFeedbacksManager({ products = [], orders = [], onTo
   const handleStatusChange = async (review, nextStatus) => {
     setBusyId(review.id);
     try {
-      await updateAdminProductReviewStatus(review.id, nextStatus);
+      await updateAdminProductReviewStatus(review.id, nextStatus, review._sourceTable || null);
       setReviews((prev) =>
         prev.map((r) => (r.id === review.id ? { ...r, status: nextStatus } : r))
       );
@@ -123,7 +123,7 @@ export default function AdminFeedbacksManager({ products = [], orders = [], onTo
     }
     setBusyId(review.id);
     try {
-      await deleteAdminProductReview(review.id);
+      await deleteAdminProductReview(review.id, review._sourceTable || null);
       setReviews((prev) => prev.filter((r) => r.id !== review.id));
       onToast?.('Review deleted.', 'success');
     } catch (err) {

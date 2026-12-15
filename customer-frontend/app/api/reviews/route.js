@@ -25,6 +25,9 @@ function normalizePublicReview(row) {
       if (Array.isArray(parsed)) imgs = parsed.filter(Boolean);
     } catch (_) {}
   }
+  if (imgs.length === 0 && row.image_url) {
+    imgs = [row.image_url];
+  }
   if (imgs.length === 0 && row.photo_url) {
     imgs = [row.photo_url];
   }
@@ -34,6 +37,7 @@ function normalizePublicReview(row) {
     productId: row.product_id,
     customerName: row.customer_name || row.user_name || 'Verified Buyer',
     rating: Math.min(5, Math.max(1, Number(row.rating || 5))),
+    title: row.title || '',
     feedback: row.feedback || row.comment || '',
     imageUrls: imgs.slice(0, 3),
     status: row.status || 'approved',
@@ -59,28 +63,32 @@ export async function GET(request) {
       return NextResponse.json({ reviews: [], averageRating: 0, totalCount: 0 });
     }
 
-    let { data, error } = await db
-      .from('reviews')
-      .select('*')
-      .eq('product_id', resolvedProductId)
-      .eq('status', 'approved')
-      .order('created_at', { ascending: false });
-
-    if (error && String(error.message || '').toLowerCase().includes('status')) {
-      const fallback = await db
+    const [revRes, prodRevRes] = await Promise.all([
+      db
         .from('reviews')
         .select('*')
         .eq('product_id', resolvedProductId)
-        .order('created_at', { ascending: false });
-      data = fallback.data || [];
-      error = fallback.error;
-    }
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false }),
+      db
+        .from('product_reviews')
+        .select('*')
+        .eq('product_id', resolvedProductId)
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false }),
+    ]);
 
-    if (error) {
-      return NextResponse.json({ reviews: [], averageRating: 0, totalCount: 0 });
+    const combinedRows = [];
+    const seenIds = new Set();
+    for (const r of [...(prodRevRes.data || []), ...(revRes.data || [])]) {
+      if (r && !seenIds.has(String(r.id))) {
+        seenIds.add(String(r.id));
+        combinedRows.push(r);
+      }
     }
+    combinedRows.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
-    const reviews = (data || []).map(normalizePublicReview).filter(Boolean);
+    const reviews = combinedRows.map(normalizePublicReview).filter(Boolean);
     const totalCount = reviews.length;
     const averageRating =
       totalCount > 0

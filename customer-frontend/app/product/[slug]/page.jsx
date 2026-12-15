@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCartStore } from '../../../store/useCart';
 import { useAuthStore } from '../../../store/useAuth';
+import { useWishlistStore } from '../../../store/useWishlist';
 import { getSupabaseProductBySlug, getSupabaseDeliverySettings } from '../../../lib/supabase';
 import { uploadProductReviewPhotos } from '../../../lib/accountService';
 import { calculateDeliveryFee, DEFAULT_DELIVERY_SETTINGS } from '../../../lib/shippingEngine';
@@ -129,6 +130,11 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const { items: cartItems, addItem, openDrawer } = useCartStore();
   const { user, openAuthModal } = useAuthStore();
+  const { productIds: wishlistIds, loadWishlist, toggleWishlist } = useWishlistStore();
+
+  useEffect(() => {
+    if (user?.id) loadWishlist(user.id);
+  }, [user?.id, loadWishlist]);
 
   const [product, setProduct] = useState(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -925,6 +931,26 @@ export default function ProductDetailPage() {
                     </>
                   )}
                 </button>
+
+                {/* Save to Wishlist Button */}
+                {(() => {
+                  const isSaved = wishlistIds.includes(String(product.id));
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(user?.id, product.id, () => openAuthModal('login'))}
+                      title={isSaved ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                      aria-label={isSaved ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                      className={`p-3.5 rounded-xl border transition shadow-xs cursor-pointer flex items-center justify-center ${
+                        isSaved
+                          ? 'bg-rose-50 border-rose-300 text-rose-600'
+                          : 'bg-white border-[#E0D7C7] text-[#6B6357] hover:border-rose-300 hover:text-rose-600'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${isSaved ? 'fill-rose-500 text-rose-600' : ''}`} />
+                    </button>
+                  );
+                })()}
               </div>
 
               {stockError && (
@@ -1561,6 +1587,12 @@ export default function ProductDetailPage() {
                         ))}
                       </div>
                     </div>
+
+                    {rev.title && (
+                      <h4 className="font-bold text-xs text-[#1F1A15]">
+                        {rev.title}
+                      </h4>
+                    )}
 
                     <p className="text-xs sm:text-sm text-[#4A4237] leading-relaxed">
                       {rev.feedback}

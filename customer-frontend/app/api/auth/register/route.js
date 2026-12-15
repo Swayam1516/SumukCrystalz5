@@ -14,10 +14,10 @@ export async function POST(request) {
         }
 
         const cleanEmail = email.toLowerCase().trim();
-        const cleanName = fullName ? .trim() || cleanEmail.split('@')[0];
-        const cleanPhone = phone ? .trim() || '';
-        const cleanPincode = pincode ? .trim() || '';
-        const cleanDob = dob ? .trim() || '';
+        const cleanName = fullName?.trim() || cleanEmail.split('@')[0];
+        const cleanPhone = phone?.trim() || '';
+        const cleanPincode = pincode?.trim() || '';
+        const cleanDob = dob?.trim() || '';
 
         // Create authentic Supabase user
         const { data, error } = await supabase.auth.signUp({
@@ -38,8 +38,8 @@ export async function POST(request) {
         if (error) {
             const errorMsg = error.message;
             if (
-                error.message ? .toLowerCase().includes('already registered') ||
-                error.message ? .toLowerCase().includes('user already exists')
+                error.message?.toLowerCase().includes('already registered') ||
+                error.message?.toLowerCase().includes('user already exists')
             ) {
                 return NextResponse.json({
                     error: `An account with ${cleanEmail} already exists. Please sign in.`,
@@ -49,19 +49,19 @@ export async function POST(request) {
             return NextResponse.json({ error: errorMsg }, { status: 400 });
         }
 
-        if (data ? .user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
             return NextResponse.json({
                 error: `An account with ${cleanEmail} already exists. Please sign in.`,
                 message: `An account with ${cleanEmail} already exists. Please sign in.`,
             }, { status: 409 });
         }
 
-        const createdUser = data ? .user;
-        const session = data ? .session;
+        const createdUser = data?.user;
+        const session = data?.session;
         const isAdmin = cleanEmail === ADMIN_EMAIL;
 
         const userObj = {
-            id: createdUser ? .id || `usr_${Date.now()}`,
+            id: createdUser?.id || `usr_${Date.now()}`,
             email: cleanEmail,
             name: cleanName,
             fullName: cleanName,
@@ -72,7 +72,7 @@ export async function POST(request) {
         };
 
         // Save profile to Supabase profiles & customers table
-        if (createdUser ? .id) {
+        if (createdUser?.id) {
             supabase
                 .from('profiles')
                 .upsert({
@@ -112,8 +112,8 @@ export async function POST(request) {
         return NextResponse.json({
             success: true,
             user: userObj,
-            token: session ? .access_token || null,
-            sessionActive: !!session ? .access_token,
+            token: session?.access_token || null,
+            sessionActive: !!session?.access_token,
         }, { status: 201 });
     } catch (err) {
         return NextResponse.json({ error: err.message || 'Registration failed' }, { status: 500 });

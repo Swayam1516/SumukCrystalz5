@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import confetti from 'canvas-confetti';
 import LuxuryInvoiceModal from '../../../components/LuxuryInvoiceModal';
+import { useAuthStore } from '../../../store/useAuth';
 import {
   CheckCircle2,
   ShieldCheck,
@@ -25,6 +26,7 @@ import {
 
 export default function OrderSuccessPage() {
   const { id } = useParams();
+  const { token } = useAuthStore();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
@@ -32,7 +34,6 @@ export default function OrderSuccessPage() {
   const apiBase = process.env.NEXT_PUBLIC_API_BASE || '';
 
   useEffect(() => {
-    // Fire celebratory confetti explosion
     try {
       const count = 120;
       const defaults = {
@@ -53,12 +54,12 @@ export default function OrderSuccessPage() {
       fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 });
       fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2 });
       fire(0.1, { spread: 120, startVelocity: 45 });
-    } catch (e) {
-      // Ignore if not in browser environment
-    }
+    } catch (e) {}
 
     if (!id) return;
-    fetch(`${apiBase}/api/checkout/orders/${id}`)
+    fetch(`${apiBase}/api/checkout/orders/${id}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then((res) => res.json())
       .then((data) => {
         if (!data.error) setOrder(data);
@@ -68,7 +69,7 @@ export default function OrderSuccessPage() {
         console.error('Failed to load order:', err);
         setLoading(false);
       });
-  }, [id, apiBase]);
+  }, [id, apiBase, token]);
 
   const shipping = order?.shippingAddress || order?.shipping_address || {};
   const shippingAddress = {
@@ -89,39 +90,46 @@ export default function OrderSuccessPage() {
   const paymentVerified = ['paid', 'verified'].includes(String(order?.payment_status || order?.status || '').toLowerCase());
 
   return (
-    <div className="min-h-screen pb-24 text-white">
+    <div className="min-h-screen pb-36 bg-[#FAF7F2] text-[#1A1612]">
       {/* Background radial glow */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 space-y-10">
         {/* Celebration Header */}
         <div className="text-center space-y-4">
           <div className="relative inline-block">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500/20 to-emerald-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto shadow-[0_0_50px_rgba(212,175,55,0.3)] animate-pulse">
-              <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+            <div className="w-20 h-20 rounded-full bg-emerald-100 border-2 border-emerald-600 text-emerald-700 flex items-center justify-center mx-auto shadow-lg">
+              <CheckCircle2 className="w-10 h-10 text-emerald-700" />
             </div>
             <div className="absolute -top-1 -right-1">
-              <Sparkles className="w-6 h-6 text-amber-300 animate-spin" />
+              <Sparkles className="w-6 h-6 text-[#8C6208]" />
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D7E9DF] border border-[#166534] text-[#14532D] text-[11px] font-mono uppercase tracking-[0.2em] font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-[#166534]" />
-            <span>{paymentVerified ? 'PAYMENT VERIFIED • ORDER CONFIRMED' : 'PAYMENT STATUS UNAVAILABLE'}</span>
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#14532D] border border-[#052E16] text-white text-[11px] font-mono uppercase tracking-[0.2em] font-bold shadow-sm">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+            <span>{paymentVerified ? 'PAYMENT VERIFIED • ORDER CONFIRMED' : 'ORDER RECEIPT LOADED'}</span>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#1A1612] tracking-wide">
+          <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#111827] tracking-wide">
             Your Order Has Been Confirmed!
           </h1>
-          <p className="text-sm sm:text-base text-[#4B5563] max-w-xl mx-auto leading-relaxed font-sans-ui">
+          <p className="text-sm sm:text-base text-[#3F3A34] font-medium max-w-xl mx-auto leading-relaxed font-sans-ui">
             Thank you for your order. Your purchase has been securely registered and payment has been verified.
           </p>
         </div>
 
         {/* Order Stepper Card */}
-        <div className="p-6 sm:p-8 rounded-[28px] bg-gradient-to-b from-[#140E20] to-[#0A0712] border border-amber-500/25 shadow-2xl space-y-6">
+        <div className="p-6 sm:p-8 rounded-[28px] bg-gradient-to-b from-[#140E20] to-[#0A0712] border border-amber-500/25 shadow-2xl space-y-6 text-white">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-white/10 gap-3">
             <div>
-              <p className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">Sacred Order Number</p>
-              <p className="font-mono text-sm font-bold text-amber-300">{order?.order_number || id}</p>
+              <p className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">Order Number &amp; Date</p>
+              <p className="font-mono text-sm font-bold text-amber-300">
+                {order?.order_number || id}
+                {order?.created_at && (
+                  <span className="text-xs font-normal text-neutral-400 ml-2">
+                    ({new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})
+                  </span>
+                )}
+              </p>
             </div>
             <div className="text-left sm:text-right">
               <p className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">
@@ -178,10 +186,10 @@ export default function OrderSuccessPage() {
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2 text-[#E8C97K]">
                   <Award className="w-5 h-5" />
-                  <h3 className="font-serif text-lg font-bold text-white">Acquired Masterworks</h3>
+                  <h3 className="font-serif text-lg font-bold text-white">Purchased Items</h3>
                 </div>
                 <span className="text-[11px] font-mono text-amber-300 font-bold">
-                  {(order?.items || []).length || 1} Item(s)
+                  {orderItems.length} Item(s)
                 </span>
               </div>
 
@@ -275,7 +283,7 @@ export default function OrderSuccessPage() {
             <button
               type="button"
               onClick={() => setIsInvoiceOpen(true)}
-              className="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-amber-600/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-bold text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+              className="w-full py-4 px-5 rounded-2xl bg-[#1A1612] hover:bg-[#2C241E] border border-amber-500/50 text-amber-300 font-bold text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
             >
               <FileText className="w-4 h-4" />
               <span>Download Tax Invoice &amp; Certificate</span>
@@ -283,22 +291,30 @@ export default function OrderSuccessPage() {
           </div>
         </div>
 
-        {/* Bottom Actions Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 border-t border-white/10">
+        {/* Bottom Actions Bar (Cleared above floating Assistant widget) */}
+        <div className="relative z-20 flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 pb-8 border-t border-[#1A1612]/10">
+          <Link
+            href="/account?tab=tracking"
+            className="w-full sm:w-auto px-8 py-4 rounded-full bg-[#1A1612] hover:bg-black text-[#F3E5AB] font-bold uppercase tracking-[0.16em] text-xs shadow-xl transition-all flex items-center justify-center gap-2 border border-amber-500/40"
+          >
+            <Truck className="w-4 h-4 text-amber-300" />
+            <span>Track My Order</span>
+          </Link>
+
           <Link
             href="/shop"
             className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-black font-bold uppercase tracking-[0.16em] text-xs shadow-[0_4px_25px_rgba(212,175,55,0.35)] hover:scale-[1.01] hover:brightness-110 transition-all flex items-center justify-center gap-2"
           >
-            <span>Explore More Masterworks</span>
+            <span>Continue Shopping</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
 
           <button
             type="button"
             onClick={() => setIsInvoiceOpen(true)}
-            className="w-full sm:w-auto px-6 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-white text-xs font-medium font-mono uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full sm:w-auto px-6 py-4 rounded-full bg-white hover:bg-stone-100 border border-[#1A1612]/20 text-[#1A1612] text-xs font-bold font-mono uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
           >
-            <Printer className="w-4 h-4 text-amber-400" />
+            <Printer className="w-4 h-4 text-[#8C6208]" />
             <span>Print Tax Invoice</span>
           </button>
         </div>

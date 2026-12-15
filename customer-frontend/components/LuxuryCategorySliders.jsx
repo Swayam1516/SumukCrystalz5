@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCartStore } from '../store/useCart';
+import { useAuthStore } from '../store/useAuth';
+import { useWishlistStore } from '../store/useWishlist';
 import { getSupabaseProducts } from '../lib/supabase';
 import { ENERGY_STONES_CATALOG } from '../data/energyStones';
 import { crystalAudio } from '../utils/harmonicResonance';
@@ -101,6 +103,8 @@ export const CATEGORY_DEFINITIONS = [
 
 export default function LuxuryCategorySliders() {
   const { addItem, openDrawer } = useCartStore();
+  const { user, openAuthModal } = useAuthStore();
+  const { productIds: wishlistIds, toggleWishlist } = useWishlistStore();
   const [activeTab, setActiveTab] = useState('all');
   const [products, setProducts] = useState([]);
   const [quickAddedId, setQuickAddedId] = useState(null);
@@ -377,6 +381,26 @@ export default function LuxuryCategorySliders() {
                             {discount}% OFF
                           </div>
                         )}
+
+                        {(() => {
+                          const isSaved = wishlistIds.includes(String(prodId));
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleWishlist(user?.id, prodId, () => openAuthModal('login'));
+                              }}
+                              title={isSaved ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                              className={`absolute bottom-3 right-3 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm transition cursor-pointer ${
+                                isSaved ? 'text-rose-600' : 'text-stone-600 hover:text-rose-500'
+                              }`}
+                            >
+                              <Heart className={`w-4 h-4 ${isSaved ? 'fill-rose-500 text-rose-600' : ''}`} />
+                            </button>
+                          );
+                        })()}
                       </div>
 
                       {/* Product Details */}

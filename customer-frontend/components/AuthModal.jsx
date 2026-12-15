@@ -218,7 +218,7 @@ export default function AuthModal() {
             router.push('http://localhost:3001');
           }, 1000);
         } else {
-          setSuccessMsg(`Welcome back, ${res?.user?.name || 'Patron'}!`);
+          setSuccessMsg(`Welcome back, ${res?.user?.name || 'Customer'}!`);
           setTimeout(() => {
             handleClose();
           }, 1200);
@@ -308,16 +308,16 @@ export default function AuthModal() {
             ) : isRegister ? (
               <>
                 <h2 className="text-2xl sm:text-3xl font-bold font-serif text-[#29242D]">
-                  Patron Registration
+                  Customer Registration
                 </h2>
                 <p className="text-xs text-[#5C5562] mt-1">
-                  Create your sacred collector account for consecrated provenance &amp; insured courier tracking.
+                  Create your account for sacred provenance &amp; insured courier tracking.
                 </p>
               </>
             ) : (
               <>
                 <h2 className="text-2xl sm:text-3xl font-bold font-serif text-[#29242D]">
-                  Patron Sign In
+                  Customer Sign In
                 </h2>
                 <p className="text-xs text-[#5C5562] mt-1">
                   Access your consecrated crystals, order provenance, and saved energy bands.
@@ -398,7 +398,7 @@ export default function AuthModal() {
                     <input
                       type="email"
                       required
-                      placeholder="patron@gmail.com"
+                      placeholder="customer@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-full bg-[#F8F6F2] border border-[#EAE2F2] text-xs text-[#29242D] placeholder:text-[#8B8593] focus:outline-none focus:border-[#79539B] focus:ring-2 focus:ring-[#79539B]/20 transition-all shadow-inner"
@@ -532,7 +532,7 @@ export default function AuthModal() {
                     <input
                       type="email"
                       required
-                      placeholder="patron@gmail.com"
+                      placeholder="customer@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-10 pr-3.5 py-2.5 sm:py-3 rounded-full bg-[#F8F6F2] border border-[#EAE2F2] text-xs text-[#29242D] placeholder:text-[#8B8593] focus:outline-none focus:border-[#79539B] focus:ring-2 focus:ring-[#79539B]/20 transition-all shadow-inner"
@@ -616,7 +616,7 @@ export default function AuthModal() {
               </button>
             ) : isRegister ? (
               <p>
-                Already have a patron account?{' '}
+                Already have an account?{' '}
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('login')}

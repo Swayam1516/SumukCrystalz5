@@ -118,7 +118,7 @@ function wrapEmailTemplate(content) {
 export function generateWelcomeEmailHtml(data) {
     const customerName = data.customerName || data.fullName || data.name || 'Valued Customer';
     const customerEmail = data.customerEmail || data.email;
-    const username = data.username || customerEmail ? .split('@')[0] || customerName;
+    const username = data.username || customerEmail?.split('@')[0] || customerName;
     const registrationDate =
         data.registrationDate ||
         new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -188,7 +188,7 @@ export function generateWelcomeEmailHtml(data) {
  * EMAIL 2: Order Confirmation Email
  */
 export function generateOrderConfirmationEmailHtml(order) {
-    const customerName = order.buyerName || order.shippingAddress ? .fullName || 'Valued Collector';
+    const customerName = order.buyerName || order.shippingAddress?.fullName || 'Valued Customer';
     const orderId = order.orderId || order._id || 'SC1025';
     const paymentId = order.razorpayPaymentId || 'pay_RZP123456789';
     const orderDate = new Date(order.paidAt || order.createdAt || Date.now()).toLocaleDateString('en-IN', {

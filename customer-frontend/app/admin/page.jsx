@@ -886,7 +886,7 @@ export default function AdminPage() {
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>Patron Directory ({customers.length})</span>
+            <span>Customer Directory ({customers.length})</span>
           </button>
 
           <button

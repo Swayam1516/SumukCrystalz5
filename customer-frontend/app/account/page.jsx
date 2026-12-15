@@ -8,8 +8,10 @@ import LuxuryInvoiceModal from '@/components/LuxuryInvoiceModal';
 import ProductReviewModal from '@/components/ProductReviewModal';
 import { useAuthStore } from '@/store/useAuth';
 import { useCartStore } from '@/store/useCart';
-import { supabase, getSupabaseOrdersByUser } from '@/lib/supabase';
+import { useWishlistStore } from '@/store/useWishlist';
+import { supabase, getSupabaseOrdersByUser, normalizeProduct } from '@/lib/supabase';
 import {
+  LayoutDashboard,
   Sparkles,
   Package,
   User,
@@ -41,9 +43,15 @@ export default function AccountPage() {
   const router = useRouter();
   const { user, token, isAuthenticated, logout, openAuthModal, initAuth, updateUser } = useAuthStore();
   const { addItem, openDrawer } = useCartStore();
+  const {
+    items: wishlist,
+    loadWishlist,
+    removeFromWishlist: removeWishlistRow,
+    clearWishlist,
+  } = useWishlistStore();
 
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'profile' | 'wishlist' | 'addresses' | 'notifications'
+  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'orders' | 'tracking' | 'wishlist' | 'addresses' | 'profile' | 'notifications'
   
   // Data States
   const [orders, setOrders] = useState([]);
@@ -70,18 +78,16 @@ export default function AccountPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState('');
 
-  // Wishlist State (persisted in localStorage)
-  const [wishlist, setWishlist] = useState([]);
-
   // Addresses State
   const [addresses, setAddresses] = useState([]);
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddressIndex, setEditingAddressIndex] = useState(null);
   const [addressForm, setAddressForm] = useState({
-    label: 'Primary Sanctuary',
+    label: 'Home',
     name: '',
     phone: '',
     address: '',
+    addressLine2: '',
     city: '',
     state: '',
     pincode: '',
@@ -99,6 +105,12 @@ export default function AccountPage() {
   useEffect(() => {
     setMounted(true);
     initAuth();
+    if (typeof window !== 'undefined') {
+      const requestedTab = new URLSearchParams(window.location.search).get('tab');
+      if (requestedTab && ['overview', 'orders', 'tracking', 'wishlist', 'addresses', 'profile', 'notifications'].includes(requestedTab)) {
+        setActiveTab(requestedTab);
+      }
+    }
   }, [initAuth]);
 
   // Sync profile when user loads
@@ -114,28 +126,33 @@ export default function AccountPage() {
     }
   }, [user]);
 
-  // Load wishlist and saved addresses directly from Supabase and subscribe to live order updates
+  // Load wishlist, saved addresses, profile, and subscribe to live Supabase Realtime order updates
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      clearWishlist();
+      setAddresses([]);
+      return;
+    }
 
     let cancelled = false;
 
     const loadAccountData = async () => {
-      const [wishlistResult, addressResult] = await Promise.all([
-        supabase
-          .from('wishlists')
-          .select('id, product_id, products(*)')
-          .eq('user_id', user.id),
+      const [, addressResult, profileResult] = await Promise.all([
+        loadWishlist(user.id),
         supabase
           .from('customer_addresses')
           .select('*')
           .eq('user_id', user.id)
           .order('is_default', { ascending: false })
           .order('created_at', { ascending: true }),
+        supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle(),
       ]);
 
       if (cancelled) return;
-      setWishlist((wishlistResult.data || []).map((row) => ({ ...row.products, wishlist_id: row.id })));
       const liveAddresses = (addressResult.data || []).filter((address) => {
         const line1 = String(address.address_line_1 || '').toLowerCase();
         const line2 = String(address.address_line_2 || '').toLowerCase();
@@ -145,9 +162,35 @@ export default function AccountPage() {
           && String(address.pincode || '') !== '411045';
       });
       setAddresses(liveAddresses);
+
+      if (profileResult?.data) {
+        setProfileData((prev) => ({
+          ...prev,
+          name: profileResult.data.full_name || prev.name || user.name || '',
+          phone: profileResult.data.phone || prev.phone || user.phone || '',
+          email: user.email || prev.email || '',
+        }));
+      }
     };
 
     loadAccountData().catch(() => {});
+
+    const formatOrderRow = (ord) => {
+      const rawItems = ord.order_items || ord.items || [];
+      return {
+        ...ord,
+        items: rawItems.map((it) => ({
+          id: it.id || it._id,
+          product_id: it.product_id || it.productId || it.id,
+          name: it.product_name || it.name,
+          image: it.product_image || it.image || '',
+          price: Number(it.price || it.unit_price || it.unitPrice || 0),
+          quantity: Number(it.quantity || 1),
+          variantLabel: it.variant_label || it.variantLabel || '',
+          is_reviewed: it.is_reviewed || false,
+        })),
+      };
+    };
 
     const channel = supabase
       .channel(`customer-orders-${user.id}`)
@@ -157,7 +200,23 @@ export default function AccountPage() {
         table: 'orders',
         filter: `user_id=eq.${user.id}`,
       }, (payload) => {
-        setOrders((current) => current.map((order) => order.id === payload.new.id ? { ...order, ...payload.new } : order));
+        if (!payload?.new) return;
+        setOrders((current) =>
+          current.map((order) =>
+            order.id === payload.new.id
+              ? { ...order, ...payload.new, items: order.items, order_items: order.order_items }
+              : order
+          )
+        );
+      })
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'orders',
+        filter: `user_id=eq.${user.id}`,
+      }, async () => {
+        const refreshed = await getSupabaseOrdersByUser(user.id);
+        setOrders((refreshed || []).map(formatOrderRow));
       })
       .subscribe();
 
@@ -165,7 +224,7 @@ export default function AccountPage() {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [user?.id, loadWishlist, clearWishlist]);
 
   // Fetch paid/verified Supabase orders only
   useEffect(() => {
@@ -245,15 +304,24 @@ export default function AccountPage() {
 
   const handleRemoveFromWishlist = async (productId) => {
     if (!user?.id) return;
-    await supabase.from('wishlists').delete().eq('user_id', user.id).eq('product_id', productId);
-    setWishlist((current) => current.filter((item) => (item.id || item._id) !== productId));
+    await removeWishlistRow(user.id, productId);
   };
 
   const handleMoveToCart = (item) => {
+    const normalized = item?.sellingPrice ? item : normalizeProduct(item);
+    const price = Number(normalized?.price ?? normalized?.selling_price ?? 0);
     addItem({
-      ...item,
+      productId: normalized?.id || item.product_id || item.id,
+      id: normalized?.id || item.product_id || item.id,
+      slug: normalized?.slug || item.slug,
+      name: normalized?.name || item.name,
+      image: normalized?.images?.[0] || normalized?.heroImage || item.hero_image || '',
+      price,
+      unitPrice: price,
+      selling_price: price,
+      originalPrice: Number(normalized?.originalPrice ?? 0),
+      stockCount: Number(normalized?.stockCount ?? item.total_stock ?? 0),
       quantity: 1,
-      selectedEnergization: false,
     });
     openDrawer();
   };
@@ -324,61 +392,6 @@ export default function AccountPage() {
     await supabase.from('customer_addresses').delete().eq('id', addressId).eq('user_id', user.id);
     setAddresses((current) => current.filter((address) => address.id !== addressId));
   };
-
-  useEffect(() => {
-    if (user) {
-      // Clear stale wishlist/address arrays when switching users
-      let cancelled = false;
-      setWishlist([]);
-      setAddresses([]);
-
-      const loadAccountData = async () => {
-        const [wishlistResult, addressResult] = await Promise.all([
-          supabase
-            .from('wishlists')
-            .select('id, product_id, products(*)')
-            .eq('user_id', user.id),
-          supabase
-            .from('customer_addresses')
-            .select('*')
-            .eq('user_id', user.id)
-            .order('is_default', { ascending: false })
-            .order('created_at', { ascending: true }),
-        ]);
-
-        if (cancelled) return;
-        setWishlist((wishlistResult.data || []).map((row) => ({ ...row.products, wishlist_id: row.id })));
-        const liveAddresses = (addressResult.data || []).filter((address) => {
-          const line1 = String(address.address_line_1 || '').toLowerCase();
-          const line2 = String(address.address_line_2 || '').toLowerCase();
-          return !line1.includes('villa 14')
-            && !line1.includes('suite 402')
-            && !line2.includes('sus gaon')
-            && String(address.pincode || '') !== '411045';
-        });
-        setAddresses(liveAddresses);
-      };
-
-      loadAccountData().catch(() => {});
-
-      const channel = supabase
-        .channel(`customer-orders-${user.id}`)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'orders',
-          filter: `user_id=eq.${user.id}`,
-        }, (payload) => {
-          setOrders((current) => current.map((order) => order.id === payload.new.id ? { ...order, ...payload.new } : order));
-        })
-        .subscribe();
-
-      return () => {
-        cancelled = true;
-        supabase.removeChannel(channel);
-      };
-    }
-  }, [user?.id]);
 
   if (!mounted) return null;
 
@@ -470,8 +483,23 @@ export default function AccountPage() {
             <aside className="lg:col-span-1 space-y-2">
               <div className="bg-[#0e0a19] rounded-2xl border border-amber-500/20 p-2 space-y-1 shadow-xl">
                 <button
+                  onClick={() => setActiveTab('overview')}
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
+                    activeTab === 'overview'
+                      ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/10 text-amber-300 border border-amber-500/30'
+                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <LayoutDashboard className="w-4 h-4" />
+                    <span>Overview</span>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
+                </button>
+
+                <button
                   onClick={() => setActiveTab('orders')}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition ${
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
                     activeTab === 'orders'
                       ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/10 text-amber-300 border border-amber-500/30'
                       : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
@@ -479,7 +507,7 @@ export default function AccountPage() {
                 >
                   <div className="flex items-center gap-3">
                     <Package className="w-4 h-4" />
-                    <span>Sacred Orders &amp; Tracking</span>
+                    <span>My Orders</span>
                   </div>
                   {orders.length > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">
@@ -489,8 +517,23 @@ export default function AccountPage() {
                 </button>
 
                 <button
+                  onClick={() => setActiveTab('tracking')}
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
+                    activeTab === 'tracking'
+                      ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/10 text-amber-300 border border-amber-500/30'
+                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Truck className="w-4 h-4" />
+                    <span>Order Tracking</span>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
+                </button>
+
+                <button
                   onClick={() => setActiveTab('profile')}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition ${
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
                     activeTab === 'profile'
                       ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/10 text-amber-300 border border-amber-500/30'
                       : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
@@ -498,14 +541,14 @@ export default function AccountPage() {
                 >
                   <div className="flex items-center gap-3">
                     <User className="w-4 h-4" />
-                    <span>Customer Profile</span>
+                    <span>Personal Details</span>
                   </div>
                   <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
                 </button>
 
                 <button
                   onClick={() => setActiveTab('wishlist')}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition ${
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
                     activeTab === 'wishlist'
                       ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/10 text-amber-300 border border-amber-500/30'
                       : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
@@ -524,7 +567,7 @@ export default function AccountPage() {
 
                 <button
                   onClick={() => setActiveTab('addresses')}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition ${
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
                     activeTab === 'addresses'
                       ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/10 text-amber-300 border border-amber-500/30'
                       : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
@@ -532,9 +575,15 @@ export default function AccountPage() {
                 >
                   <div className="flex items-center gap-3">
                     <MapPin className="w-4 h-4" />
-                    <span>Saved Sanctuaries</span>
+                    <span>Addresses</span>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
+                  {addresses.length > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-neutral-200 text-[10px]">
+                      {addresses.length}
+                    </span>
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
+                  )}
                 </button>
 
                 <button
@@ -587,6 +636,216 @@ export default function AccountPage() {
 
             {/* Main Content Pane */}
             <div className="lg:col-span-3 space-y-6">
+              {/* ============================================================== */}
+              {/* TAB 0: OVERVIEW (LIVE DATABASE METRICS)                        */}
+              {/* ============================================================== */}
+              {activeTab === 'overview' && (() => {
+                const activeInTransitCount = orders.filter((o) =>
+                  ['confirmed', 'processing', 'shipped', 'in transit', 'out for delivery'].includes(
+                    String(o.order_status || o.status || '').toLowerCase()
+                  )
+                ).length;
+
+                return (
+                  <div className="space-y-6">
+                    <div>
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
+                        Customer Overview
+                      </h2>
+                      <p className="text-xs text-neutral-400 font-mono mt-0.5">
+                        Live summary of your verified orders, wishlist items, and saved delivery addresses.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('orders')}
+                        className="p-5 rounded-2xl bg-[#0e0a19] border border-amber-500/20 text-left hover:border-amber-400/50 transition cursor-pointer"
+                      >
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Verified Orders</p>
+                        <p className="text-2xl font-bold font-mono text-amber-300 mt-1">{orders.length}</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('tracking')}
+                        className="p-5 rounded-2xl bg-[#0e0a19] border border-cyan-500/20 text-left hover:border-cyan-400/50 transition cursor-pointer"
+                      >
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Active / In-Transit</p>
+                        <p className="text-2xl font-bold font-mono text-cyan-300 mt-1">{activeInTransitCount}</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('wishlist')}
+                        className="p-5 rounded-2xl bg-[#0e0a19] border border-rose-500/20 text-left hover:border-rose-400/50 transition cursor-pointer"
+                      >
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Wishlist Items</p>
+                        <p className="text-2xl font-bold font-mono text-rose-300 mt-1">{wishlist.length}</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('addresses')}
+                        className="p-5 rounded-2xl bg-[#0e0a19] border border-emerald-500/20 text-left hover:border-emerald-400/50 transition cursor-pointer"
+                      >
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Saved Addresses</p>
+                        <p className="text-2xl font-bold font-mono text-emerald-300 mt-1">{addresses.length}</p>
+                      </button>
+                    </div>
+
+                    <div className="p-6 rounded-3xl bg-[#0e0a19] border border-white/10 space-y-4">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                        <h3 className="font-serif text-lg font-bold text-white">Recent Orders</h3>
+                        {orders.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('orders')}
+                            className="text-xs font-mono text-amber-300 hover:underline cursor-pointer"
+                          >
+                            View All Orders &rarr;
+                          </button>
+                        )}
+                      </div>
+
+                      {orders.length === 0 ? (
+                        <div className="py-8 text-center space-y-3">
+                          <p className="text-sm font-serif text-white">No orders placed yet</p>
+                          <Link
+                            href="/shop"
+                            className="btn-pill-primary inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-mono font-bold uppercase tracking-wider"
+                          >
+                            <ShoppingBag className="w-3.5 h-3.5 text-black" />
+                            <span>Browse Shop</span>
+                          </Link>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {orders.slice(0, 3).map((ord) => (
+                            <div
+                              key={ord.id || ord.order_number}
+                              className="p-4 rounded-2xl bg-[#090712] border border-white/10 flex items-center justify-between gap-4"
+                            >
+                              <div>
+                                <p className="font-mono text-xs font-bold text-white">
+                                  {ord.order_number || ord.orderNumber}
+                                </p>
+                                <p className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                                  Status: <span className="text-amber-300 font-bold">{ord.order_status || 'Confirmed'}</span>
+                                  {ord.courier_name ? ` • ${ord.courier_name}` : ''}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-mono text-sm font-bold text-amber-300">
+                                  ₹{Number(ord.total_amount ?? ord.total ?? 0).toLocaleString('en-IN')}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveTab('tracking')}
+                                  className="text-[10px] font-mono text-cyan-300 hover:underline cursor-pointer"
+                                >
+                                  Track Shipment
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* ============================================================== */}
+              {/* TAB: ORDER TRACKING (LIVE REALTIME SYNC)                       */}
+              {/* ============================================================== */}
+              {activeTab === 'tracking' && (
+                <div className="space-y-6">
+                  <div>
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
+                      Live Order Tracking
+                    </h2>
+                    <p className="text-xs text-neutral-400 font-mono mt-0.5">
+                      Real-time fulfillment status, courier partner, and tracking updates synced from Admin.
+                    </p>
+                  </div>
+
+                  {orders.length === 0 ? (
+                    <div className="py-16 text-center rounded-3xl bg-[#0e0a19] border border-white/10 p-8 space-y-4">
+                      <Truck className="w-12 h-12 text-neutral-600 mx-auto" />
+                      <p className="font-serif text-lg font-bold text-white">No orders placed yet</p>
+                      <Link
+                        href="/shop"
+                        className="btn-pill-primary inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-mono font-bold uppercase tracking-wider"
+                      >
+                        <ShoppingBag className="w-4 h-4 text-black" />
+                        <span>Explore Shop</span>
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      {orders.map((order, idx) => {
+                        const orderNum = order.order_number || order.orderNumber || order.razorpay_order_id;
+                        const statusRaw = order.order_status || order.status || 'Confirmed';
+                        const statusLower = String(statusRaw).toLowerCase();
+                        const steps = [
+                          { label: 'Order Confirmed', completed: true },
+                          { label: 'Processing / Consecration', completed: ['processing', 'shipped', 'in transit', 'out for delivery', 'delivered'].includes(statusLower) },
+                          { label: 'Shipped / In Transit', completed: ['shipped', 'in transit', 'out for delivery', 'delivered'].includes(statusLower) },
+                          { label: 'Out for Delivery', completed: ['out for delivery', 'delivered'].includes(statusLower) },
+                          { label: 'Delivered', completed: statusLower === 'delivered' },
+                        ];
+                        const updatedAt = order.status_updated_at || order.updated_at || order.created_at;
+
+                        return (
+                          <div key={order.id || idx} className="p-6 rounded-3xl bg-[#0e0a19] border border-amber-500/20 space-y-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                              <div>
+                                <p className="font-mono text-sm font-bold text-white">{orderNum}</p>
+                                <p className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                                  Updated: {updatedAt ? new Date(updatedAt).toLocaleString('en-IN') : 'Just now'}
+                                </p>
+                              </div>
+                              <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-mono font-bold">
+                                {statusRaw}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-5 gap-2 text-center">
+                              {steps.map((s, sIdx) => (
+                                <div key={sIdx} className="space-y-1.5">
+                                  <div className={`h-2 rounded-full ${s.completed ? 'bg-gradient-to-r from-amber-400 to-emerald-400' : 'bg-white/10'}`} />
+                                  <p className={`text-[10px] font-mono ${s.completed ? 'text-amber-300 font-bold' : 'text-neutral-500'}`}>
+                                    {s.label}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10 text-xs font-mono">
+                              <div className="text-neutral-300">
+                                Courier Partner: <strong className="text-white">{order.courier_name || 'Awaiting dispatch assignment'}</strong>
+                              </div>
+                              <div className="flex items-center gap-2 text-neutral-300">
+                                <span>Tracking ID: <strong className="text-cyan-300">{order.tracking_number || 'Awaiting dispatch assignment'}</strong></span>
+                                {order.tracking_number && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyAwb(order.tracking_number)}
+                                    className="p-1 text-neutral-400 hover:text-white cursor-pointer"
+                                    title="Copy Tracking ID"
+                                  >
+                                    {copiedAwb === order.tracking_number ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* ============================================================== */}
               {/* TAB 1: ORDERS & TRACKING                                        */}
               {/* ============================================================== */}
@@ -822,17 +1081,17 @@ export default function AccountPage() {
               )}
 
               {/* ============================================================== */}
-              {/* TAB 2: COLLECTOR PROFILE                                        */}
+              {/* TAB 2: PERSONAL DETAILS                                         */}
               {/* ============================================================== */}
               {activeTab === 'profile' && (
                 <div className="bg-[#0e0a19] rounded-2xl border border-amber-500/20 p-6 sm:p-8 space-y-6 shadow-2xl">
                   <div className="flex items-center justify-between border-b border-white/10 pb-5">
                     <div>
                       <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
-                        Collector Profile &amp; Spiritual Alignment
+                        Personal Details
                       </h2>
                       <p className="text-xs text-neutral-400 font-mono mt-0.5">
-                        Manage your spiritual archetype and personalized ritual preferences.
+                        Manage your account identity and contact number used across checkout.
                       </p>
                     </div>
 
@@ -1012,9 +1271,9 @@ export default function AccountPage() {
                           className="p-4 rounded-2xl bg-[#090712] border border-white/10 flex items-center gap-4 group"
                         >
                           <div className="w-20 h-20 rounded-xl bg-white/5 border border-white/10 relative overflow-hidden flex-shrink-0">
-                            {item.images?.[0] ? (
+                            {(item.images?.[0] || item.hero_image) ? (
                               <Image
-                                src={item.images[0]}
+                                src={item.images?.[0] || item.hero_image}
                                 alt={item.name}
                                 fill
                                 className="object-cover group-hover:scale-105 transition duration-300"
@@ -1029,7 +1288,7 @@ export default function AccountPage() {
                               {item.name}
                             </h4>
                             <p className="text-[11px] text-amber-300 font-mono font-bold">
-                              ₹{(item.price || 699).toLocaleString('en-IN')}
+                              ₹{Number(item.price || item.selling_price || 0).toLocaleString('en-IN')}
                             </p>
                             <div className="flex items-center gap-2 pt-1">
                               <button
@@ -1073,10 +1332,11 @@ export default function AccountPage() {
                       onClick={() => {
                         setEditingAddressIndex(null);
                         setAddressForm({
-                          label: 'Home Sanctuary',
+                          label: 'Home',
                           name: user.name || '',
                           phone: user.phone || '',
                           address: '',
+                          addressLine2: '',
                           city: '',
                           state: '',
                           pincode: '',
@@ -1122,15 +1382,17 @@ export default function AccountPage() {
                     </div>
                   )}
 
-                  {/* Add Address Modal */}
+                  {/* Add / Edit Address Modal */}
                   {showAddressModal && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
                       <div className="bg-[#0e0a19] border border-amber-500/30 rounded-3xl p-6 sm:p-8 max-w-lg w-full space-y-5 shadow-2xl">
-                        <h3 className="font-serif text-xl font-bold text-white">Add Delivery Sanctuary</h3>
+                        <h3 className="font-serif text-xl font-bold text-white">
+                          {editingAddressIndex !== null ? 'Edit Delivery Address' : 'Add Delivery Address'}
+                        </h3>
                         <form onSubmit={handleSaveAddress} className="space-y-4">
                           <input
                             type="text"
-                            placeholder="Address Label (e.g. Home, Office, Meditation Studio)"
+                            placeholder="Address Label (e.g. Home, Office)"
                             value={addressForm.label}
                             onChange={(e) => setAddressForm({ ...addressForm, label: e.target.value })}
                             required
@@ -1139,7 +1401,7 @@ export default function AccountPage() {
                           <div className="grid grid-cols-2 gap-3">
                             <input
                               type="text"
-                              placeholder="Recipient Name"
+                              placeholder="Recipient Full Name"
                               value={addressForm.name}
                               onChange={(e) => setAddressForm({ ...addressForm, name: e.target.value })}
                               required
@@ -1147,7 +1409,7 @@ export default function AccountPage() {
                             />
                             <input
                               type="tel"
-                              placeholder="Phone Number"
+                              placeholder="10-Digit Mobile Number"
                               value={addressForm.phone}
                               onChange={(e) => setAddressForm({ ...addressForm, phone: e.target.value })}
                               required
@@ -1156,10 +1418,17 @@ export default function AccountPage() {
                           </div>
                           <input
                             type="text"
-                            placeholder="Street Address / House / Apartment"
+                            placeholder="Address Line 1 (House / Flat / Street)"
                             value={addressForm.address}
                             onChange={(e) => setAddressForm({ ...addressForm, address: e.target.value })}
                             required
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#090712] border border-white/15 text-xs text-white font-mono focus:border-amber-400"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Address Line 2 (Area / Landmark - Optional)"
+                            value={addressForm.addressLine2 || ''}
+                            onChange={(e) => setAddressForm({ ...addressForm, addressLine2: e.target.value })}
                             className="w-full px-4 py-2.5 rounded-xl bg-[#090712] border border-white/15 text-xs text-white font-mono focus:border-amber-400"
                           />
                           <div className="grid grid-cols-3 gap-3">
@@ -1189,6 +1458,15 @@ export default function AccountPage() {
                               className="px-3 py-2.5 rounded-xl bg-[#090712] border border-white/15 text-xs text-white font-mono focus:border-amber-400"
                             />
                           </div>
+                          <label className="flex items-center gap-2 text-xs text-neutral-300 font-mono cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!addressForm.isDefault}
+                              onChange={(e) => setAddressForm({ ...addressForm, isDefault: e.target.checked })}
+                              className="accent-amber-400 rounded"
+                            />
+                            <span>Set as default delivery address</span>
+                          </label>
 
                           <div className="flex items-center justify-end gap-3 pt-3">
                             <button

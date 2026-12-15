@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCartStore } from '../store/useCart';
 import { useAuthStore } from '../store/useAuth';
+import { useWishlistStore } from '../store/useWishlist';
 import AuthModal from './AuthModal';
 import {
   ShoppingCart,
@@ -58,6 +59,7 @@ export default function Header() {
   const pathname = usePathname();
   const { openDrawer, getTotalCount } = useCartStore();
   const { user, isAdmin, openAuthModal, logout, initAuth } = useAuthStore();
+  const { items: wishlistItems, loadWishlist, clearWishlist } = useWishlistStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(true);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -117,12 +119,23 @@ export default function Header() {
   }, [shopDropdownOpen]);
 
   const cartCount = mounted ? getTotalCount() : 0;
+  const wishlistCount = mounted ? wishlistItems.length : 0;
   const currentUser = mounted ? user : null;
   const isCurrentAdmin = mounted ? isAdmin : false;
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (user?.id) {
+      loadWishlist(user.id);
+    } else {
+      clearWishlist();
+    }
+  }, [mounted, user?.id, loadWishlist, clearWishlist]);
 
   const handleSignOut = () => {
     setUserDropdownOpen(false);
     setMobileMenuOpen(false);
+    clearWishlist();
     logout();
   };
 
@@ -274,7 +287,7 @@ export default function Header() {
                       className="w-full text-left px-4 py-2 hover:bg-[#F8F6F2] flex items-center gap-2.5 text-[#29242D] transition font-medium"
                     >
                       <Heart className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Saved Wishlist</span>
+                      <span>Saved Wishlist{wishlistCount > 0 ? ` (${wishlistCount})` : ''}</span>
                     </Link>
 
                     {isCurrentAdmin && (
@@ -451,12 +464,12 @@ export default function Header() {
                     <div>
                       <span className="text-xs font-sans text-[#29242D] font-bold flex items-center gap-1.5">
                         {isCurrentAdmin ? <Crown className="w-3.5 h-3.5 text-[#C8A65E]" /> : <User className="w-3.5 h-3.5 text-[#79539B]" />}
-                        {currentUser.name || 'Patron'}
+                        {currentUser.name || 'Customer'}
                       </span>
                       <p className="text-[10px] text-[#5C5562] font-sans">{currentUser.email}</p>
                     </div>
                     <span className="text-[9px] px-2 py-0.5 rounded font-bold font-sans bg-[#EAE2F2] text-[#79539B]">
-                      {isCurrentAdmin ? 'Admin' : 'Patron'}
+                      {isCurrentAdmin ? 'Admin' : 'Customer'}
                     </span>
                   </div>
 

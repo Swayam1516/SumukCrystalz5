@@ -182,13 +182,13 @@ export async function saveProductToSupabase(productPayload) {
                 if (isExistingUuid) {
                     try {
                         const { data: existingData } = await supabase.from('products').select('id').eq('id', productPayload.id).maybeSingle();
-                        if (existingData ? .id) existingId = existingData.id;
+                        if (existingData?.id) existingId = existingData.id;
                     } catch (_) {}
                 }
                 if (!existingId && slug) {
                     try {
                         const { data: existingData } = await supabase.from('products').select('id').eq('slug', slug).maybeSingle();
-                        if (existingData ? .id) existingId = existingData.id;
+                        if (existingData?.id) existingId = existingData.id;
                     } catch (_) {}
                 }
 
@@ -204,15 +204,15 @@ export async function saveProductToSupabase(productPayload) {
                 saveRes = await attemptSave();
 
                 for (let retry = 0; retry < 6; retry++) {
-                    if (!saveRes ? .error || typeof saveRes.error.message !== 'string') break;
+                    if (!saveRes?.error || typeof saveRes.error.message !== 'string') break;
                     const colMatch = saveRes.error.message.match(/Could not find the '([^']+)' column/i);
                     if (!colMatch || !colMatch[1]) break;
                     delete productRecord[colMatch[1]];
                     saveRes = await attemptSave();
                 }
 
-                const data = saveRes ? .data;
-                const prodErr = saveRes ? .error;
+                const data = saveRes?.data;
+                const prodErr = saveRes?.error;
 
                 if (!prodErr && data) {
                     savedProduct = data;
@@ -262,7 +262,7 @@ export async function saveProductToSupabase(productPayload) {
         }
 
         // 2. Build full normalized product
-        const finalId = savedProduct ? .id || productPayload.id || `crys-${Date.now()}`;
+        const finalId = savedProduct?.id || productPayload.id || `crys-${Date.now()}`;
         const normalized = normalizeProduct({
             ...productRecord,
             id: finalId,
@@ -426,30 +426,56 @@ export async function getSupabaseProducts(onlyActive = false) {
             }
 
             const { data, error } = await query;
-            if (!error && data && data.length > 0) {
-                const byId = new Map(data.map((row) => [row.id, row]));
-                const merged = DEFAULT_STORE_FILTERS.map((def) => {
-                    const row = byId.get(def.id);
-                    return row ? { ...def, ...row, options: Array.isArray(row.options) ? row.options : def.options } : def;
-                });
-                if (typeof window !== 'undefined') {
-                    try {
-                        localStorage.setItem('sumuk_store_filters', JSON.stringify(merged));
-                    } catch (_) {}
-                }
-                return merged;
-            } catch (err) {
-        console.warn('Supabase customer error:', err.message);
-        return null;
+            if (!error && data) {
+                return data.map(normalizeProduct).filter(Boolean);
+            }
+        }
+    } catch (err) {
+        markSupabaseOffline();
+        console.warn('Supabase fetch products notice:', err.message);
     }
+
+    return [];
 }
 
 /**
- * Persist order details and line items directly to Supabase & localStorage
+ * Fetch single product by slug or UUID
+ */
+export async function getSupabaseProductBySlug(slugOrId) {
+    if (!slugOrId) return null;
+
+    try {
+        if (!isSupabaseOfflineState()) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slugOrId);
+
+            let query = supabase
+                .from('products')
+                .select('*, product_variants(*), product_images(*)');
+
+            if (isUuid) {
+                query = query.eq('id', slugOrId);
+            } else {
+                query = query.eq('slug', slugOrId);
+            }
+
+            const { data, error } = await query.maybeSingle();
+            if (!error && data) {
+                return normalizeProduct(data);
+            }
+        }
+    } catch (err) {
+        markSupabaseOffline();
+    }
+
+    return null;
+}
+
+/**
+ * Persist order details and line items directly to Supabase
  */
 export async function saveOrderToSupabase(order) {
     try {
-        if (!order ? .buyerName ? .trim() || !order ? .buyerEmail ? .trim()) {
+        if (!order?.buyerName?.trim() || !order?.buyerEmail?.trim()) {
             throw new Error('Verified order requires buyer name and email');
         }
         const orderNumber = order.orderId || order._id || order.orderNumber;
@@ -458,15 +484,15 @@ export async function saveOrderToSupabase(order) {
         const buyerEmail = order.buyerEmail.toLowerCase().trim();
         const buyerName = order.buyerName.trim();
         const subtotal = Number(order.subtotal || 0);
-        const shippingFee = Number(order.shippingFee ? ? order.deliveryFee ? ? 0);
-        const totalAmount = Number(order.total ? ? order.totalAmount ? ? subtotal + shippingFee);
+        const shippingFee = Number(order.shippingFee ?? order.deliveryFee ?? 0);
+        const totalAmount = Number(order.total ?? order.totalAmount ?? subtotal + shippingFee);
 
         const payload = {
             order_number: orderNumber,
             user_id: order.userId || order.user_id || null,
             buyer_name: buyerName,
             buyer_email: buyerEmail,
-            buyer_phone: order.buyerPhone || order.shippingAddress ? .phone || '',
+            buyer_phone: order.buyerPhone || order.shippingAddress?.phone || '',
             shipping_address: order.shippingAddress || {},
             items: order.items || [],
             subtotal,
@@ -480,7 +506,7 @@ export async function saveOrderToSupabase(order) {
             razorpay_signature: order.razorpaySignature || '',
             status: order.status === 'paid' ? 'paid' : 'pending',
             payment_status: order.status === 'paid' ? 'paid' : 'pending',
-            order_status: 'Confirmed',
+            order_status: order.orderStatus || 'Confirmed',
             status_updated_at: new Date().toISOString(),
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
@@ -494,19 +520,22 @@ export async function saveOrderToSupabase(order) {
 
         if (orderError) throw orderError;
 
-        if (order.items && Array.isArray(order.items) && order.items.length > 0 && orderResult ? .id) {
+        if (order.items && Array.isArray(order.items) && order.items.length > 0 && orderResult?.id) {
             const lineItemsPayload = order.items.map((it) => ({
                 order_id: orderResult.id,
                 product_id: it.productId || it.product_id || it.id || null,
                 product_name: it.name || it.product_name,
-                product_image: it.image || it.images ? .[0] || it.product_image || '',
+                product_image: it.image || it.images?.[0] || it.product_image || '',
                 price: Number(it.price || it.unitPrice || 0),
+                unit_price: Number(it.price || it.unitPrice || 0),
                 quantity: Number(it.quantity || 1),
                 variant_label: it.variantLabel || it.variant_label || null,
                 is_reviewed: false,
             })).filter((it) => it.product_name);
 
-            await supabase.from('order_items').insert(lineItemsPayload).select();
+            if (lineItemsPayload.length > 0) {
+                await supabase.from('order_items').insert(lineItemsPayload).select();
+            }
         }
 
         return orderResult;
@@ -1054,12 +1083,17 @@ export async function getSupabaseStoreFilters() {
                 .order('sort_order', { ascending: true });
 
             if (!error && data && data.length > 0) {
+                const byId = new Map(data.map((row) => [row.id, row]));
+                const merged = DEFAULT_STORE_FILTERS.map((def) => {
+                    const row = byId.get(def.id);
+                    return row ? { ...def, ...row, options: Array.isArray(row.options) ? row.options : def.options } : def;
+                });
                 if (typeof window !== 'undefined') {
                     try {
-                        localStorage.setItem('sumuk_store_filters', JSON.stringify(data));
+                        localStorage.setItem('sumuk_store_filters', JSON.stringify(merged));
                     } catch (_) {}
                 }
-                return data;
+                return merged;
             }
         } catch (err) {
             markSupabaseOffline();

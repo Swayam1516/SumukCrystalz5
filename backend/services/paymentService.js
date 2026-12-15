@@ -24,12 +24,16 @@ async function createRazorpayOrder({ items, shippingAddress, buyerName, buyerEma
         throw new AppError('Order must contain at least one crystal specimen.', 400);
     }
 
-    const cleanPhone = String(shippingAddress ? .phone || '').replace(/\D/g, '');
-    const targetPincode = String(shippingAddress ? .postalCode || shippingAddress ? .pincode || '').replace(/\D/g, '');
-    if (!buyerName ? .trim() || !buyerEmail ? .trim() || !shippingAddress ? .line1 ? .trim() ||
-        !shippingAddress ? .city ? .trim() || !shippingAddress ? .state ? .trim() ||
+    const cleanPhone = String(shippingAddress?.phone || '').replace(/\D/g, '');
+    const targetPincode = String(shippingAddress?.postalCode || shippingAddress?.pincode || '').replace(/\D/g, '');
+    const cleanLine1 = String(shippingAddress?.line1 || shippingAddress?.address_line_1 || '').trim();
+    if (!buyerName?.trim() || !buyerEmail?.trim() || !cleanLine1 ||
+        !shippingAddress?.city?.trim() || !shippingAddress?.state?.trim() ||
         !/^\d{10}$/.test(cleanPhone) || !/^\d{6}$/.test(targetPincode)) {
         throw new AppError('A valid customer name, email, 10-digit phone, address, city, state, and 6-digit PIN code are required.', 400);
+    }
+    if (cleanLine1.toLowerCase().includes('villa 14') || cleanLine1.toLowerCase().includes('suite 402') || targetPincode === '411045') {
+        throw new AppError('Please enter a valid customer delivery address.', 400);
     }
     if (!userId) {
         throw new AppError('Customer authentication is required for checkout.', 401);
@@ -61,7 +65,7 @@ async function createRazorpayOrder({ items, shippingAddress, buyerName, buyerEma
         let unitPrice = product.price || product.sellingPrice || 0;
         if (line.variantLabel || line.variantName || line.beadSize) {
             const targetLabel = line.variantLabel || line.variantName || line.beadSize;
-            const variant = product.variants ? .find(
+            const variant = product.variants?.find(
                 (v) => v.name === targetLabel || v.sizeOrWeight === targetLabel || v.label === targetLabel
             );
             if (variant) {
@@ -241,26 +245,26 @@ async function verifyAndFulfillPayment({
 
     // 3. Retrieve verified session details or rebuild from validated items
     const session = activeCheckoutSessions.get(razorpay_order_id);
-    const confirmedOrderNumber = session ? .orderNumber || orderId || `ORD-${Date.now().toString().slice(-8)}`;
-    const orderItems = session ? .items || items || [];
-    const calculatedSubtotal = session ? .subtotal || orderItems.reduce((s, it) => s + (Number(it.price || it.unitPrice || 0) * Number(it.quantity || 1)), 0);
-    const calculatedShippingFee = session ? .shippingFee !== undefined ?
+    const confirmedOrderNumber = session?.orderNumber || orderId || `ORD-${Date.now().toString().slice(-8)}`;
+    const orderItems = session?.items || items || [];
+    const calculatedSubtotal = session?.subtotal || orderItems.reduce((s, it) => s + (Number(it.price || it.unitPrice || 0) * Number(it.quantity || 1)), 0);
+    const calculatedShippingFee = session?.shippingFee !== undefined ?
         session.shippingFee :
         (calculatedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DEFAULT_SHIPPING_FEE);
-    const calculatedTotal = session ? .total || calculatedSubtotal + calculatedShippingFee;
+    const calculatedTotal = session?.total || calculatedSubtotal + calculatedShippingFee;
 
-    const resolvedUserId = session ? .userId || userId || null;
-    if (!resolvedUserId || !buyerName ? .trim() || !buyerEmail ? .trim()) {
+    const resolvedUserId = session?.userId || userId || null;
+    if (!resolvedUserId || !buyerName?.trim() || !buyerEmail?.trim()) {
         throw new AppError('Authenticated customer name and email are required.', 400);
     }
 
     const orderPayload = {
         order_number: confirmedOrderNumber,
         user_id: resolvedUserId,
-        buyer_name: session ? .buyerName || buyerName.trim(),
-        buyer_email: session ? .buyerEmail || buyerEmail.trim().toLowerCase(),
-        buyer_phone: session ? .buyerPhone || shippingAddress ? .phone || '',
-        shipping_address: session ? .shippingAddress || shippingAddress || {},
+        buyer_name: session?.buyerName || buyerName.trim(),
+        buyer_email: session?.buyerEmail || buyerEmail.trim().toLowerCase(),
+        buyer_phone: session?.buyerPhone || shippingAddress?.phone || '',
+        shipping_address: session?.shippingAddress || shippingAddress || {},
         subtotal: calculatedSubtotal,
         shipping_fee: calculatedShippingFee,
         delivery_fee: calculatedShippingFee,
@@ -400,23 +404,24 @@ async function processWebhookEvent(rawBuffer, signature) {
     console.log(`[Razorpay Webhook] Received verified event: ${event}`);
 
     if (event === 'payment.captured' || event === 'order.paid') {
-        const paymentEntity = payload.payload ? .payment ? .entity;
-        const razorpayOrderId = paymentEntity ? .order_id || payload.payload ? .order ? .entity ? .id;
-        const paymentId = paymentEntity ? .id;
+        const paymentEntity = payload.payload?.payment?.entity;
+        const razorpayOrderId = paymentEntity?.order_id || payload.payload?.order?.entity?.id;
+        const paymentId = paymentEntity?.id;
 
         if (razorpayOrderId && supabase) {
             await supabase
                 .from('orders')
                 .update({
                     status: 'paid',
+                    payment_status: 'paid',
                     razorpay_payment_id: paymentId,
                     updated_at: new Date().toISOString(),
                 })
                 .eq('razorpay_order_id', razorpayOrderId);
         }
     } else if (event === 'payment.failed') {
-        const paymentEntity = payload.payload ? .payment ? .entity;
-        const razorpayOrderId = paymentEntity ? .order_id;
+        const paymentEntity = payload.payload?.payment?.entity;
+        const razorpayOrderId = paymentEntity?.order_id;
         if (razorpayOrderId && supabase) {
             await supabase
                 .from('orders')

@@ -7,7 +7,7 @@ const paymentService = require('../services/paymentService');
 async function createOrder(req, res, next) {
     try {
         const { items, shippingAddress, buyerName, buyerEmail } = req.body;
-        const userId = req.user ? .id;
+        const userId = req.user?.id || req.body?.userId || null;
 
         const result = await paymentService.createRazorpayOrder({
             items,
@@ -52,7 +52,7 @@ async function verifyPayment(req, res, next) {
             buyerEmail,
             shippingAddress,
             items,
-            userId: req.user ? .id,
+            userId: req.user?.id || req.body?.userId || null,
         });
 
         res.json(result);
