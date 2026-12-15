@@ -545,6 +545,22 @@ export async function saveOrderToSupabase(order) {
     }
 }
 
+export const updateProductAvailabilityInSupabase = async (productId, active) => {
+  try {
+    if (!productId) throw new Error('Product ID is required.');
+    const { data, error } = await supabase
+      .from('products')
+      .update({ active, updated_at: new Date().toISOString() })
+      .eq('id', productId)
+      .select()
+      .maybeSingle();
+    if (error) throw error;
+    return { success: true, product: data ? normalizeProduct(data) : null, error: null };
+  } catch (err) {
+    return { success: false, product: null, error: err.message };
+  }
+};
+
 /**
  * Query orders from Supabase with joined order items
  */
@@ -1156,4 +1172,151 @@ export async function saveSupabaseStoreFilters(filters) {
  */
 export async function resetDefaultStoreFilters() {
     return saveSupabaseStoreFilters(DEFAULT_STORE_FILTERS);
+}
+
+/**
+ * ==========================================
+ * OCCASION & FESTIVAL SALE BANNER MANAGEMENT
+ * ==========================================
+ */
+export const DEFAULT_OCCASION_BANNER = {
+  id: 'occasion_sale_banner',
+  occasion_name: 'Diwali',
+  title: 'BIG SPIRITUAL DIWALI',
+  subtitle: 'SALE STARTS 28TH OCT',
+  discount_badge: 'FESTIVE SALE',
+  link_url: '/shop?sale=diwali',
+  image_url: '/images/diwali-sale-banner.jpg',
+  gradient_theme: 'diwali',
+  is_active: true,
+  updated_at: new Date().toISOString(),
+};
+
+export async function getSupabaseOccasionBanner() {
+  if (!isSupabaseOfflineState()) {
+    try {
+      const { data, error } = await supabase
+        .from('site_announcements')
+        .select('*')
+        .eq('id', 'occasion_sale_banner')
+        .maybeSingle();
+
+      if (!error && data && data.message) {
+        try {
+          const parsed = JSON.parse(data.message);
+          if (parsed && typeof parsed === 'object') {
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('sumuk_occasion_banner', JSON.stringify(parsed));
+            }
+            return parsed;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem('sumuk_occasion_banner');
+      if (cached) return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  return DEFAULT_OCCASION_BANNER;
+}
+
+export async function updateSupabaseOccasionBanner(bannerPayload) {
+  const merged = {
+    ...DEFAULT_OCCASION_BANNER,
+    ...bannerPayload,
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sumuk_occasion_banner', JSON.stringify(merged));
+      window.dispatchEvent(new CustomEvent('sumuk_occasion_banner_updated', { detail: merged }));
+    }
+
+    if (!isSupabaseOfflineState()) {
+      await supabase
+        .from('site_announcements')
+        .upsert(
+          {
+            id: 'occasion_sale_banner',
+            message: JSON.stringify(merged),
+            is_active: Boolean(merged.is_active),
+            updated_at: merged.updated_at,
+          },
+          { onConflict: 'id' }
+        );
+    }
+
+    return { success: true, banner: merged };
+  } catch (err) {
+    console.warn('Update banner warning:', err);
+    return { success: true, banner: merged };
+  }
+}
+
+/**
+ * =========================================================================
+ * DYNAMIC STOREFRONT CONTROLS: BANNERS, TESTIMONIALS & BRAND STORY
+ * =========================================================================
+ */
+export async function getSupabaseEventBanners() {
+  try {
+    const { data, error } = await supabase
+      .from('event_banners')
+      .select('*')
+      .eq('is_active', true)
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data;
+    }
+  } catch (_) {}
+  return [];
+}
+
+export async function getSupabaseTestimonials() {
+  try {
+    const { data, error } = await supabase
+      .from('testimonials')
+      .select('*')
+      .eq('is_visible', true)
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data;
+    }
+  } catch (_) {}
+  return [];
+}
+
+export const DEFAULT_BRAND_STORY = {
+  id: 1,
+  heading: 'Where Beauty Meets Sacred Intention.',
+  subtitle: 'The Story Behind Sumuk Crystalz 5',
+  body_content:
+    'Discover the passion, holistic healing mastery, and conscious energy alignment behind Sumuk Crystalz 5 and founder Soumyaa Naveen.\n\nEach mineral specimen at Sumuk Crystalz 5 is hand-selected for natural geological purity, vibrant aura resonance, and energetic clarity. Before leaving our sanctuary in Pune, every crystal undergoes gentle cleansing and Vedic mantra consecration so it arrives ready to support your space and daily intention.\n\nWhether you are welcoming an amethyst geode for quiet contemplation, a pyrite cluster for abundance focus, or a personalized healing consultation, our commitment remains rooted in authenticity, transparency, and heartfelt care for every customer.',
+  founder_note:
+    'Crystals are silent companions along your spiritual and everyday path. When chosen with clarity and consecrated with gratitude, they remind us of the steadiness already living within us. — Soumyaa Naveen',
+  hero_image_url: '/images/soumya-profile.jpeg',
+};
+
+export async function getSupabaseBrandStory() {
+  try {
+    const { data, error } = await supabase
+      .from('brand_story')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (!error && data) {
+      return { ...DEFAULT_BRAND_STORY, ...data };
+    }
+  } catch (_) {}
+  return DEFAULT_BRAND_STORY;
 }

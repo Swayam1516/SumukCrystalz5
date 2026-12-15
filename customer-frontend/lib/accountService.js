@@ -114,22 +114,41 @@ export async function uploadReviewImage(userId, file) {
         if (file.size > MAX_SIZE_BYTES) throw new Error('Image size must be under 5MB.');
 
         const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const filePath = `${userId}/${Date.now()}_${cleanFileName}`;
+        const filePath = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${cleanFileName}`;
 
-        const { error: uploadError } = await supabase.storage
-            .from('review-images')
-            .upload(filePath, file, { cacheControl: '3600', upsert: false });
+        const buckets = ['review-images', 'product-reviews'];
+        let lastErr = null;
+        for (const bucket of buckets) {
+            const { error: uploadError } = await supabase.storage
+                .from(bucket)
+                .upload(filePath, file, { cacheControl: '3600', upsert: false });
 
-        if (uploadError) throw uploadError;
+            if (!uploadError) {
+                const { data: { publicUrl } } = supabase.storage
+                    .from(bucket)
+                    .getPublicUrl(filePath);
+                return { publicUrl, filePath, error: null };
+            }
+            lastErr = uploadError;
+        }
 
-        const { data: { publicUrl } } = supabase.storage
-            .from('review-images')
-            .getPublicUrl(filePath);
-
-        return { publicUrl, filePath, error: null };
+        throw lastErr || new Error('Upload failed');
     } catch (err) {
         return { publicUrl: null, filePath: null, error: err };
     }
+}
+
+export async function uploadProductReviewPhotos(userId, files = []) {
+    const limited = Array.from(files || []).slice(0, 3);
+    const uploadedUrls = [];
+    for (const f of limited) {
+        const { publicUrl, error } = await uploadReviewImage(userId || 'verified-customer', f);
+        if (error && !publicUrl) {
+            throw new Error(error.message || 'Failed to upload review photo.');
+        }
+        if (publicUrl) uploadedUrls.push(publicUrl);
+    }
+    return uploadedUrls;
 }
 
 export async function submitProductReview({
