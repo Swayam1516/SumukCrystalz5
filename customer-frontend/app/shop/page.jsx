@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCartStore } from '../../store/useCart';
 import {
   getSupabaseProducts,
+  getSupabaseStoreFilters,
 } from '../../lib/supabase';
 import {
   DISCOVERY_PILLARS,
@@ -173,11 +174,38 @@ function StorefrontContent() {
     custom_tags: true,
   });
 
-  const dynamicPillars = useMemo(() => getDynamicPillarsWithCustomTags(catalog), [catalog]);
+  const [storeFilters, setStoreFilters] = useState([]);
+  const dynamicPillars = useMemo(
+    () => getDynamicPillarsWithCustomTags(catalog, storeFilters),
+    [catalog, storeFilters]
+  );
   const [stockAlert, setStockAlert] = useState('');
 
   const searchInputRef = useRef(null);
   const desktopCarouselRef = useRef(null);
+
+  // Sync admin-managed per-section store filters
+  useEffect(() => {
+    let mounted = true;
+    getSupabaseStoreFilters()
+      .then((sf) => {
+        if (mounted && Array.isArray(sf)) setStoreFilters(sf);
+      })
+      .catch(() => {});
+
+    const onUpdated = (e) => {
+      if (Array.isArray(e?.detail)) setStoreFilters(e.detail);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('sumuk_filters_updated', onUpdated);
+    }
+    return () => {
+      mounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('sumuk_filters_updated', onUpdated);
+      }
+    };
+  }, []);
 
   // 1. Fetch live products from Supabase (Strictly admin-uploaded items)
   useEffect(() => {

@@ -427,133 +427,18 @@ export async function getSupabaseProducts(onlyActive = false) {
 
             const { data, error } = await query;
             if (!error && data && data.length > 0) {
-                return data.map(normalizeProduct);
-            }
-        }
-    } catch (err) {
-        markSupabaseOffline();
-    }
-
-    // Canonical fallback ensuring perfect 1-to-1 sync across Slideshow, Shop & Assistant
-    return getFallbackEnergyStones();
-}
-
-/**
- * Fetch single product by slug or UUID
- */
-export async function getSupabaseProductBySlug(slugOrId) {
-    if (!slugOrId) return null;
-
-    try {
-        if (!isSupabaseOfflineState()) {
-            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slugOrId);
-
-            let query = supabase
-                .from('products')
-                .select('*, product_variants(*), product_images(*)');
-
-            if (isUuid) {
-                query = query.eq('id', slugOrId);
-            } else {
-                query = query.eq('slug', slugOrId);
-            }
-
-            const { data, error } = await query.maybeSingle();
-            if (!error && data) {
-                return normalizeProduct(data);
-            }
-        }
-    } catch (err) {
-        markSupabaseOffline();
-    }
-
-    // Fallback search in master catalog
-    const fallbackList = getFallbackEnergyStones();
-    const matched = fallbackList.find(
-        (p) =>
-        p.slug === slugOrId ||
-        p.id === slugOrId ||
-        p.slug.toLowerCase() === String(slugOrId).toLowerCase()
-    );
-    return matched || null;
-}
-
-/**
- * Delete product from Supabase
- */
-export async function deleteProductFromSupabase(productId) {
-    try {
-        if (!productId) throw new Error('Product ID is required.');
-        const { error } = await supabase.from('products').delete().eq('id', productId);
-        if (error) throw error;
-        if (typeof window !== 'undefined') {
-            try {
-                const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-                const updated = stored.filter((p) => p.id !== productId && p.slug !== productId);
-                localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
-            } catch (_) {}
-        }
-        return { success: true, error: null };
-    } catch (err) {
-        console.error('Delete product error:', err);
-        return { success: false, error: err.message || err };
-    }
-}
-
-/**
- * Toggle product active status in Supabase
- */
-export async function toggleProductStatusInSupabase(productId, active) {
-    try {
-        const { data, error } = await supabase
-            .from('products')
-            .update({ active, updated_at: new Date().toISOString() })
-            .eq('id', productId)
-            .select()
-            .single();
-
-        if (error) throw error;
-        if (typeof window !== 'undefined') {
-            try {
-                const stored = JSON.parse(localStorage.getItem('sumuk_custom_products') || '[]');
-                const updated = stored.map((p) => (p.id === productId ? {...p, active, isActive: active } : p));
-                localStorage.setItem('sumuk_custom_products', JSON.stringify(updated));
-            } catch (_) {}
-        }
-        return { success: true, product: normalizeProduct(data), error: null };
-    } catch (err) {
-        return { success: false, product: null, error: err.message };
-    }
-}
-
-export const updateProductAvailabilityInSupabase = toggleProductStatusInSupabase;
-
-/**
- * Persist customer profile directly to Supabase
- */
-export async function saveCustomerToSupabase(customer) {
-    try {
-        const payload = {
-            full_name: customer.fullName || customer.name || 'Customer',
-            email: customer.email ? .toLowerCase().trim(),
-            phone: customer.phone || '',
-            shipping_address: customer.shippingAddress || {},
-            total_orders: customer.totalOrders || 0,
-            total_spent: customer.totalSpent || 0,
-            updated_at: new Date().toISOString(),
-        };
-
-        const { data, error } = await supabase
-            .from('customers')
-            .upsert(payload, { onConflict: 'email' })
-            .select();
-
-        if (error) {
-            console.warn('Supabase customer save notice:', error.message);
-            return null;
-        }
-        return data;
-    } catch (err) {
+                const byId = new Map(data.map((row) => [row.id, row]));
+                const merged = DEFAULT_STORE_FILTERS.map((def) => {
+                    const row = byId.get(def.id);
+                    return row ? { ...def, ...row, options: Array.isArray(row.options) ? row.options : def.options } : def;
+                });
+                if (typeof window !== 'undefined') {
+                    try {
+                        localStorage.setItem('sumuk_store_filters', JSON.stringify(merged));
+                    } catch (_) {}
+                }
+                return merged;
+            } catch (err) {
         console.warn('Supabase customer error:', err.message);
         return null;
     }
@@ -1138,6 +1023,21 @@ export const DEFAULT_STORE_FILTERS = [{
             { id: 'home:desk-office', label: 'Desk & Office Décor', value: 'desk-office', count: 20, isActive: true },
             { id: 'home:meditation-decor', label: 'Meditation / Spiritual Décor', value: 'meditation-decor', count: 22, isActive: true },
             { id: 'home:gift-decor', label: 'Gift & Décor Pieces', value: 'gift-decor', count: 25, isActive: true },
+        ],
+    },
+    {
+        id: 'collections',
+        name: '7. Curated Collections & Highlights',
+        slug: 'collections',
+        type: 'sidebar',
+        isActive: true,
+        options: [
+            { id: 'collection:masterworks', label: 'Masterworks', value: 'masterworks', count: 18, isActive: true },
+            { id: 'collection:celestial-sanctuary', label: 'Celestial Sanctuary', value: 'celestial-sanctuary', count: 14, isActive: true },
+            { id: 'collection:earth-matrix-geodes', label: 'Earth Matrix Geodes', value: 'earth-matrix-geodes', count: 12, isActive: true },
+            { id: 'collection:solfeggio-harmonic-attuned', label: 'Solfeggio Harmonic Attuned', value: 'solfeggio-harmonic-attuned', count: 10, isActive: true },
+            { id: 'collection:vedic-heritage-talismans', label: 'Vedic Heritage Talismans', value: 'vedic-heritage-talismans', count: 15, isActive: true },
+            { id: 'collection:founders-private-vault', label: 'Founders Private Vault', value: 'founders-private-vault', count: 6, isActive: true },
         ],
     },
 ];

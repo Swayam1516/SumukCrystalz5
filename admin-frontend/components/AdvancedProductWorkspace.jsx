@@ -38,7 +38,7 @@ import {
 import LuxuryImageUploader from './LuxuryImageUploader';
 import LuxuryVariantBuilder from './LuxuryVariantBuilder';
 import ProductPreviewModal from './ProductPreviewModal';
-import { supabase, saveProductToSupabase } from '../lib/supabase';
+import { supabase, saveProductToSupabase, getSupabaseStoreFilters, saveSupabaseStoreFilters } from '../lib/supabase';
 import { useAuthStore, hasValidBackendJwt } from '../store/useAuth';
 import { DISCOVERY_PILLARS, formatProductMultiTags, getFilterLabel } from '../lib/discoveryTaxonomy';
 
@@ -290,6 +290,10 @@ export default function AdvancedProductWorkspace({
 
   const [filterSearch, setFilterSearch] = useState('');
   const [customFilterInput, setCustomFilterInput] = useState('');
+  const [pillarsList, setPillarsList] = useState(DISCOVERY_PILLARS);
+  const [sectionFilterInputs, setSectionFilterInputs] = useState({});
+  const [activeAddSection, setActiveAddSection] = useState(null);
+  const [savingSectionId, setSavingSectionId] = useState(null);
   const [openPillarAccordions, setOpenPillarAccordions] = useState({
     purpose: true,
     energy_system: true,
@@ -299,6 +303,88 @@ export default function AdvancedProductWorkspace({
     home_space: true,
     collections: true,
   });
+
+  // Load any custom per-section filters saved in Supabase / localStorage
+  useEffect(() => {
+    let mounted = true;
+    getSupabaseStoreFilters()
+      .then((stored) => {
+        if (!mounted || !Array.isArray(stored) || stored.length === 0) return;
+        const storedById = new Map(stored.map((s) => [s.id, s]));
+        const merged = DISCOVERY_PILLARS.map((base) => {
+          const match = storedById.get(base.id);
+          if (!match || !Array.isArray(match.options)) return base;
+          const seen = new Set(base.options.map((o) => String(o.id).toLowerCase()));
+          const extras = match.options.filter((o) => o && o.id && !seen.has(String(o.id).toLowerCase()));
+          return extras.length > 0 ? { ...base, options: [...base.options, ...extras] } : base;
+        });
+        setPillarsList(merged);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const PILLAR_PREFIX_MAP = {
+    purpose: 'purpose',
+    energy_system: 'energy',
+    crystal_specimen: 'specimen',
+    jewellery: 'jewellery',
+    bead_size: 'bead',
+    home_space: 'home',
+    collections: 'collection',
+  };
+
+  const handleAddFilterToSection = async (pillarId) => {
+    const rawLabel = String(sectionFilterInputs[pillarId] || '').trim();
+    if (!rawLabel) return;
+    const slug = rawLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    if (!slug) return;
+    const prefix = PILLAR_PREFIX_MAP[pillarId] || 'custom';
+    const newId = `${prefix}:${slug}`;
+
+    let updatedPillars = pillarsList;
+    const targetPillar = pillarsList.find((p) => p.id === pillarId);
+    const alreadyInPillar = targetPillar?.options?.some(
+      (o) => String(o.id).toLowerCase() === newId.toLowerCase()
+    );
+
+    if (!alreadyInPillar) {
+      const newOpt = { id: newId, label: rawLabel, value: slug, isCustom: true, isActive: true };
+      updatedPillars = pillarsList.map((p) =>
+        p.id === pillarId ? { ...p, options: [...p.options, newOpt] } : p
+      );
+      setPillarsList(updatedPillars);
+      setSavingSectionId(pillarId);
+      try {
+        await saveSupabaseStoreFilters(updatedPillars);
+      } finally {
+        setSavingSectionId(null);
+      }
+    }
+
+    if (!productData.assignedFilters.includes(newId)) {
+      handleFieldChange('assignedFilters', [...productData.assignedFilters, newId]);
+    }
+    setSectionFilterInputs((prev) => ({ ...prev, [pillarId]: '' }));
+  };
+
+  const handleRemoveCustomSectionFilter = async (pillarId, filterId) => {
+    const updatedPillars = pillarsList.map((p) =>
+      p.id === pillarId
+        ? { ...p, options: p.options.filter((o) => o.id !== filterId) }
+        : p
+    );
+    setPillarsList(updatedPillars);
+    if (productData.assignedFilters.includes(filterId)) {
+      handleFieldChange(
+        'assignedFilters',
+        productData.assignedFilters.filter((f) => f !== filterId)
+      );
+    }
+    await saveSupabaseStoreFilters(updatedPillars);
+  };
 
   const [validationError, setValidationError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -1208,7 +1294,7 @@ export default function AdvancedProductWorkspace({
 
               {/* 6 PILLAR ACCORDIONS & OPTION MATRICES */}
               <div className="space-y-4">
-                {DISCOVERY_PILLARS.map((pillar) => {
+                {pillarsList.map((pillar) => {
                   const filteredOptions = filterSearch.trim()
                     ? pillar.options.filter(
                         (opt) =>
@@ -1218,12 +1304,14 @@ export default function AdvancedProductWorkspace({
                       )
                     : pillar.options;
 
-                  if (filteredOptions.length === 0) return null;
+                  if (filteredOptions.length === 0 && filterSearch.trim()) return null;
 
                   const isOpen = openPillarAccordions[pillar.id] !== false;
                   const selectedInPillar = pillar.options.filter((o) =>
                     productData.assignedFilters.includes(o.id)
                   );
+                  const sectionInputVal = sectionFilterInputs[pillar.id] || '';
+                  const showAddBar = isOpen || activeAddSection === pillar.id;
 
                   return (
                     <div
@@ -1264,6 +1352,18 @@ export default function AdvancedProductWorkspace({
                           <button
                             type="button"
                             onClick={() => {
+                              setOpenPillarAccordions((prev) => ({ ...prev, [pillar.id]: true }));
+                              setActiveAddSection(pillar.id);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 hover:bg-[#D4AF37]/35 border border-[#D4AF37]/50 text-[#F3E5AB] text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add Filter</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
                               const pillarIds = pillar.options.map((o) => o.id);
                               const allSelected = pillarIds.every((id) =>
                                 productData.assignedFilters.includes(id)
@@ -1273,55 +1373,108 @@ export default function AdvancedProductWorkspace({
                                 : Array.from(new Set([...productData.assignedFilters, ...pillarIds]));
                               handleFieldChange('assignedFilters', next);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-[10px] font-semibold transition"
+                            className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-[10px] font-semibold transition cursor-pointer"
                           >
-                            {pillar.options.every((o) => productData.assignedFilters.includes(o.id))
+                            {pillar.options.length > 0 &&
+                            pillar.options.every((o) => productData.assignedFilters.includes(o.id))
                               ? 'Clear Pillar'
                               : 'Select All'}
                           </button>
                         </div>
                       </div>
 
-                      {/* Options Grid */}
-                      {isOpen && (
-                        <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                          {filteredOptions.map((opt) => {
-                            const isSelected = productData.assignedFilters.includes(opt.id);
-                            const isVastuOption = opt.id.includes('vastu');
+                      {/* Options Grid + Per-Section Add Filter Bar */}
+                      {showAddBar && (
+                        <div className="p-4 space-y-3">
+                          {isOpen && (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                              {filteredOptions.map((opt) => {
+                                const isSelected = productData.assignedFilters.includes(opt.id);
+                                const isVastuOption = opt.id.includes('vastu');
 
-                            return (
-                              <label
-                                key={opt.id}
-                                className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-2.5 select-none text-left relative group ${
-                                  isSelected
-                                    ? 'bg-[#D4AF37]/15 border-[#D4AF37] ring-1 ring-[#D4AF37]/30 text-[#F3E5AB]'
-                                    : 'bg-stone-950/80 border-stone-800 text-slate-500 hover:border-stone-700 hover:text-stone-200'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={(e) => {
-                                    const next = e.target.checked
-                                      ? [...productData.assignedFilters, opt.id]
-                                      : productData.assignedFilters.filter((f) => f !== opt.id);
-                                    handleFieldChange('assignedFilters', next);
-                                  }}
-                                  className="mt-0.5 accent-[#D4AF37] rounded"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-medium leading-snug break-words">
-                                    {opt.label}
-                                  </div>
-                                  {isVastuOption && (
-                                    <span className="inline-block mt-1 text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
-                                      ⭐ Dual Discovery
-                                    </span>
-                                  )}
-                                </div>
-                              </label>
-                            );
-                          })}
+                                return (
+                                  <label
+                                    key={opt.id}
+                                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-2.5 select-none text-left relative group ${
+                                      isSelected
+                                        ? 'bg-[#D4AF37]/15 border-[#D4AF37] ring-1 ring-[#D4AF37]/30 text-[#F3E5AB]'
+                                        : 'bg-stone-950/80 border-stone-800 text-slate-500 hover:border-stone-700 hover:text-stone-200'
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={(e) => {
+                                        const next = e.target.checked
+                                          ? [...productData.assignedFilters, opt.id]
+                                          : productData.assignedFilters.filter((f) => f !== opt.id);
+                                        handleFieldChange('assignedFilters', next);
+                                      }}
+                                      className="mt-0.5 accent-[#D4AF37] rounded"
+                                    />
+                                    <div className="min-w-0 flex-1 pr-3">
+                                      <div className="text-xs font-medium leading-snug break-words">
+                                        {opt.label}
+                                      </div>
+                                      {isVastuOption && (
+                                        <span className="inline-block mt-1 text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
+                                          ⭐ Dual Discovery
+                                        </span>
+                                      )}
+                                    </div>
+                                    {opt.isCustom && (
+                                      <button
+                                        type="button"
+                                        title={`Remove custom filter "${opt.label}"`}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          handleRemoveCustomSectionFilter(pillar.id, opt.id);
+                                        }}
+                                        className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-rose-950/70 hover:bg-rose-800 text-rose-300 flex items-center justify-center opacity-70 hover:opacity-100 transition cursor-pointer"
+                                      >
+                                        <X className="w-2.5 h-2.5" />
+                                      </button>
+                                    )}
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Inline Add New Filter Directly Under This Section */}
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-slate-200/80">
+                            <input
+                              type="text"
+                              autoFocus={activeAddSection === pillar.id}
+                              placeholder={`Add new filter inside "${pillar.name}"...`}
+                              value={sectionInputVal}
+                              onChange={(e) =>
+                                setSectionFilterInputs((prev) => ({
+                                  ...prev,
+                                  [pillar.id]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleAddFilterToSection(pillar.id);
+                                }
+                              }}
+                              className="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#D4AF37]"
+                            />
+                            <button
+                              type="button"
+                              disabled={!sectionInputVal.trim() || savingSectionId === pillar.id}
+                              onClick={() => handleAddFilterToSection(pillar.id)}
+                              className="px-4 py-2 rounded-xl bg-[#D4AF37] hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>
+                                {savingSectionId === pillar.id ? 'Adding...' : `Add to ${pillar.shortName}`}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>

@@ -750,18 +750,56 @@ export function productMatchesPillar(product, pillarId) {
 }
 
 /**
- * Merges static DISCOVERY_PILLARS with any custom/collection dynamic filter tags assigned in Supabase products.
+ * Merges static DISCOVERY_PILLARS with admin-managed store filters and any dynamic tags assigned in Supabase products.
  */
-export function getDynamicPillarsWithCustomTags(products = []) {
+export function getDynamicPillarsWithCustomTags(products = [], storeFilters = []) {
   const knownOptionIds = new Set();
   DISCOVERY_PILLARS.forEach((p) => {
     (p.options || []).forEach((o) => knownOptionIds.add(o.id.toLowerCase()));
   });
 
-  const extraCollectionOpts = [];
-  const extraCustomOpts = [];
+  const extrasByPillar = {
+    purpose: [],
+    energy_system: [],
+    crystal_specimen: [],
+    jewellery: [],
+    bead_size: [],
+    home_space: [],
+    collections: [],
+    custom_tags: [],
+  };
   const seenExtras = new Set();
 
+  const pushExtraTag = (rawId, explicitLabel = '') => {
+    const tagId = String(rawId || '').trim();
+    const lower = tagId.toLowerCase();
+    if (!tagId || knownOptionIds.has(lower) || seenExtras.has(lower)) return;
+    seenExtras.add(lower);
+
+    const label = explicitLabel && explicitLabel.trim() ? explicitLabel.trim() : getFilterLabel(tagId);
+    const val = tagId.includes(':') ? tagId.split(':')[1] : tagId;
+    const opt = { id: tagId, label, value: val };
+
+    if (lower.startsWith('purpose:')) extrasByPillar.purpose.push(opt);
+    else if (lower.startsWith('energy:')) extrasByPillar.energy_system.push(opt);
+    else if (lower.startsWith('specimen:') || lower.startsWith('crystal:')) extrasByPillar.crystal_specimen.push(opt);
+    else if (lower.startsWith('jewellery:')) extrasByPillar.jewellery.push(opt);
+    else if (lower.startsWith('bead:')) extrasByPillar.bead_size.push(opt);
+    else if (lower.startsWith('home:')) extrasByPillar.home_space.push(opt);
+    else if (lower.startsWith('collection:')) extrasByPillar.collections.push(opt);
+    else extrasByPillar.custom_tags.push(opt);
+  };
+
+  // 1. Merge options added via Admin per-section provision (`store_filters` / localStorage)
+  (Array.isArray(storeFilters) ? storeFilters : []).forEach((sec) => {
+    (Array.isArray(sec?.options) ? sec.options : []).forEach((opt) => {
+      if (opt && opt.id && opt.isActive !== false) {
+        pushExtraTag(opt.id, opt.label);
+      }
+    });
+  });
+
+  // 2. Merge any extra tags persisted directly on products
   (Array.isArray(products) ? products : []).forEach((prod) => {
     const assigned = Array.isArray(prod?.assigned_filters)
       ? prod.assigned_filters
@@ -771,32 +809,33 @@ export function getDynamicPillarsWithCustomTags(products = []) {
       ? prod.tags
       : [];
 
-    assigned.forEach((rawTag) => {
-      const tagId = String(rawTag || '').trim();
-      const lower = tagId.toLowerCase();
-      if (!tagId || knownOptionIds.has(lower) || seenExtras.has(lower)) return;
-      seenExtras.add(lower);
-      const label = getFilterLabel(tagId);
-      const val = tagId.includes(':') ? tagId.split(':')[1] : tagId;
-      if (lower.startsWith('collection:')) {
-        extraCollectionOpts.push({ id: tagId, label, value: val });
-      } else {
-        extraCustomOpts.push({ id: tagId, label, value: val });
-      }
-    });
+    assigned.forEach((rawTag) => pushExtraTag(rawTag));
   });
 
   const merged = DISCOVERY_PILLARS.map((pillar) => {
-    if (pillar.id === 'collections' && extraCollectionOpts.length > 0) {
-      return {
-        ...pillar,
-        options: [...pillar.options, ...extraCollectionOpts],
-      };
+    const extras = extrasByPillar[pillar.id] || [];
+    if (extras.length === 0) return pillar;
+
+    const updated = {
+      ...pillar,
+      options: [...pillar.options, ...extras],
+    };
+
+    if (Array.isArray(pillar.subGroups) && pillar.subGroups.length > 0) {
+      updated.subGroups = [
+        ...pillar.subGroups,
+        {
+          id: `${pillar.id}_custom`,
+          title: 'Custom Added Filters',
+          options: extras,
+        },
+      ];
     }
-    return pillar;
+
+    return updated;
   });
 
-  if (extraCustomOpts.length > 0) {
+  if (extrasByPillar.custom_tags.length > 0) {
     merged.push({
       id: 'custom_tags',
       name: 'Custom Storefront Filters',
@@ -804,7 +843,7 @@ export function getDynamicPillarsWithCustomTags(products = []) {
       subtitle: 'Curated dynamic filters assigned by Admin.',
       icon: 'Tag',
       badgeColor: 'from-amber-500/20 to-amber-600/10 text-amber-300 border-amber-500/30',
-      options: extraCustomOpts,
+      options: extrasByPillar.custom_tags,
     });
   }
 

@@ -1062,6 +1062,21 @@ export const DEFAULT_STORE_FILTERS = [
       { id: 'home:gift-decor', label: 'Gift & Décor Pieces', value: 'gift-decor', count: 25, isActive: true },
     ],
   },
+  {
+    id: 'collections',
+    name: '7. Curated Collections & Highlights',
+    slug: 'collections',
+    type: 'sidebar',
+    isActive: true,
+    options: [
+      { id: 'collection:masterworks', label: 'Masterworks', value: 'masterworks', count: 18, isActive: true },
+      { id: 'collection:celestial-sanctuary', label: 'Celestial Sanctuary', value: 'celestial-sanctuary', count: 14, isActive: true },
+      { id: 'collection:earth-matrix-geodes', label: 'Earth Matrix Geodes', value: 'earth-matrix-geodes', count: 12, isActive: true },
+      { id: 'collection:solfeggio-harmonic-attuned', label: 'Solfeggio Harmonic Attuned', value: 'solfeggio-harmonic-attuned', count: 10, isActive: true },
+      { id: 'collection:vedic-heritage-talismans', label: 'Vedic Heritage Talismans', value: 'vedic-heritage-talismans', count: 15, isActive: true },
+      { id: 'collection:founders-private-vault', label: 'Founders Private Vault', value: 'founders-private-vault', count: 6, isActive: true },
+    ],
+  },
 ];
 
 /**
@@ -1076,12 +1091,17 @@ export async function getSupabaseStoreFilters() {
         .order('sort_order', { ascending: true });
 
       if (!error && data && data.length > 0) {
+        const byId = new Map(data.map((row) => [row.id, row]));
+        const merged = DEFAULT_STORE_FILTERS.map((def) => {
+          const row = byId.get(def.id);
+          return row ? { ...def, ...row, options: Array.isArray(row.options) ? row.options : def.options } : def;
+        });
         if (typeof window !== 'undefined') {
           try {
-            localStorage.setItem('sumuk_store_filters', JSON.stringify(data));
+            localStorage.setItem('sumuk_store_filters', JSON.stringify(merged));
           } catch (_) {}
         }
-        return data;
+        return merged;
       }
     } catch (err) {
       markSupabaseOffline();
